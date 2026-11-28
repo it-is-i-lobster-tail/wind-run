@@ -345,4 +345,30 @@ struct BuildServiceTests {
         #expect(HeartRateDevice(rawValue: HeartRateSource.appleWatch.rawValue) == .appleWatch)
         #expect(HeartRateDevice(rawValue: HeartRateSource.earbuds.rawValue) == .earbuds)
     }
+
+    // MARK: Copies from two iPhones
+
+    @Test func copiesOfAWeekAndASessionFromTwoPhonesBecomeOne() throws {
+        let plan = CoachPlan(flavor: BuildService.flavor)
+        context.insert(plan)
+        let session = UUID()
+        let first = plan.addWeek(order: 0)
+        first.addWorkout(sessionID: session, kind: "easy", dayOffset: 1)
+        let second = plan.addWeek(order: 0)
+        let ranCopy = second.addWorkout(sessionID: session, kind: "easy", dayOffset: 1)
+        second.addWorkout(sessionID: UUID(), kind: "long", dayOffset: 5)
+        let run = Run(kind: .free, startDate: Self.day(1))
+        context.insert(run)
+        run.coachWorkoutValue = ranCopy
+        try context.save()
+
+        BuildProjection.mergeDuplicates(in: plan, context: context)
+        try context.save()
+
+        #expect(plan.weeks.count == 1)
+        let week = try #require(plan.weeks.first)
+        #expect(week.workouts.count == 2)
+        #expect(week.workout(withSessionID: session) === ranCopy)
+        #expect(run.coachWorkout === ranCopy)
+    }
 }

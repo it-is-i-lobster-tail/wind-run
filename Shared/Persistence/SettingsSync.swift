@@ -49,6 +49,10 @@ final class SettingsSync: NSObject {
     private nonisolated static let runReceiptSupportField = "supportsRunReceipts"
     private nonisolated static let receivedRunField = "savedRunID"
     private nonisolated static let runIDField = "runID"
+    /// A watch run's Health workout, saved after the run itself may have gone: [run ID, workout ID].
+    private nonisolated static let runHealthIDField = "runHealthID"
+    /// Health workouts that came before their run, kept on the iPhone until the run comes.
+    static let pendingHealthIDsKey = "pendingWatchHealthIDs"
     /// A run under way on this device, for the other one to show (`LiveRunStatus` as JSON).
     nonisolated static let liveRunField = "liveRun"
     /// Pause, Resume or Finish from the device showing a run, with the run's id.
@@ -71,6 +75,8 @@ final class SettingsSync: NSObject {
     #if os(iOS)
     /// Commits a run received from the watch and returns the ID to acknowledge.
     var runReceived: ((Data) -> UUID?)?
+    /// Gives a watch run its Health workout. Returns false when the run isn't here yet.
+    var healthIDReceived: ((_ healthID: UUID, _ runID: UUID) -> Bool)?
     #elseif os(watchOS)
     var watchRunContext: ModelContext?
     private var runAttempts: [UUID: ContinuousClock.Instant] = [:]
@@ -251,7 +257,38 @@ final class SettingsSync: NSObject {
     fileprivate func receiveSavedWorkouts(_ data: Data) {
         defaults.set(data, forKey: Self.savedWorkoutsKey)
     }
+    #endif
 
+    #if os(iOS)
+    /// A watch run's Health workout. Kept for later when the run hasn't come yet.
+    fileprivate func receiveHealthID(_ healthID: UUID, ofRun runID: UUID) {
+        if healthIDReceived?(healthID, runID) == true { return }
+        var pending = defaults.dictionary(forKey: Self.pendingHealthIDsKey) as? [String: String] ?? [:]
+        pending[runID.uuidString] = healthID.uuidString
+        // Only a handful are ever waiting; an old one whose run never came isn't worth keeping.
+        if pending.count > 50 { pending = [runID.uuidString: healthID.uuidString] }
+        defaults.set(pending, forKey: Self.pendingHealthIDsKey)
+    }
+
+    /// Gives a run that just came from the watch the Health workout that came before it.
+    fileprivate func applyPendingHealthID(toRun runID: UUID) {
+        var pending = defaults.dictionary(forKey: Self.pendingHealthIDsKey) as? [String: String] ?? [:]
+        guard let value = pending[runID.uuidString], let healthID = UUID(uuidString: value) else { return }
+        if healthIDReceived?(healthID, runID) == true {
+            pending[runID.uuidString] = nil
+            defaults.set(pending, forKey: Self.pendingHealthIDsKey)
+        }
+    }
+    #elseif os(watchOS)
+    /// Tells the iPhone which Health workout a watch run was saved as, since the run may have gone first.
+    func sendHealthID(_ healthID: UUID, ofRun runID: UUID) {
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isCompanionAppInstalled else { return }
+        session.transferUserInfo([Self.runHealthIDField: [runID.uuidString, healthID.uuidString]])
+    }
+    #endif
+
+    #if os(watchOS)
     /// Stages a finished run, including one finished during recovery, even while the phone is offline.
     func sendRun(_ run: Run) {
         let confirmed = WatchRunHistory.receipts(from: defaults.data(forKey: WatchRunHistory.receiptsKey))
@@ -508,6 +545,7 @@ extension SettingsSync: WCSessionDelegate {
         }
         Task { @MainActor in
             guard let id = self.runReceived?(data) else { return }
+            self.applyPendingHealthID(toRun: id)
             let session = WCSession.default
             guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
             let receipt = id.uuidString
@@ -552,6 +590,11 @@ extension SettingsSync: WCSessionDelegate {
 
     #if os(iOS)
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        if let ids = userInfo[Self.runHealthIDField] as? [String], ids.count == 2,
+           let runID = UUID(uuidString: ids[0]), let healthID = UUID(uuidString: ids[1]) {
+            Task { @MainActor in self.receiveHealthID(healthID, ofRun: runID) }
+            return
+        }
         _ = receiveLive(userInfo)
     }
 

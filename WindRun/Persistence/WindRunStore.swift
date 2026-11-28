@@ -85,6 +85,10 @@ final class WindRunStore {
     }
 
     /// Tries the store again after it couldn't be opened at launch.
+    /// Runs once the real store is open: tidying cut-off runs and one-off migrations. Not over the empty
+    /// fallback used when opening failed, which would mark them done with nothing done.
+    @ObservationIgnored var whenOpened: ((ModelContext) -> Void)?
+
     func retryOpening() {
         guard openFailure != nil else { return }
         let opened = Self.open(inMemory: inMemory, syncingWithICloud: defaults.bool(forKey: Self.iCloudSyncKey))
@@ -94,6 +98,9 @@ final class WindRunStore {
         Trace.log(.data, "Store opened again", ["ok": opened.failure == nil])
         if opened.failure == nil, opened.syncs {
             settings.startSyncing()
+        }
+        if opened.failure == nil {
+            whenOpened?(container.mainContext)
         }
     }
 

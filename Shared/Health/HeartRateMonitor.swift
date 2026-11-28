@@ -255,7 +255,7 @@ final class HeartRateMonitor {
             },
             onFailure: { [weak self] in
                 Logger.health.error("Workout session failed")
-                self?.tearDown()
+                self?.failed()
             }
         )
         session.delegate = delegate
@@ -284,6 +284,17 @@ final class HeartRateMonitor {
         if state == .stopped {
             session?.end()
         }
+        tearDown()
+        endedEarly = true
+        onEnded?()
+    }
+
+    /// HealthKit failed the session. It's as good as ended, so the run hears about it the same way: heart
+    /// rate stops, and on the watch the app can no longer run with the wrist down.
+    private func failed() {
+        guard session != nil else { return }
+        builder?.discardWorkout()
+        session?.end()
         tearDown()
         endedEarly = true
         onEnded?()

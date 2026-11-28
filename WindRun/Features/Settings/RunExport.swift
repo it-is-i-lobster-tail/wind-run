@@ -108,7 +108,9 @@ nonisolated enum RunExport {
 
         @MainActor
         init(_ run: Run) {
-            let route = run.route
+            // The packed route, read in one go: walking every stored fix through SwiftData on the main actor
+            // stalled the screen for a long history.
+            let route = run.routeReadings
             // Only counted and their sources named, so they aren't put in order.
             let readings = run.heartRateSamplesValue ?? []
             start = run.startDate
@@ -211,17 +213,23 @@ nonisolated enum RunExport {
         }
 
         /// The weather columns, empty for a run without weather. No clock time: "finish" or "hour" says only
-        /// which reading it is.
+        /// which reading it is. Rounded, since exact readings beside a run's date could narrow down where it
+        /// was: whole degrees and meters a second, humidity and cloud to the nearest 10%, wind from one of
+        /// eight compass points.
         static func weatherFields(_ weather: RunWeather?) -> [String] {
             guard let weather else { return Array(repeating: "", count: 9) }
+            // Adding zero turns a rounded -0 into 0, so -0.4° reads "0".
+            func whole(_ value: Double) -> String { RunExport.number(value.rounded() + 0, decimals: 0) }
+            func tens(_ fraction: Double) -> String { whole((fraction * 10).rounded() * 10) }
+            let compass = ((weather.windFrom / 45).rounded() * 45).truncatingRemainder(dividingBy: 360)
             return [
-                RunExport.number(weather.temperature, decimals: 1),
-                weather.feelsLike.map { RunExport.number($0, decimals: 1) } ?? "",
-                RunExport.number(weather.humidity * 100, decimals: 0),
-                RunExport.number(weather.cloudCover * 100, decimals: 0),
-                RunExport.number(weather.windSpeed, decimals: 1),
-                weather.windGust.map { RunExport.number($0, decimals: 1) } ?? "",
-                RunExport.number(weather.windFrom, decimals: 0),
+                whole(weather.temperature),
+                weather.feelsLike.map(whole) ?? "",
+                tens(weather.humidity),
+                tens(weather.cloudCover),
+                whole(weather.windSpeed),
+                weather.windGust.map(whole) ?? "",
+                whole(compass),
                 weather.condition,
                 weather.isCurrent ? "finish" : "hour",
             ]

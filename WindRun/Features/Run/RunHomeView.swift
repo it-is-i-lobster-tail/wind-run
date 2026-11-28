@@ -18,8 +18,8 @@ struct RunHomeView: View {
     private var endedRuns: [Run]
     @Query private var coachPlans: [CoachPlan]
     private let searchIndex = WorkoutSearchIndex.shared
-    @State private var recorder: RunRecorder?
-    @State private var finishedRun: Run?
+    /// The run under way, kept by the app so its screen outlives this page.
+    private let host = ActiveRunHost.shared
     @State private var path = NavigationPath()
     /// The light live check behind the chips under the start buttons.
     @State private var readyCheck: SensorCheck
@@ -86,6 +86,10 @@ struct RunHomeView: View {
                 readyCheck.stop()
             }
         }
+        // The chips' check comes back once a run's screen closes.
+        .onChange(of: host.isBusy) { _, busy in
+            if !busy { startReadyCheck() }
+        }
         // Every finished run, so a delete synced from another device drops its stored start straight away.
         .task(id: finishedRuns.map(\.runID)) { await searchIndex.update(for: finishedRuns, pruning: true) }
         #if DEBUG
@@ -93,10 +97,10 @@ struct RunHomeView: View {
             // `-activeRunDemo` starts a free run, for simulator screenshots of the run screen.
             // `-activeRunPaused` pauses it and `-voiceMuted` mutes its voice.
             let arguments = ProcessInfo.processInfo.arguments
-            if arguments.contains("-activeRunDemo"), recorder == nil {
-                beginRun(nil)
-                if arguments.contains("-activeRunPaused") { recorder?.pause() }
-                if arguments.contains("-voiceMuted") { recorder?.setVoiceMuted(true) }
+            if arguments.contains("-activeRunDemo"), !host.isBusy {
+                host.startNow(in: modelContext) { begin($0, nil) }
+                if arguments.contains("-activeRunPaused") { host.recorder?.pause() }
+                if arguments.contains("-voiceMuted") { host.recorder?.setVoiceMuted(true) }
             }
             // The interval run, which has every chart.
             if RunDetailDemo.isRequested, path.isEmpty,
@@ -105,11 +109,6 @@ struct RunHomeView: View {
             }
         }
         #endif
-        .fullScreenCover(isPresented: isRecording, onDismiss: runFinished) {
-            if let recorder {
-                ActiveRunView(recorder: recorder)
-            }
-        }
         // What the start bubble shows, so "it says Rest Day but I have a workout" can be followed.
         .onChange(of: today.traceName, initial: true) { _, shown in
             Trace.log(.coach, "Run home coach day", ["shown": shown])
@@ -152,27 +151,6 @@ struct RunHomeView: View {
         }
     }
 
-    private var isRecording: Binding<Bool> {
-        Binding(
-            get: { recorder?.run != nil },
-            set: { isPresented in
-                // Dismissing can set this more than once, so keep the run from the first time.
-                if !isPresented {
-                    if let run = recorder?.run { finishedRun = run }
-                    recorder = nil
-                }
-            }
-        )
-    }
-
-    /// With a coach plan, a finished run counts toward the week straight away.
-    private func runFinished() {
-        Trace.log(.screen, "Run screen closed", ["status": finishedRun?.status.rawValue ?? "none"])
-        defer { finishedRun = nil }
-        guard coachPlan != nil, let run = finishedRun, run.status == .complete, run.sport == .running else { return }
-        BuildRunStart.runFinished(in: modelContext)
-    }
-
     /// What the coach has for today, or nil without a plan, and how the trace names it.
     private var coachDay: (today: CoachToday?, traceName: String) {
         guard let coachPlan else { return (nil, "noPlan") }
@@ -184,36 +162,25 @@ struct RunHomeView: View {
 
     /// Starts the chips' check while they're on screen and no run is going.
     private func startReadyCheck() {
-        guard chipsShowing, recorder == nil, !isStarting, scenePhase == .active, !readyCheck.isRunning else { return }
+        guard chipsShowing, !host.isBusy, scenePhase == .active, !readyCheck.isRunning else { return }
         readyCheck.start(.ready)
     }
-
-    /// Set while the chips' check is stopping, so a second tap doesn't start a second run.
-    @State private var isStarting = false
 
     /// A plain run, or the coach's session when one is given. The chips' check stops first, and its workout
     /// session has ended before the run's own starts: only one can run at a time.
     private func startRun(_ workout: CoachWorkout? = nil) {
-        guard !isStarting, recorder == nil else { return }
-        isStarting = true
-        Task {
-            await SensorCheck.stopAllAndWait()
-            isStarting = false
-            beginRun(workout)
-        }
+        host.start(in: modelContext) { begin($0, workout) }
     }
 
-    private func beginRun(_ workout: CoachWorkout?) {
-        guard recorder == nil else { return }
-        let recorder = RunRecorder(modelContext: modelContext)
+    private func begin(_ recorder: RunRecorder, _ workout: CoachWorkout?) -> Bool {
         if let workout {
-            guard BuildRunStart.canStart(workout) else { return }
+            guard BuildRunStart.canStart(workout) else { return false }
             BuildRunStart.attachCues(to: recorder, for: workout)
             recorder.start(coachWorkout: workout, measuresHeartRate: measuresHeartRate)
         } else {
             recorder.start(measuresHeartRate: measuresHeartRate)
         }
-        self.recorder = recorder
+        return true
     }
 }
 

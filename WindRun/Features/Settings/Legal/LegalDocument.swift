@@ -71,7 +71,7 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Exports and Trace Logs",
-                body: "Export Runs saves files only when you ask, and leaves out locations, dates, times, heart rate, names, weight and device names. GPS readings near where each run starts and finishes, 250 m unless you change it, are left out too. Under Settings → Your Data → Starting Point you can pick another distance, or pin places on a map to hide instead, such as home. Pins are kept with your settings and never go in an export. A run's weather goes in the export without its place or time. Trace logging, under Developer Tool, is off unless you turn it on. Its files stay on your iPhone and leave out places, clock times, typed words, names, heart rate and weight. Neither ever leaves your iPhone unless you share it yourself."
+                body: "Export Runs saves files only when you ask, and leaves out locations, dates, times, heart rate, names, weight and device names. GPS readings near where each run starts and finishes, 250 m unless you change it, are left out too. Under Settings → Your Data → Starting Point you can pick another distance, or pin places on a map to hide instead, such as home. Pins are kept with your settings and never go in an export. A run's weather goes in the export rounded, without its place or time. Trace logging, under Developer Tool, is off unless you turn it on. Its files stay on your iPhone and leave out places, clock times, typed words, names, heart rate and weight. Neither ever leaves your iPhone unless you share it yourself."
             ),
             Section(
                 heading: "Third Parties",

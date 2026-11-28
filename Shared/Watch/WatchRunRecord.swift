@@ -112,6 +112,20 @@ extension WatchRunRecord {
         )
     }
 
+    /// Gives the watch run `runID` the Health workout it was saved as, unless it already has one. False when
+    /// the run isn't in the store yet.
+    static func applyHealthID(_ healthID: UUID, toRun runID: UUID, in context: ModelContext) throws -> Bool {
+        var descriptor = FetchDescriptor<Run>(predicate: #Predicate { $0.runIDValue == runID })
+        descriptor.fetchLimit = 1
+        guard let run = try context.fetch(descriptor).first else { return false }
+        if run.healthWorkoutIDValue == nil {
+            run.healthWorkoutIDValue = healthID
+            try context.save()
+            Trace.log(.watch, "Watch run's Health workout received")
+        }
+        return true
+    }
+
     /// Commits the run before the iPhone acknowledges it. Nil means the run was already saved.
     func save(into context: ModelContext) throws -> Run? {
         let id = runID
