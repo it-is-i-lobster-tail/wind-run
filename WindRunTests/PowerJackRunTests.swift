@@ -291,6 +291,15 @@ struct PowerJackRunTests {
         #expect(saved.runID == record.runID)
     }
 
+    // MARK: The store
+
+    @Test func theRunsStoreStaysOutOfTheSharedAppGroup() {
+        // Both apps share an App Group; a store there would be opened by the other app too.
+        let url = WindRunSchema.configuration().url
+        #expect(!url.path.contains("/AppGroup/") && !url.path.contains("Shared/AppGroup"))
+        #expect(url.lastPathComponent == "default.store")
+    }
+
     // MARK: Workout ids
 
     @Test func savedWorkoutsGetALastingIDThatEditsKeep() throws {
