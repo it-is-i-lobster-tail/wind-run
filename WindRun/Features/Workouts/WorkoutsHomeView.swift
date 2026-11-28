@@ -224,16 +224,16 @@ struct WorkoutsHomeView: View {
         }
     }
 
-    /// A run PowerJack handed over: its name and what it asks for.
+    /// A run PowerJack handed over: its name, such as "20 min run", and for a saved workout its parts.
     private func powerJackRow(_ entry: PowerJackRun) -> some View {
         let plan = entry.windRunWorkoutID.flatMap { id in savedPlans.first { $0.planIDValue == id } }
-        let detail: String = switch entry.goal {
-        case .time(let seconds): WorkoutFormat.time(seconds)
-        case .distance(let meters): WorkoutFormat.distance(meters, unit: unit)
-        case nil: plan == nil ? "Just run" : "Your workout"
-        }
         return NavigationLink(value: WorkoutRoute.powerJack(entry.id)) {
-            WorkoutListRow(title: entry.title, detail: detail, systemImage: plan?.workoutSymbol ?? "dumbbell.fill")
+            WorkoutListRow(
+                title: entry.title,
+                detail: nil,
+                systemImage: plan?.workoutSymbol ?? "dumbbell.fill",
+                parts: plan.map { WorkoutSummary.parts(WorkoutDraft($0, preferred: unit)) } ?? []
+            )
         }
     }
 
