@@ -23,6 +23,20 @@ nonisolated enum PowerJackRunList {
     }
 }
 
+extension PowerJackRunList {
+    /// The iPhone's list and iCloud's together, each run merged, still waiting, oldest first.
+    static func merged(fromIPhone: Data?, fromICloud: Data?, now: Date = .now) -> [PowerJackRun] {
+        func all(_ data: Data?) -> [PowerJackRun] {
+            data.map { LossyList<PowerJackRun>.decode($0, what: "PowerJack Runs") } ?? []
+        }
+        var byID: [UUID: PowerJackRun] = [:]
+        for entry in all(fromIPhone) + all(fromICloud) {
+            byID[entry.id] = PowerJackRun.merged(byID[entry.id], entry)
+        }
+        return byID.values.filter { $0.isWaiting && !$0.isStale(now: now) }.sorted { $0.createdAt < $1.createdAt }
+    }
+}
+
 extension PowerJackRun {
     /// The goal a plain run by time or distance starts with, or nil for a run until the runner finishes.
     var goal: RunGoal? {
@@ -31,6 +45,32 @@ extension PowerJackRun {
         return nil
     }
 }
+
+#if os(watchOS)
+/// The watch's side: runs that came through iCloud as well as from the iPhone, and a saved run's result sent
+/// back through iCloud, so it reaches PowerJack even with the iPhone left behind.
+enum WatchPowerJackRuns {
+    /// Runs the watch has from iCloud, as JSON, kept so the start list can show them.
+    static let iCloudKey = "watchPowerJackRunsFromICloud"
+
+    /// Starts the iCloud copy. It only ever holds runs an iPhone put there with iCloud Sync on.
+    static func start(defaults: UserDefaults = .standard) {
+        PowerJackRunCloud.shared.received = { _, _ in
+            defaults.set(PowerJackRunList.encode(PowerJackRunCloud.shared.entries), forKey: iCloudKey)
+        }
+        PowerJackRunCloud.shared.setEnabled(true)
+    }
+
+    /// A saved watch run from a run iCloud knows about goes back done through iCloud too. One only the iPhone
+    /// sent waits for the iPhone, since its iCloud Sync may be off.
+    static func runSaved(_ run: Run) {
+        guard let id = run.powerJackRunIDValue, run.status == .complete,
+              let entry = PowerJackRunCloud.shared.entries.first(where: { $0.id == id }) else { return }
+        let done = entry.finished(seconds: Int(run.activeDuration().rounded()), meters: run.distanceMeters, at: run.endDate ?? .now)
+        PowerJackRunCloud.shared.push([done], deletingMissing: false)
+    }
+}
+#endif
 
 #if os(iOS)
 /// The entries PowerJack wrote to the App Group the two apps share. Read again whenever Wind Run comes to the
@@ -46,22 +86,41 @@ final class PowerJackRunLink {
 
     @ObservationIgnored private let store: PowerJackRunStore?
     @ObservationIgnored private let sync: SettingsSync?
+    /// The iCloud copy, used only while iCloud Sync is on.
+    @ObservationIgnored private let cloud: PowerJackRunCloud?
+    @ObservationIgnored private let defaults: UserDefaults
 
-    init(store: PowerJackRunStore? = .shared, sync: SettingsSync? = .shared) {
+    init(store: PowerJackRunStore? = .shared, sync: SettingsSync? = .shared, cloud: PowerJackRunCloud? = .shared, defaults: UserDefaults = .standard) {
         self.store = store
         self.sync = sync
+        self.cloud = cloud
+        self.defaults = defaults
+        cloud?.received = { [weak self] entries, deleted in self?.receivedFromICloud(entries, deleted: deleted) }
     }
 
-    /// Reads the entries again, drops the week-old ones, and sends the waiting ones to the watch.
+    /// Reads the entries again, drops the week-old ones, sends the waiting ones to the watch, and with
+    /// iCloud Sync on, hands iCloud what changed.
     func refresh(now: Date = .now) {
         guard let store else { return }
         store.removeStale(now: now)
-        let entries = store.entries().filter(\.isWaiting)
+        let all = store.entries()
+        let entries = all.filter(\.isWaiting)
         if entries != waiting {
             Trace.log(.data, "PowerJack Runs", ["waiting": entries.count])
             waiting = entries
         }
         sync?.sendPowerJackRuns(entries)
+        cloud?.setEnabled(defaults.bool(forKey: WindRunStore.iCloudSyncKey))
+        cloud?.push(all, deletingMissing: true)
+    }
+
+    /// Runs from another device through iCloud, such as one finished on the watch with the iPhone left behind.
+    private func receivedFromICloud(_ entries: [PowerJackRun], deleted: [UUID]) {
+        guard let store else { return }
+        for entry in entries { store.save(entry) }
+        for id in deleted where store.entry(id) != nil { store.remove(id) }
+        Trace.log(.data, "PowerJack Runs from iCloud", ["changed": entries.count, "deleted": deleted.count])
+        refresh()
     }
 
     /// The entry, when it's still waiting.
