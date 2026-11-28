@@ -69,11 +69,11 @@ final class PowerJackRunLink {
         store?.entry(id).flatMap { $0.isWaiting ? $0 : nil }
     }
 
-    /// A saved run started from an entry marks it done with its time and distance. The first result wins, and
-    /// deleting the run later leaves it done.
+    /// A saved run started from an entry marks it done with its time and distance. The first to finish wins, so a
+    /// run saved before PowerJack's workout finished without it still counts. Deleting the run later leaves it done.
     func runSaved(_ run: Run) {
         guard let id = run.powerJackRunIDValue, run.status == .complete, let store, let entry = store.entry(id) else { return }
-        let saved = store.save(entry.finished(
+        let saved = store.save(entry.withResult(
             seconds: Int(run.activeDuration().rounded()),
             meters: run.distanceMeters,
             at: run.endDate ?? .now
