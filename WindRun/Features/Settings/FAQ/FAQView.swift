@@ -10,13 +10,23 @@ import SwiftUI
 // the question, so the question can't stay put while the answer opens.
 struct FAQView: View {
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: LayoutMetrics.sectionSpacing) {
-                ForEach(FAQ.topics, id: \.self) { topic in
-                    FAQSection(topic: topic)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: LayoutMetrics.sectionSpacing) {
+                    ForEach(FAQ.topics, id: \.self) { topic in
+                        FAQSection(topic: topic)
+                    }
+                }
+                .padding()
+            }
+            #if DEBUG
+            // Screenshots can't scroll, so start at the first answer -faqOpen opens.
+            .onAppear {
+                if let entry = FAQDemo.firstOpened {
+                    proxy.scrollTo(entry.question, anchor: .top)
                 }
             }
-            .padding()
+            #endif
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("FAQ")
@@ -42,6 +52,7 @@ private struct FAQSection: View {
                         Divider().padding(.leading)
                     }
                     FAQRow(entry: entry)
+                        .id(entry.question)
                 }
             }
             .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: LayoutMetrics.curvedCornerRadius))

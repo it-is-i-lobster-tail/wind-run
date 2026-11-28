@@ -33,6 +33,16 @@ enum SettingsDemo {
 /// is all, or the questions' numbers from 1 in page order, comma separated: `-settingsDemo faq -faqOpen 13,14`.
 /// Debug builds only.
 enum FAQDemo {
+    /// The first answer opened, which the page scrolls to as it appears. Nil when none, when all open, or
+    /// when it's the first question, which already shows at the top.
+    static var firstOpened: FAQ.Entry? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-faqOpen"), arguments.indices.contains(index + 1),
+              arguments[index + 1] != "all",
+              let entry = FAQ.entries.first(where: opens), entry != FAQ.entries.first else { return nil }
+        return entry
+    }
+
     static func opens(_ entry: FAQ.Entry) -> Bool {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-faqOpen"), arguments.indices.contains(index + 1) else { return false }

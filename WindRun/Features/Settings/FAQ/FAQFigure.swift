@@ -85,14 +85,19 @@ private struct BuildUpChart: View {
     }()
 
     @ScaledMetric private var barHeight: CGFloat = 110
+    @ScaledMetric(relativeTo: .caption2) private var flagHeight: CGFloat = 11
 
     var body: some View {
         VStack(alignment: .leading, spacing: LayoutMetrics.compactSpacing) {
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(Self.weeks, id: \.number) { week in
                     VStack(spacing: 4) {
+                        // Resizable, so at the largest text sizes it shrinks to its column
+                        // instead of making the row wider than the screen.
                         Image(systemName: "flag.checkered")
-                            .font(.caption2)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxHeight: flagHeight)
                             .opacity(week.kind == .event ? 1 : 0)
                         UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
                             .fill(color(week.kind))
@@ -102,7 +107,7 @@ private struct BuildUpChart: View {
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.5)
+                            .minimumScaleFactor(0.3)
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
@@ -172,6 +177,7 @@ private struct WeekSplitChart: View {
                                                 .foregroundStyle(index == 0 ? AnyShapeStyle(Color.onAccent) : AnyShapeStyle(.primary))
                                                 .lineLimit(1)
                                                 .minimumScaleFactor(0.6)
+                                                .padding(.horizontal, 3)
                                         }
                                         .frame(width: max(0, (proxy.size.width - 2 * CGFloat(shares.count - 1)) * shares[index]))
                                 }
