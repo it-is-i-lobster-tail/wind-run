@@ -68,7 +68,7 @@ enum WatchPowerJackRuns {
     static func runSaved(_ run: Run) {
         guard let id = run.powerJackRunIDValue, run.status == .complete,
               let entry = PowerJackRunCloud.shared.entries.first(where: { $0.id == id }) else { return }
-        let done = entry.finished(seconds: Int(run.activeDuration().rounded()), meters: run.distanceMeters, at: run.endDate ?? .now)
+        let done = entry.withResult(seconds: Int(run.activeDuration().rounded()), meters: run.distanceMeters, at: run.endDate ?? .now)
         PowerJackRunCloud.shared.push([done], deletingMissing: false)
     }
 }

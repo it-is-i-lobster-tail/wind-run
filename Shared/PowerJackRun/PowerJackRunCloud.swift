@@ -40,6 +40,8 @@ final class PowerJackRunCloud {
         var engine: CKSyncEngine.State.Serialization?
         var entries: [UUID: PowerJackRun] = [:]
         var systemFields: [UUID: Data] = [:]
+        /// The entries this device last had in its own App Group, so only ones it removed itself are deleted.
+        var heldHere: Set<UUID>?
     }
 
     init(stateURL: URL = URL.applicationSupportDirectory.appending(path: "PowerJackRunCloud.json")) {
@@ -75,7 +77,8 @@ final class PowerJackRunCloud {
     }
 
     /// Hands iCloud the entries as this device has them: new and changed ones are saved. With `deletingMissing`,
-    /// ones iCloud has that this device has removed are deleted too.
+    /// ones this device had and has since removed are deleted too. One it never had, such as a run another device
+    /// still needs that hasn't reached this device's App Group, is never deleted from here.
     func push(_ entries: [PowerJackRun], deletingMissing: Bool) {
         guard let engine else { return }
         var changes: [CKSyncEngine.PendingRecordZoneChange] = []
@@ -87,10 +90,14 @@ final class PowerJackRunCloud {
         }
         if deletingMissing {
             let here = Set(entries.map(\.id))
-            for id in state.entries.keys where !here.contains(id) {
+            for id in Self.removedHere(heldBefore: state.heldHere ?? [], heldNow: here, inICloud: Set(state.entries.keys)) {
                 state.entries[id] = nil
                 state.systemFields[id] = nil
                 changes.append(.deleteRecord(Self.recordID(id)))
+            }
+            if state.heldHere != here {
+                state.heldHere = here
+                save()
             }
         }
         guard !changes.isEmpty else { return }
@@ -100,6 +107,11 @@ final class PowerJackRunCloud {
 
     /// The entries as iCloud last had them.
     var entries: [PowerJackRun] { Array(state.entries.values) }
+
+    /// The ids to delete from iCloud: ones this device held and no longer does, that iCloud still has.
+    nonisolated static func removedHere(heldBefore: Set<UUID>, heldNow: Set<UUID>, inICloud: Set<UUID>) -> Set<UUID> {
+        heldBefore.subtracting(heldNow).intersection(inICloud)
+    }
 
     // MARK: Records
 
