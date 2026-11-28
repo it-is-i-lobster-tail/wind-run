@@ -489,8 +489,11 @@ final class RunRecorder {
         modelContext.saveQuietly()
         LiveRunLink.shared.ended(self)
         #if os(iOS)
-        // A run started from PowerJack marks its step done. On the watch, the run takes its entry to the iPhone.
+        // A run started from PowerJack marks its step done. On the watch, the run takes its entry to the iPhone,
+        // and through iCloud when the run came that way.
         PowerJackRunLink.shared.runSaved(run)
+        #elseif os(watchOS)
+        WatchPowerJackRuns.runSaved(run)
         #endif
         Trace.log(.run, "Finished", runTotals)
         healthSave = HealthSync.shared.saveIfEnabled(run, in: modelContext)

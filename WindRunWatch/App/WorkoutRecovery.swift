@@ -97,6 +97,7 @@ final class WorkoutRecovery {
     static func finishLeftoverRuns(in context: ModelContext, sparingRecording: Bool = false) {
         for run in RunRecovery.finishLeftoverRuns(in: context, sparingRecording: sparingRecording) {
             SettingsSync.shared.sendRun(run)
+            WatchPowerJackRuns.runSaved(run)
         }
     }
 }
