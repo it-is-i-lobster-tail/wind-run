@@ -194,6 +194,7 @@ final class RunRecorder {
         intervalPlan: IntervalPlan? = nil,
         coachWorkout: CoachWorkout? = nil,
         goal: RunGoal? = nil,
+        powerJackRunID: UUID? = nil,
         measuresHeartRate: Bool = false,
         countsSteps: Bool = UserDefaults.standard.bool(forKey: MotionMonitor.stepsKey),
         autoPauses: Bool = UserDefaults.standard.bool(forKey: AutoPause.storageKey)
@@ -219,6 +220,7 @@ final class RunRecorder {
         ])
         run.intervalPlanValue = intervalPlan ?? coachWorkout?.intervalPlan
         run.coachWorkoutValue = coachWorkout
+        run.powerJackRunIDValue = powerJackRunID
         // A coach session brings its own target.
         run.goal = coachWorkout == nil ? goal : nil
         goalReached = false
@@ -486,6 +488,10 @@ final class RunRecorder {
         run.settleCalories(bodyMass: BodyWeight.kilograms())
         modelContext.saveQuietly()
         LiveRunLink.shared.ended(self)
+        #if os(iOS)
+        // A run started from PowerJack marks its step done. On the watch, the run takes its entry to the iPhone.
+        PowerJackRunLink.shared.runSaved(run)
+        #endif
         Trace.log(.run, "Finished", runTotals)
         healthSave = HealthSync.shared.saveIfEnabled(run, in: modelContext)
     }

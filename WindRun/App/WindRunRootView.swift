@@ -115,6 +115,12 @@ struct WindRunRootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
             HealthSync.shared.retryPending(in: modelContext)
+            // Cardio steps PowerJack handed over, or skipped, while Wind Run was away.
+            PowerJackRunLink.shared.refresh()
+        }
+        // PowerJack reached a cardio step: its run's "When you're ready" page.
+        .onOpenURL { url in
+            if PowerJackRunLink.shared.open(url) { selection = .workout }
         }
         // Runs from before heart rate zones: their highest heart rate, once.
         .task { HeartRateMax.backfill(in: modelContext) }
