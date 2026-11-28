@@ -87,6 +87,19 @@ nonisolated struct PowerJackRun: Codable, Hashable, Identifiable, Sendable {
         return copy
     }
 
+    /// Done or skipped more than the waiting limit ago, so nothing late can still need it.
+    func isPastKeeping(now: Date = .now) -> Bool {
+        !isWaiting && now.timeIntervalSince(finishedAt ?? updatedAt) > Self.waitingLimit
+    }
+
+    /// The entry with a saved run's result, whatever it says now. Saved over the entry, it merges: it wins over a
+    /// skip only when the run finished first, so a run saved before the workout was finished still counts.
+    func withResult(seconds: Int, meters: Double, at date: Date) -> PowerJackRun {
+        var copy = self
+        copy.status = .waiting
+        return copy.finished(seconds: seconds, meters: meters, at: date)
+    }
+
     /// The entry skipped. Ignored once the entry is final.
     func skipped(at date: Date = .now) -> PowerJackRun {
         guard isWaiting else { return self }
@@ -216,9 +229,9 @@ nonisolated struct PowerJackRunStore: Sendable {
         }
     }
 
-    /// Drops waiting entries older than the limit.
+    /// Drops waiting entries older than the limit, and done or skipped ones finished longer ago than that.
     func removeStale(now: Date = .now) {
-        for entry in entries() where entry.isStale(now: now) {
+        for entry in entries() where entry.isStale(now: now) || entry.isPastKeeping(now: now) {
             remove(entry.id)
         }
     }
