@@ -27,6 +27,8 @@ final class CalloutSpeaker: NSObject {
     private var unfinished = 0
     /// Counts the lines asked for, so a line still waiting on the audio session knows a newer one came in.
     private var generation = 0
+    /// The line whose recorded clips are playing, until they finish or are cut off.
+    private var playingLine: Int?
 
     /// The phrases are English, so a non-English system voice would garble them.
     private static let voice: AVSpeechSynthesisVoice? = {
@@ -47,6 +49,31 @@ final class CalloutSpeaker: NSObject {
         super.init()
         synthesizer.delegate = self
         engine.attach(player)
+        // A phone call, Siri, or headphones coming out can stop the engine partway through a line without
+        // the line ever finishing, which would keep music ducked for the rest of the run.
+        NotificationCenter.default.addObserver(self, selector: #selector(audioCutOff(_:)), name: .AVAudioEngineConfigurationChange, object: engine)
+        NotificationCenter.default.addObserver(self, selector: #selector(audioCutOff(_:)), name: AVAudioSession.interruptionNotification, object: nil)
+    }
+
+    @objc private nonisolated func audioCutOff(_ notification: Notification) {
+        let reason = notification.name == .AVAudioEngineConfigurationChange ? "engine" : "interruption"
+        Task { @MainActor in self.wasCutOff(reason: reason) }
+    }
+
+    /// Stops what's playing, then, once things settle, ends the audio session if nothing is still being read,
+    /// even when a cut-off line never reported that it ended.
+    private func wasCutOff(reason: String) {
+        guard unfinished > 0 else { return }
+        Trace.log(.callout, "Audio cut off", ["reason": reason])
+        stop()
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            let stillPlaying = synthesizer.isSpeaking || (playingLine != nil && engine.isRunning)
+            guard unfinished > 0, !stillPlaying else { return }
+            unfinished = 1
+            playingLine = nil
+            utteranceEnded()
+        }
     }
 
     func speak(_ text: String) {
@@ -74,7 +101,7 @@ final class CalloutSpeaker: NSObject {
                 return
             }
             if let recorded {
-                if play(recorded) {
+                if play(recorded, line: line) {
                     Logger.callouts.debug("Playing: \(text)")
                     return
                 }
@@ -88,7 +115,7 @@ final class CalloutSpeaker: NSObject {
     }
 
     /// Plays joined clips, or returns false when the audio engine can't start.
-    private func play(_ buffer: AVAudioPCMBuffer) -> Bool {
+    private func play(_ buffer: AVAudioPCMBuffer, line: Int) -> Bool {
         if playerFormat != buffer.format {
             engine.disconnectNodeOutput(player)
             engine.connect(player, to: engine.mainMixerNode, format: buffer.format)
@@ -103,8 +130,13 @@ final class CalloutSpeaker: NSObject {
             }
         }
         // Called once the line has played, or when it's cut off.
+        playingLine = line
         player.scheduleBuffer(buffer, at: nil, options: [], completionCallbackType: .dataPlayedBack) { @Sendable [weak self] _ in
-            Task { @MainActor [weak self] in self?.utteranceEnded() }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if self.playingLine == line { self.playingLine = nil }
+                self.utteranceEnded()
+            }
         }
         player.play()
         return true

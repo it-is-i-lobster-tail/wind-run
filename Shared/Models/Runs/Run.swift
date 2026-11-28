@@ -296,11 +296,21 @@ extension Run {
         HeartRatePoint(activeTime: activeTime(at: sample.timestamp), beatsPerMinute: sample.beatsPerMinute)
     }
 
-    /// When the run last recorded a GPS fix or heart rate reading, or nil if it never did.
+    /// When the run last recorded a GPS fix, heart rate, steps or a barometer height, or nil if it never did.
     var lastRecordedDate: Date? {
         let lastFix = routeSamplesValue?.map(\.timestamp).max()
         let lastReading = heartRateSamplesValue?.map(\.timestamp).max()
-        return [lastFix, lastReading].compactMap { $0 }.max()
+        // Steps and barometer heights are saved every minute too, so a run with no GPS and no heart rate,
+        // such as one indoors or with Precise Location off, still has an end to be finished at.
+        let lastSteps = stepCounts.map(\.end).max()
+        let lastHeight = barometricAltitude.map(\.timestamp).max()
+        return [lastFix, lastReading, lastSteps, lastHeight].compactMap { $0 }.max()
+    }
+
+    /// Whether the run was deleted. Once a delete is saved, SwiftData reports `isDeleted` false and the run has
+    /// no context, so code that comes back to a run after an await checks this before touching it.
+    var isGone: Bool {
+        isDeleted || modelContext == nil
     }
 
     var isFinished: Bool {

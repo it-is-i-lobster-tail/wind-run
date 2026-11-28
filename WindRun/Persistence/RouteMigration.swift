@@ -77,8 +77,9 @@ enum RouteMigration {
     }
 
     /// Whether a run is being recorded, when packing waits so recording has the phone to itself.
+    /// Only this device's own run counts. An unfinished run synced from another device, which recovery
+    /// leaves alone for a day, would otherwise hold the work off here too.
     private static func isRecording(in context: ModelContext) -> Bool {
-        let descriptor = FetchDescriptor<Run>(predicate: #Predicate { $0.endDateValue == nil })
-        return ((try? context.fetchCount(descriptor)) ?? 0) > 0
+        RunRecovery.recordingRunID() != nil
     }
 }

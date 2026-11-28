@@ -14,7 +14,9 @@ struct BuildWorkoutDetailView: View {
 
     let workout: CoachWorkout
 
-    @State private var recorder: RunRecorder?
+    /// The run under way. The app keeps it, since a re-plan or the plan finishing can take this page away
+    /// mid-run.
+    private let host = ActiveRunHost.shared
 
     var body: some View {
         // A re-plan can drop this run while it's open; its row is gone then.
@@ -64,11 +66,6 @@ struct BuildWorkoutDetailView: View {
         .navigationTitle((workout.scheduledDate ?? .now).formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
         .navigationBarTitleDisplayMode(.inline)
         .traceScreen("Coach workout")
-        .fullScreenCover(isPresented: isRecording) {
-            if let recorder {
-                ActiveRunView(recorder: recorder)
-            }
-        }
     }
 
     /// "About 380 m of climb." from the plan, in the unit picked now.
@@ -90,24 +87,16 @@ struct BuildWorkoutDetailView: View {
         }
     }
 
-    private var isRecording: Binding<Bool> {
-        Binding(
-            get: { recorder?.run != nil },
-            set: { isPresented in
-                if !isPresented {
-                    recorder = nil
-                    BuildRunStart.runFinished(in: modelContext)
-                }
-            }
-        )
-    }
-
     private func start() {
-        let recorder = RunRecorder(modelContext: modelContext)
-        guard BuildRunStart.canStart(workout) else { return }
-        BuildRunStart.attachCues(to: recorder, for: workout)
-        recorder.start(coachWorkout: workout, measuresHeartRate: measuresHeartRate)
-        self.recorder = recorder
+        let workout = workout
+        let measuresHeartRate = measuresHeartRate
+        host.start(in: modelContext) { recorder in
+            // The session may have been replanned away while the sensor check stopped.
+            guard !workout.isDeleted, workout.modelContext != nil, BuildRunStart.canStart(workout) else { return false }
+            BuildRunStart.attachCues(to: recorder, for: workout)
+            recorder.start(coachWorkout: workout, measuresHeartRate: measuresHeartRate)
+            return true
+        }
     }
 }
 

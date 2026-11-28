@@ -37,6 +37,16 @@ struct WindRunApp: App {
         // Every word text box checks spelling and autocorrects, search bars included.
         SpellCheck.install()
         // Each watch run joins the current phone store, including the coach link when it matches a session.
+        SettingsSync.shared.healthIDReceived = { healthID, runID in
+            let store = Self.store
+            guard store.openFailure == nil else { return false }
+            do {
+                return try WatchRunRecord.applyHealthID(healthID, toRun: runID, in: ModelContext(store.container))
+            } catch {
+                Trace.error("Couldn't give a watch run its Health workout", error)
+                return false
+            }
+        }
         SettingsSync.shared.runReceived = { data in
             let store = Self.store
             guard store.openFailure == nil,
@@ -61,14 +71,21 @@ struct WindRunApp: App {
         SettingsSync.shared.start()
         // A run can't outlive the app, so a run still going, and its heart rate Live Activity,
         // are left over from a run the app was closed in the middle of.
-        RunRecovery.finishLeftoverRuns(in: Self.store.container.mainContext)
-        // Workouts made before they were a warm-up, a main part and a cooldown go, once per device. Not over
-        // the sample data, which is made fresh for screenshots.
-        #if DEBUG
-        if !WindRunSeed.isRequested && !ProgressDemo.isRequested { WorkoutMigration.runIfNeeded(in: Self.store.container.mainContext) }
-        #else
-        WorkoutMigration.runIfNeeded(in: Self.store.container.mainContext)
-        #endif
+        // Over the real store only: on the empty fallback after a failed open they'd clear the recording mark
+        // and mark migrations done with nothing done. Try Again runs them once the store opens.
+        Self.store.whenOpened = { context in
+            RunRecovery.finishLeftoverRuns(in: context)
+            // Workouts made before they were a warm-up, a main part and a cooldown go, once per device. Not
+            // over the sample data, which is made fresh for screenshots.
+            #if DEBUG
+            if !WindRunSeed.isRequested && !ProgressDemo.isRequested { WorkoutMigration.runIfNeeded(in: context) }
+            #else
+            WorkoutMigration.runIfNeeded(in: context)
+            #endif
+        }
+        if Self.store.openFailure == nil {
+            Self.store.whenOpened?(Self.store.container.mainContext)
+        }
         HeartRateActivityController.endLeftoverActivities()
     }
 

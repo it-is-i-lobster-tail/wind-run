@@ -59,6 +59,12 @@ struct WatchRootView: View {
                     }
                 }
 
+                if WindRunWatchApp.storeOpenFailed {
+                    Text("Wind Run couldn't open the runs saved on this watch. New runs still go to your iPhone.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 if !today.isEmpty {
                     Section("Today's Workout") {
                         ForEach(today) { session in
@@ -218,7 +224,9 @@ struct WatchRootView: View {
 
     /// Sessions planned for today that haven't been run on this watch. The iPhone drops the ones run there.
     private var todaysSessions: [WatchCoachSession] {
-        WatchCoachSession.toDo(sessions, doneSessionIDs: Set(todaysRuns.compactMap { $0.coachWorkout?.sessionID }))
+        // The query's day was set when this screen was made, so after midnight it also has yesterday's runs.
+        let runs = todaysRuns.filter { Calendar.current.isDateInToday($0.startDate) }
+        return WatchCoachSession.toDo(sessions, doneSessionIDs: Set(runs.compactMap { $0.coachWorkout?.sessionID }))
     }
 
     /// A free run, a run with a goal, or one of today's coach sessions.
@@ -252,14 +260,15 @@ struct WatchRootView: View {
     /// Health. The first run asks, even with heart rate off; after that the run starts at once.
     private func whenHealthHasAsked(_ start: @escaping () -> Void) {
         guard recorder == nil, !isPickingUpRun, !isAskingHealth else { return }
-        guard HealthSync.shared.isAvailable, HealthSync.shared.access == .notDetermined else {
-            start()
-            return
-        }
+        // Buttons stay off until the run starts, so a second tap can't start a second run.
         isAskingHealth = true
         Task {
-            let access = await HeartRateMonitor.requestSessionAccess()
-            Trace.log(.health, "Workout access asked before the first run", ["allowed": access == .allowed])
+            if HealthSync.shared.isAvailable, HealthSync.shared.access == .notDetermined {
+                let access = await HeartRateMonitor.requestSessionAccess()
+                Trace.log(.health, "Workout access asked before the first run", ["allowed": access == .allowed])
+            }
+            // The session kept while showing the iPhone's run ends first: only one can run at a time.
+            await LiveRunLink.shared.releaseCompanionSession()
             isAskingHealth = false
             start()
         }

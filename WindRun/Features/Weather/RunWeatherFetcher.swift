@@ -51,8 +51,9 @@ enum RunWeatherFetcher {
                 let hours = try await WeatherService.shared.weather(for: place, including: .hourly(startDate: from, endDate: to))
                 weather = nearest(Array(hours), to: middle, date: \.date).map(RunWeather.init)
             }
-            // The run may have been deleted while Apple Weather answered.
-            guard let weather, !run.isDeleted else {
+            // The run may have been deleted while Apple Weather answered. A deleted run that was saved has
+            // no context, and touching it crashes.
+            guard let weather, !run.isGone else {
                 Trace.log(.data, "Weather not found", ["kind": isCurrent ? "current" : "hourly"])
                 return
             }
