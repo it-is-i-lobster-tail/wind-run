@@ -257,6 +257,7 @@ final class SettingsSync: NSObject {
     fileprivate func receiveSavedWorkouts(_ data: Data) {
         defaults.set(data, forKey: Self.savedWorkoutsKey)
     }
+    #endif
 
     #if os(iOS)
     /// A watch run's Health workout. Kept for later when the run hasn't come yet.
@@ -287,6 +288,7 @@ final class SettingsSync: NSObject {
     }
     #endif
 
+    #if os(watchOS)
     /// Stages a finished run, including one finished during recovery, even while the phone is offline.
     func sendRun(_ run: Run) {
         let confirmed = WatchRunHistory.receipts(from: defaults.data(forKey: WatchRunHistory.receiptsKey))
