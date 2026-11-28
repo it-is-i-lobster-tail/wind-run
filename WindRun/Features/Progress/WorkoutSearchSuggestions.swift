@@ -23,6 +23,14 @@ enum WorkoutSearchRecents {
         return list
     }
 
+    /// Takes one search off the list. Returns the new list.
+    @discardableResult
+    static func remove(_ query: String, from defaults: UserDefaults = .standard) -> [String] {
+        let list = load(defaults).filter { $0 != query }
+        defaults.set(list, forKey: storageKey)
+        return list
+    }
+
     static func clear(_ defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: storageKey)
     }
@@ -30,6 +38,21 @@ enum WorkoutSearchRecents {
 
 /// Searches to try, made from the runner's own history and distance unit, so each one finds something.
 enum WorkoutSearchSuggestions {
+    /// The icon on a suggestion's pill, from the kind of search it is.
+    static func symbol(for phrase: String) -> String {
+        let lower = phrase.lowercased()
+        if lower.hasPrefix("runs in ") { return "mappin.and.ellipse" }
+        if lower.hasPrefix("fastest") { return "stopwatch" }
+        if lower.hasPrefix("morning") { return "sunrise" }
+        if lower.hasPrefix("evening") { return "sunset" }
+        if lower.hasPrefix("runs over") { return "ruler" }
+        if lower.hasPrefix("rainy") { return "cloud.rain" }
+        if lower.hasPrefix("coldest") { return "thermometer.snowflake" }
+        if lower == "intervals" { return "repeat" }
+        if lower.hasSuffix("week") { return "calendar" }
+        return "magnifyingglass"
+    }
+
     static func phrases(for records: [WorkoutSearchRecord], unit: DistanceUnit, now: Date = .now,
                         calendar: Calendar = .current) -> [String] {
         guard !records.isEmpty else { return ["Last week", unit == .miles ? "Runs over 3 miles" : "Runs over 5 km"] }
