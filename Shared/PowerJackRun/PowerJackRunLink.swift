@@ -53,8 +53,10 @@ enum WatchPowerJackRuns {
     /// Runs the watch has from iCloud, as JSON, kept so the start list can show them.
     static let iCloudKey = "watchPowerJackRunsFromICloud"
 
-    /// Starts the iCloud copy. It only ever holds runs an iPhone put there with iCloud Sync on.
+    /// Starts the iCloud copy once the iPhone has handed over a run, so a runner who doesn't use PowerJack never
+    /// touches it. It only ever holds runs an iPhone put there with iCloud Sync on.
     static func start(defaults: UserDefaults = .standard) {
+        guard !PowerJackRunCloud.shared.isRunning, defaults.data(forKey: SettingsSync.powerJackRunsKey) != nil else { return }
         PowerJackRunCloud.shared.received = { _, _ in
             defaults.set(PowerJackRunList.encode(PowerJackRunCloud.shared.entries), forKey: iCloudKey)
         }

@@ -218,6 +218,7 @@ struct WatchRootView: View {
         .onChange(of: savedWorkouts, initial: true) { workouts = WatchSavedWorkout.decode(savedWorkouts) }
         .onChange(of: [powerJackRunsData, iCloudPowerJackRunsData], initial: true) {
             powerJackRuns = PowerJackRunList.merged(fromIPhone: powerJackRunsData, fromICloud: iCloudPowerJackRunsData)
+            WatchPowerJackRuns.start()
         }
     }
 
