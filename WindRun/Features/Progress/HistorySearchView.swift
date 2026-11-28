@@ -563,7 +563,8 @@ private struct HistorySearchContent: View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
                 .font(.title3.bold())
-                .foregroundStyle(.primary)
+                // List headers fade to grey; Apple Maps' titles stay full strength.
+                .foregroundStyle(Color(uiColor: .label))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             trailing()
