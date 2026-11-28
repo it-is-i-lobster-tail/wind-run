@@ -48,9 +48,6 @@ private struct WorkoutStartMap: View {
                 ForEach(pins) { pin in
                     if let leading = pin.groups.first {
                         workoutMarker(pin, type: leading.type)
-                            .tint(.indigo)
-                            .annotationTitles(.visible)
-                            .tag(pin.id)
                     }
                 }
             }
@@ -115,11 +112,26 @@ private struct WorkoutStartMap: View {
         let count = pin.starts.count
         let title = count == 1 ? "1 workout" : "\(count.formatted()) workouts"
         let coordinate = pin.anchor.point.coordinate
-        if type.symbol.hasPrefix("workout.") {
-            Marker(title, image: type.symbol, coordinate: coordinate)
-        } else {
-            Marker(title, systemImage: type.symbol, coordinate: coordinate)
+        let image = type.symbol.hasPrefix("workout.") ? Image(type.symbol) : Image(systemName: type.symbol)
+        Marker(coordinate: coordinate) {
+            Label { Text(title) } icon: { image }
         }
+        .tint(.indigo)
+        .annotationTitles(.hidden)
+        .tag(pin.id)
+
+        // MapKit draws native marker titles at a fixed weight.
+        Annotation("", coordinate: coordinate, anchor: .top) {
+            Text(title)
+                .font(.caption.bold())
+                .foregroundStyle(.primary)
+                .shadow(color: Color(uiColor: .systemBackground), radius: 1)
+                .fixedSize()
+                .padding(.top, 3)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .annotationTitles(.hidden)
     }
 }
 
