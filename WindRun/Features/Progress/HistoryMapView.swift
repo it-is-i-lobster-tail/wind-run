@@ -36,26 +36,35 @@ private struct WorkoutStartMap: View {
     @Namespace private var mapScope
     @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var locationManager = CLLocationManager()
+    @State private var selectedPin: UUID?
     @State private var selection: [HistoryMapCluster.Group]?
-    @State private var scale = HistoryMapScale(rect: .init(x: 0, y: 0, width: 1, height: 1),
-                                              latitude: 0, viewWidth: 1)
+    @State private var scale = HistoryMapScale(mapWidth: 1, viewWidth: 1)
 
     var body: some View {
         GeometryReader { geometry in
-            Map(position: $camera, scope: mapScope) {
+            let pins = HistoryMapCluster.make(starts, scale: scale)
+            Map(position: $camera, selection: $selectedPin, scope: mapScope) {
                 UserAnnotation()
-                ForEach(HistoryMapCluster.make(starts, scale: scale)) { cluster in
-                    Annotation("", coordinate: cluster.anchor.point.coordinate) {
-                        HistoryClusterButton(cluster: cluster, showsTypes: scale.showsTypes) {
-                            selection = cluster.groups
-                        }
+                ForEach(pins) { pin in
+                    if let leading = pin.groups.first {
+                        workoutMarker(pin, type: leading.type)
+                            .tint(.indigo)
+                            .annotationTitles(.visible)
+                            .tag(pin.id)
                     }
-                    .annotationTitles(.hidden)
                 }
             }
-            .onMapCameraChange(frequency: .onEnd) { context in
-                scale = HistoryMapScale(rect: context.rect, latitude: context.region.center.latitude,
-                                        viewWidth: geometry.size.width)
+            .onMapCameraChange(frequency: .continuous) { context in
+                let next = HistoryMapScale(mapWidth: context.rect.width, viewWidth: geometry.size.width)
+                if scale != next { scale = next }
+            }
+            .onChange(of: selectedPin) { _, id in
+                if let id, let pin = pins.first(where: { $0.id == id }) {
+                    selection = pin.groups
+                }
+            }
+            .onChange(of: selection == nil) { _, closed in
+                if closed { selectedPin = nil }
             }
             .mapStyle(.standard(pointsOfInterest: .excludingAll))
             .mapControls { }
@@ -80,22 +89,18 @@ private struct WorkoutStartMap: View {
             }
             .mapScope(mapScope)
             .navigationDestination(item: $selection) { groups in
-                if groups.count == 1, let group = groups.first {
-                    HistoryGroupDestination(group: group) { selection = nil }
-                } else {
-                    List(groups) { group in
-                        NavigationLink {
-                            HistoryGroupDestination(group: group) { selection = nil }
-                        } label: {
-                            HStack {
-                                Label { Text(group.type.title) } icon: { WorkoutGlyph(value: group.type.symbol) }
-                                Spacer()
-                                Text(group.runs.count, format: .number).foregroundStyle(.secondary)
-                            }
+                List(groups) { group in
+                    NavigationLink {
+                        HistoryGroupDestination(group: group) { selection = nil }
+                    } label: {
+                        HStack {
+                            Label { Text(group.type.title) } icon: { WorkoutGlyph(value: group.type.symbol) }
+                            Spacer()
+                            Text(group.runs.count, format: .number).foregroundStyle(.secondary)
                         }
                     }
-                    .navigationTitle("Workouts here")
                 }
+                .navigationTitle("Workouts here")
             }
             .onAppear {
                 if locationManager.authorizationStatus == .notDetermined {
@@ -104,47 +109,17 @@ private struct WorkoutStartMap: View {
             }
         }
     }
-}
 
-private struct HistoryClusterButton: View {
-    let cluster: HistoryMapCluster
-    let showsTypes: Bool
-    let open: () -> Void
-
-    var body: some View {
-        let groups = showsTypes ? cluster.groups : []
-        let visible = groups.prefix(groups.count > 4 ? 3 : 4)
-        Button(action: open) {
-            Group {
-                if showsTypes {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4),
-                                             count: min(2, groups.count)), spacing: 4) {
-                        ForEach(visible) { group in
-                            HStack(spacing: 3) {
-                                WorkoutGlyph(value: group.type.symbol)
-                                Text(group.runs.count, format: .number)
-                            }
-                        }
-                        if groups.count > 4 { Text("+\(groups.count - visible.count)") }
-                    }
-                    .frame(width: groups.count == 1 ? 52 : 108)
-                } else {
-                    Text(cluster.starts.count, format: .number)
-                        .padding(.horizontal, 5)
-                }
-            }
-            .font(.subheadline.bold().monospacedDigit())
-            .foregroundStyle(.white)
-            .padding(5)
-            .background(.indigo, in: .rect(cornerRadius: 14))
-            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.white, lineWidth: 2) }
-            .shadow(color: .black.opacity(0.22), radius: 3, y: 2)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
+    @MapContentBuilder
+    private func workoutMarker(_ pin: HistoryMapCluster, type: HistoryWorkoutType) -> some MapContent {
+        let count = pin.starts.count
+        let title = count == 1 ? "1 workout" : "\(count.formatted()) workouts"
+        let coordinate = pin.anchor.point.coordinate
+        if type.symbol.hasPrefix("workout.") {
+            Marker(title, image: type.symbol, coordinate: coordinate)
+        } else {
+            Marker(title, systemImage: type.symbol, coordinate: coordinate)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(cluster.starts.count == 1 ? "1 workout" : "\(cluster.starts.count) workouts")
-        .accessibilityValue(groups.map { "\($0.type.title), \($0.runs.count)" }.joined(separator: ". "))
     }
 }
 
