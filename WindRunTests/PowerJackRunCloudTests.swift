@@ -95,6 +95,19 @@ struct PowerJackRunCloudTests {
         #expect(PowerJackRunList.merged(fromIPhone: phone, fromICloud: finished, now: day) == [onlyInICloud])
     }
 
+    @Test func onlyRunsThisDeviceRemovedAreDeletedFromICloud() {
+        let mine = UUID(), copied = UUID(), anotherDevices = UUID()
+        // This device held two runs and has since removed one; iCloud also has a run it never held.
+        let deleted = PowerJackRunCloud.removedHere(
+            heldBefore: [mine, copied],
+            heldNow: [mine],
+            inICloud: [mine, copied, anotherDevices]
+        )
+        #expect(deleted == [copied])
+        // A device whose App Group is empty, such as a new iPhone, deletes nothing.
+        #expect(PowerJackRunCloud.removedHere(heldBefore: [], heldNow: [], inICloud: [mine, anotherDevices]).isEmpty)
+    }
+
     @Test func theSavedStateReadsBack() throws {
         var state = PowerJackRunCloud.SavedState()
         let entry = PowerJackRun(title: "Run", minutes: 20, createdAt: day)
