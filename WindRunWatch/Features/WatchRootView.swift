@@ -28,9 +28,12 @@ struct WatchRootView: View {
     @AppStorage(SettingsSync.coachTodayKey) private var coachToday: Data?
     /// The iPhone's saved interval workouts, the last one run first.
     @AppStorage(SettingsSync.savedWorkoutsKey) private var savedWorkouts: Data?
-    /// The two lists above, read once each time the iPhone sends them rather than on every redraw.
+    /// The PowerJack Runs waiting on the iPhone, as it last sent them.
+    @AppStorage(SettingsSync.powerJackRunsKey) private var powerJackRunsData: Data?
+    /// The lists above, read once each time the iPhone sends them rather than on every redraw.
     @State private var sessions: [WatchCoachSession] = []
     @State private var workouts: [WatchSavedWorkout] = []
+    @State private var powerJackRuns: [PowerJackRun] = []
 
     @State private var recorder: RunRecorder?
     @State private var path: [WatchRoute] = []
@@ -63,6 +66,23 @@ struct WatchRootView: View {
                     Text("Wind Run couldn't open the runs saved on this watch. New runs still go to your iPhone.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                }
+
+                let powerJack = waitingPowerJackRuns
+                if !powerJack.isEmpty {
+                    Section("PowerJack Run") {
+                        ForEach(powerJack) { entry in
+                            Button { startRun(entry) } label: {
+                                WatchWorkoutLabel(
+                                    title: entry.title,
+                                    detail: powerJackDetail(entry),
+                                    symbol: savedWorkout(for: entry).flatMap { WorkoutIcon.supported($0.icon) } ?? "dumbbell.fill",
+                                    actionSymbol: "play.fill"
+                                )
+                            }
+                            .accessibilityHint("Starts this run immediately")
+                        }
+                    }
                 }
 
                 if !today.isEmpty {
@@ -194,6 +214,37 @@ struct WatchRootView: View {
         }
         .onChange(of: coachToday, initial: true) { sessions = WatchCoachSession.decode(coachToday) }
         .onChange(of: savedWorkouts, initial: true) { workouts = WatchSavedWorkout.decode(savedWorkouts) }
+        .onChange(of: powerJackRunsData, initial: true) { powerJackRuns = PowerJackRunList.decode(powerJackRunsData) }
+    }
+
+    /// The iPhone's waiting PowerJack Runs, less the ones already run on this watch and on their way to it.
+    private var waitingPowerJackRuns: [PowerJackRun] {
+        let ranHere = Set(endedRuns.compactMap(\.powerJackRunIDValue))
+        return powerJackRuns.filter { !ranHere.contains($0.id) }
+    }
+
+    /// The Wind Run workout a PowerJack Run names, if the iPhone sent it.
+    private func savedWorkout(for entry: PowerJackRun) -> WatchSavedWorkout? {
+        entry.windRunWorkoutID.flatMap { id in workouts.first { $0.planID == id } }
+    }
+
+    private func powerJackDetail(_ entry: PowerJackRun) -> String {
+        if let workout = savedWorkout(for: entry) { return workout.summary(defaultUnit: unit) }
+        switch entry.goal {
+        case .time(let seconds): return WorkoutFormat.time(seconds)
+        case .distance(let meters): return WorkoutFormat.distance(meters, unit: unit)
+        case nil: return "Just run"
+        }
+    }
+
+    /// A PowerJack Run, started in one tap: its Wind Run workout, or a plain run. Saving it marks the step
+    /// done once it reaches the iPhone.
+    private func startRun(_ entry: PowerJackRun) {
+        if let workout = savedWorkout(for: entry) {
+            startRun(workout, powerJackRunID: entry.id)
+        } else {
+            startRun(goal: entry.goal, powerJackRunID: entry.id, remembersGoal: false)
+        }
     }
 
     private var savedHike: WatchSavedWorkout? {
@@ -230,28 +281,36 @@ struct WatchRootView: View {
     }
 
     /// A free run, a run with a goal, or one of today's coach sessions.
-    private func startRun(_ session: WatchCoachSession? = nil, goal: RunGoal? = nil, sport: WorkoutSport = .running) {
+    private func startRun(
+        _ session: WatchCoachSession? = nil,
+        goal: RunGoal? = nil,
+        sport: WorkoutSport = .running,
+        powerJackRunID: UUID? = nil,
+        remembersGoal: Bool = true
+    ) {
         whenHealthHasAsked {
             let recorder = RunRecorder(modelContext: modelContext)
             if let session {
                 recorder.start(coachWorkout: session.makeWorkout(in: modelContext), measuresHeartRate: measuresHeartRate)
             } else {
-                switch goal {
-                case .distance(let meters): lastDistance = meters
-                case .time(let seconds): lastTime = seconds
-                case nil: break
+                if remembersGoal {
+                    switch goal {
+                    case .distance(let meters): lastDistance = meters
+                    case .time(let seconds): lastTime = seconds
+                    case nil: break
+                    }
                 }
-                recorder.start(sport: sport, goal: goal, measuresHeartRate: measuresHeartRate)
+                recorder.start(sport: sport, goal: goal, powerJackRunID: powerJackRunID, measuresHeartRate: measuresHeartRate)
             }
             self.recorder = recorder
         }
     }
 
     /// One of the iPhone's saved interval workouts, started in one tap.
-    private func startRun(_ workout: WatchSavedWorkout) {
+    private func startRun(_ workout: WatchSavedWorkout, powerJackRunID: UUID? = nil) {
         whenHealthHasAsked {
             let recorder = RunRecorder(modelContext: modelContext)
-            recorder.start(kind: .intervals, intervalPlan: workout.makePlan(in: modelContext), measuresHeartRate: measuresHeartRate)
+            recorder.start(kind: .intervals, intervalPlan: workout.makePlan(in: modelContext), powerJackRunID: powerJackRunID, measuresHeartRate: measuresHeartRate)
             self.recorder = recorder
         }
     }

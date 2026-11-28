@@ -43,6 +43,10 @@ final class IntervalPlan {
     /// The id of the saved display (`DisplayLibrary`) runs of this workout show, or nil for the runner's
     /// default. Also new on the iCloud record, so it goes out with the same CloudKit schema deploy.
     var displayScreenIDValue: String?
+    /// A lasting id for one of the runner's own workouts, which PowerJack names it by when a cardio step runs
+    /// it. Kept when the workout is edited into a new copy. Nil on workouts saved before it, which are given
+    /// one at launch (`fillPlanIDs`). Also new on the iCloud record, so it goes out with a CloudKit schema deploy.
+    var planIDValue: UUID?
 
     // To-many relationships are optional because iCloud sync requires it.
     @Relationship(deleteRule: .cascade, inverse: \IntervalBlock.planValue)
@@ -135,6 +139,21 @@ extension IntervalPlan {
         set {
             targetPaceFastValue = newValue?.lowerBound
             targetPaceSlowValue = newValue?.upperBound
+        }
+    }
+
+    /// Gives each of the runner's own workouts that has none a lasting id, for PowerJack to name it by.
+    static func fillPlanIDs(in context: ModelContext) {
+        let saved: Bool? = true
+        let missing: UUID? = nil
+        do {
+            let plans = try context.fetch(FetchDescriptor<IntervalPlan>(predicate: #Predicate { $0.isCustomValue == saved && $0.planIDValue == missing }))
+            guard !plans.isEmpty else { return }
+            for plan in plans { plan.planIDValue = UUID() }
+            context.saveQuietly()
+            Trace.log(.data, "Workout ids filled in", ["count": plans.count])
+        } catch {
+            Trace.error("Workout id fill fetch", error)
         }
     }
 
