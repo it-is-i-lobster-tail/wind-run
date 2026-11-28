@@ -362,7 +362,7 @@ struct BuildServiceTests {
         run.coachWorkoutValue = ranCopy
         try context.save()
 
-        BuildService.mergeDuplicates(in: plan, context: context)
+        BuildProjection.mergeDuplicates(in: plan, context: context)
         try context.save()
 
         #expect(plan.weeks.count == 1)
