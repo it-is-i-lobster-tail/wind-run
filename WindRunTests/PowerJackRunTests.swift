@@ -192,6 +192,19 @@ struct PowerJackRunTests {
         #expect(link.waitingEntry(skipped.id) == nil)
     }
 
+    @Test func aRunSavedBeforeTheSkipStillCounts() throws {
+        // The watch saved the run at 10:00 with the iPhone away; PowerJack finished the workout without it at 10:30.
+        let store = temporaryStore()
+        let link = PowerJackRunLink(store: store, sync: nil)
+        let skipped = entry().skipped(at: day.addingTimeInterval(30 * 60))
+        store.save(skipped)
+        link.runSaved(finishedRun(in: phone.mainContext, entryID: skipped.id, seconds: 600))
+        let saved = try #require(store.entry(skipped.id))
+        #expect(saved.status == .done)
+        #expect(saved.durationSeconds == 600)
+        #expect(link.waitingEntry(skipped.id) == nil)
+    }
+
     @Test func aLinkFromPowerJackOpensItsEntry() {
         let link = PowerJackRunLink(store: temporaryStore(), sync: nil)
         let id = UUID()
