@@ -21,8 +21,8 @@ struct WorkoutsHomeView: View {
     @State private var path: [WorkoutRoute] = []
     @State private var editing: WorkoutEditing?
     @State private var openingPart: WorkoutPart?
-    @State private var recorder: RunRecorder?
-    @State private var finishedRun: Run?
+    /// The run under way, kept by the app so its screen outlives this page.
+    private let host = ActiveRunHost.shared
     @State private var deleting: IntervalPlan?
     #if DEBUG
     @State private var openedDemo = false
@@ -155,11 +155,6 @@ struct WorkoutsHomeView: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("Runs you've done with it keep their steps.")
-        }
-        .fullScreenCover(isPresented: isRecording, onDismiss: runFinished) {
-            if let recorder {
-                ActiveRunView(recorder: recorder)
-            }
         }
         .onAppear {
             now = .now
@@ -306,22 +301,12 @@ struct WorkoutsHomeView: View {
 
     // MARK: - Running
 
-    private var isRecording: Binding<Bool> {
-        Binding(
-            get: { recorder?.run != nil },
-            set: { isPresented in
-                // Dismissing can set this more than once, so keep the run from the first time.
-                if !isPresented {
-                    if let run = recorder?.run { finishedRun = run }
-                    recorder = nil
-                }
-            }
-        )
-    }
-
     private func start(_ ready: ReadyWorkout) {
         Trace.tap("Workout ready", "Start", ["kind": ready.traceKind])
-        let recorder = RunRecorder(modelContext: modelContext)
+        host.start(in: modelContext, onClose: runFinished) { begin($0, ready) }
+    }
+
+    private func begin(_ recorder: RunRecorder, _ ready: ReadyWorkout) -> Bool {
         switch ready {
         case .free(_, let sport):
             recorder.start(sport: sport, measuresHeartRate: measuresHeartRate)
@@ -332,22 +317,17 @@ struct WorkoutsHomeView: View {
         case .saved(let plan):
             recorder.start(kind: .intervals, intervalPlan: plan, measuresHeartRate: measuresHeartRate)
         case .coach(let workout):
-            guard BuildRunStart.canStart(workout) else { return }
+            guard BuildRunStart.canStart(workout) else { return false }
             BuildRunStart.attachCues(to: recorder, for: workout)
             recorder.start(coachWorkout: workout, measuresHeartRate: measuresHeartRate)
         }
-        self.recorder = recorder
+        return true
     }
 
-    /// Back to the list once the run screen closes. With a coach plan, a finished run counts toward the
-    /// week straight away, as on the Run page.
+    /// Back to the list once the run screen closes. The coach hears about a finished run from the host.
     private func runFinished() {
-        Trace.log(.screen, "Run screen closed", ["status": finishedRun?.status.rawValue ?? "none"])
-        defer { finishedRun = nil }
         path = []
         now = .now
-        guard coachPlan != nil, let run = finishedRun, run.status == .complete, run.sport == .running else { return }
-        BuildRunStart.runFinished(in: modelContext)
     }
 }
 

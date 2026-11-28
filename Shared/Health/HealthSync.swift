@@ -180,7 +180,9 @@ final class HealthSync {
 
     /// Saves a finished run in the background, if the runner has turned Health on and allowed it. A run
     /// that can't be saved yet is kept to try again with `retryPending`.
-    func saveIfEnabled(_ run: Run, in context: ModelContext, defaults: UserDefaults = .standard) {
+    /// Returns the save under way, so the watch can wait for it before sending the run to the iPhone.
+    @discardableResult
+    func saveIfEnabled(_ run: Run, in context: ModelContext, defaults: UserDefaults = .standard) -> Task<Void, Never>? {
         guard Self.isEnabled(in: defaults), run.healthWorkoutID == nil, let workout = HealthWorkout(run) else {
             // Why a run isn't in Health, the question asked most.
             Trace.log(.health, "Health save skipped", [
@@ -188,7 +190,7 @@ final class HealthSync {
                 "alreadySaved": run.healthWorkoutID != nil,
                 "complete": run.status == .complete,
             ])
-            return
+            return nil
         }
         guard access == .allowed else {
             Logger.health.info("Health is on in Wind Run but writing isn't allowed, so the run wasn't saved there.")
@@ -197,16 +199,28 @@ final class HealthSync {
             if access == .notDetermined {
                 Self.addPending(run.runIDValue, in: defaults)
             }
-            return
+            return nil
         }
         let runID = run.runIDValue
-        guard saving.insert(runID).inserted else { return }
-        Task {
+        guard saving.insert(runID).inserted else { return nil }
+        return Task {
             defer { saving.remove(runID) }
             do {
                 let id = try await save(workout)
+                // The run can be deleted while Health saves it. A deleted run mustn't be touched, and as
+                // it had no Health workout when it was deleted, the one just saved goes too.
+                guard !run.isGone else {
+                    Self.removePending(runID, in: defaults)
+                    Trace.log(.health, "Run deleted while saving to Health")
+                    await deleteWorkout(id)
+                    return
+                }
                 run.markSavedToHealth(as: id)
                 context.saveQuietly()
+                #if os(watchOS)
+                // The run may already be on its way to the iPhone without it.
+                SettingsSync.shared.sendHealthID(id, ofRun: runID)
+                #endif
                 Self.removePending(runID, in: defaults)
                 Logger.health.debug("Saved run to Health")
                 Trace.log(.health, "Saved to Health", [

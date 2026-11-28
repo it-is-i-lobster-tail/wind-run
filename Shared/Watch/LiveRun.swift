@@ -295,6 +295,15 @@ final class LiveRunLink {
         }
     }
 
+    /// Ends the session kept while showing the iPhone's run, and waits until it has, so a run started here
+    /// can open its own: only one workout session can run at a time.
+    func releaseCompanionSession() async {
+        guard let companionSession else { return }
+        self.companionSession = nil
+        Trace.log(.run, "Companion session released for a run here")
+        await companionSession.stopAndWait()
+    }
+
     private func keepWatchAwake(for status: LiveRunStatus) {
         guard status.device == .iPhone, companionSession == nil, HealthSync.shared.access == .allowed else { return }
         startCompanionSession(status.sport.healthConfiguration)
