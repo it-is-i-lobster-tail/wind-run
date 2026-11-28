@@ -14,7 +14,7 @@ final class HistorySearchUITests: XCTestCase {
 
     func testAmbiguousCityAndRemovingItsFilter() {
         let app = launch()
-        let field = app.searchFields.firstMatch
+        let field = app.textFields["historySearchField"]
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.tap()
         field.typeText("runs in Portland")
@@ -32,7 +32,7 @@ final class HistorySearchUITests: XCTestCase {
 
     func testColoradoRunWithOnlyMaineAndOregonHistory() {
         let app = launch()
-        let field = app.searchFields.firstMatch
+        let field = app.textFields["historySearchField"]
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.tap()
         field.typeText("Colorado run")
@@ -41,7 +41,7 @@ final class HistorySearchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Your recorded workout history has no matches for this search."].exists)
         XCTAssertFalse(app.buttons["No match is right"].exists)
         XCTAssertFalse(app.buttons["workoutSearchResult"].firstMatch.exists)
-        field.buttons.firstMatch.tap()
+        app.buttons["clearSearchText"].tap()
         field.typeText("Oregon run")
         XCTAssertTrue(app.buttons["workoutSearchResult"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(message.exists)
@@ -49,7 +49,7 @@ final class HistorySearchUITests: XCTestCase {
 
     func testOptedInTesterCanLabelBothKindsOfEmptySearch() {
         let app = launch(feedback: true)
-        let field = app.searchFields.firstMatch
+        let field = app.textFields["historySearchField"]
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.tap()
         field.typeText("Colorado run\n")
@@ -58,7 +58,7 @@ final class HistorySearchUITests: XCTestCase {
         correct.tap()
         XCTAssertTrue(app.staticTexts["Feedback saved"].waitForExistence(timeout: 5))
         field.tap()
-        field.buttons.firstMatch.tap()
+        app.buttons["clearSearchText"].tap()
         field.typeText("Alaska run\n")
         app.buttons["I expected a workout"].tap()
         let workout = app.buttons["feedbackWorkout"].firstMatch
@@ -69,14 +69,14 @@ final class HistorySearchUITests: XCTestCase {
 
     func testEditWhileInterpretationIsPending() {
         let app = launch(holdInterpretation: true)
-        let field = app.searchFields.firstMatch
+        let field = app.textFields["historySearchField"]
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.tap()
         field.typeText("Colorado run\n")
         XCTAssertTrue(app.descendants(matching: .any)["Interpreting search…"].firstMatch.waitForExistence(timeout: 15))
         XCTAssertFalse(app.staticTexts["No matching workouts"].exists)
         field.tap()
-        field.buttons.firstMatch.tap()
+        app.buttons["clearSearchText"].tap()
         field.typeText("last week")
         let lastWeek = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Remove' AND label CONTAINS[c] 'last week'")).firstMatch
         XCTAssertTrue(lastWeek.waitForExistence(timeout: 5))
