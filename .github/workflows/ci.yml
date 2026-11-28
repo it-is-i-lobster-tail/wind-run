@@ -30,6 +30,9 @@ jobs:
       - name: Check the version setup
         run: scripts/release/check-version.sh
 
+      - name: Check entitlements against the App ID capabilities
+        run: scripts/ci/check-entitlements.sh
+
   plan:
     # Decides on a cheap Linux runner whether the macOS job has anything new to
     # test. A skipped "Build and test" still counts as passing for the rulesets.
@@ -51,6 +54,32 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_REF: ${{ github.base_ref }}
         run: scripts/ci/plan.sh
+
+  release-build:
+    # Xcode Cloud archives in Release, where debug-only demo code doesn't
+    # exist. "Build and test" builds Debug only, so this catches Release-only
+    # compile errors before merge (Xcode Cloud builds 72-76 broke this way).
+    name: Release build
+    needs: [version-check, plan]
+    if: ${{ !cancelled() && needs.version-check.result == 'success' && needs.plan.outputs.full != 'false' }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Download the offline area pack
+        run: scripts/offline_areas/fetch.sh
+
+      - name: Build the iPhone app (and the watch app) for Release
+        run: |
+          xcodebuild -project WindRun.xcodeproj -scheme WindRun \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO -quiet build
 
   build-and-test:
     # The staging and prod rulesets require this check by name.
