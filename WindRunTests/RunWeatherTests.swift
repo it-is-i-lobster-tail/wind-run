@@ -106,14 +106,29 @@ struct RunWeatherTests {
         let names = Array(RunExport.runColumns.suffix(fields.count))
         #expect(names.allSatisfy { $0.hasPrefix("weather_") })
         let row = Dictionary(uniqueKeysWithValues: zip(names, fields))
-        #expect(row["weather_temp_c"] == "1.7")
-        #expect(row["weather_humidity_pct"] == "81")
+        // Rounded, so exact readings can't help place the run.
+        #expect(row["weather_temp_c"] == "2")
+        #expect(row["weather_feels_like_c"] == "-3")
+        #expect(row["weather_humidity_pct"] == "80")
+        #expect(row["weather_cloud_cover_pct"] == "90")
+        #expect(row["weather_wind_mps"] == "8")
+        #expect(row["weather_gust_mps"] == "11")
         #expect(row["weather_wind_from_deg"] == "270")
         #expect(row["weather_condition"] == "Cloudy")
         #expect(row["weather_at"] == "hour")
         // No time of day goes in.
         #expect(!fields.joined().contains(":"))
         #expect(RunExport.Builder.weatherFields(nil) == Array(repeating: "", count: fields.count))
+    }
+
+    @Test func exportedWindComesFromACompassPointAndNoMinusZero() {
+        var weather = Self.sample
+        weather.windFrom = 350
+        weather.temperature = -0.4
+        let names = Array(RunExport.runColumns.suffix(9))
+        let row = Dictionary(uniqueKeysWithValues: zip(names, RunExport.Builder.weatherFields(weather)))
+        #expect(row["weather_wind_from_deg"] == "0")
+        #expect(row["weather_temp_c"] == "0")
     }
 
     @Test @MainActor func weatherSettingsSyncWithTheOthers() {

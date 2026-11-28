@@ -207,6 +207,7 @@ enum BuildProjection {
         plan.updateSummary(status: status, startDate: state.planCalendar.firstStart, eventDate: state.goalDate, goalDistanceMeters: state.settings.goal.meters)
         plan.setFlavor(BuildService.flavor)
 
+        mergeDuplicates(in: plan, context: context)
         var orders = Set<Int>()
         for planned in state.weeks {
             let order = Self.order(ofWeek: planned.number)
@@ -229,6 +230,48 @@ enum BuildProjection {
         for week in plan.weeks where !orders.contains(week.order) && !week.workouts.contains(where: \.isDone) {
             plan.removeWeek(week)
             context.delete(week)
+        }
+    }
+
+    /// Two iPhones on iCloud can each add the same week or session before either sees the other's copy, and
+    /// iCloud keeps both. One of each stays: weeks with the same number become one, and of two copies of a
+    /// session, the one with a run linked to it stays, with every run moved onto it.
+    static func mergeDuplicates(in plan: CoachPlan, context: ModelContext) {
+        var weeks: [Int: CoachWeek] = [:]
+        var merged = 0
+        for week in plan.weeks {
+            guard let kept = weeks[week.order] else {
+                weeks[week.order] = week
+                continue
+            }
+            for workout in week.workouts {
+                week.removeWorkout(workout)
+                kept.workoutsValue = (kept.workoutsValue ?? []) + [workout]
+            }
+            plan.removeWeek(week)
+            context.delete(week)
+            merged += 1
+        }
+        for week in plan.weeks {
+            var sessions: [UUID: CoachWorkout] = [:]
+            for workout in week.workouts {
+                guard let id = workout.sessionID else { continue }
+                guard let other = sessions[id] else {
+                    sessions[id] = workout
+                    continue
+                }
+                let (keep, drop) = other.runs.isEmpty && !workout.runs.isEmpty ? (workout, other) : (other, workout)
+                for run in drop.runs {
+                    run.coachWorkoutValue = keep
+                }
+                week.removeWorkout(drop)
+                context.delete(drop)
+                sessions[id] = keep
+                merged += 1
+            }
+        }
+        if merged > 0 {
+            Trace.log(.coach, "Merged copies from another device", ["count": merged])
         }
     }
 

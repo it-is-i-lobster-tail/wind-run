@@ -80,6 +80,8 @@ final class RunRecorder {
     /// True once a distance or timed run has reached its goal, so it buzzes only the once. The run screen
     /// shows it too.
     private(set) var goalReached = false
+    /// The finished run's save to Apple Health, while it's under way.
+    @ObservationIgnored private(set) var healthSave: Task<Void, Never>?
     /// Running time when the goal was reached, for the finish time on the display screen. Nil for a run
     /// carried on after the app was closed past its goal.
     private var goalReachedElapsed: TimeInterval?
@@ -485,7 +487,7 @@ final class RunRecorder {
         modelContext.saveQuietly()
         LiveRunLink.shared.ended(self)
         Trace.log(.run, "Finished", runTotals)
-        HealthSync.shared.saveIfEnabled(run, in: modelContext)
+        healthSave = HealthSync.shared.saveIfEnabled(run, in: modelContext)
     }
 
     /// The run so far for a trace line: no route, times of day or heart rate.

@@ -87,7 +87,12 @@ struct WatchActiveRunView: View {
                     Button("Finish", systemImage: "flag.checkered") {
                         recorder.finish()
                         WKInterfaceDevice.current().play(.success)
-                        SettingsSync.shared.sendRun(run)
+                        // Sent once Health has saved it, so the iPhone's copy knows its Health workout.
+                        let healthSave = recorder.healthSave
+                        Task {
+                            await healthSave?.value
+                            SettingsSync.shared.sendRun(run)
+                        }
                         dismiss()
                     }
                     .tint(.gray)
