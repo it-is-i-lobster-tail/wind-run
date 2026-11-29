@@ -44,7 +44,8 @@ struct WorkoutReadyPage<Details: View>: View {
                 VStack(spacing: LayoutMetrics.sectionSpacing) {
                     StartBubble(title: "Start", systemImage: sport.systemImage, size: StartBubble.soloSize, isProminent: true, action: start)
                     // GPS and heart rate, as under the Run tab's Start, so a weak signal shows before the start.
-                    LiveSensorReadyChips()
+                    // A treadmill run has no GPS, so its page leaves GPS out.
+                    LiveSensorReadyChips(usesGPS: sport.usesGPS)
                 }
 
                 details

@@ -393,8 +393,9 @@ nonisolated enum SensorRules {
     }
 
     /// The one line under the chips: the first setup problem, or else heart rate that isn't coming in.
-    static func readyProblem(_ setup: SensorSetup, _ live: SensorLiveReadings, elapsed: TimeInterval) -> SensorRow? {
-        if let problem = setupRows(setup).first(where: { $0.state == .problem }) {
+    static func readyProblem(_ setup: SensorSetup, _ live: SensorLiveReadings, elapsed: TimeInterval, includingGPS: Bool = true) -> SensorRow? {
+        let gpsRows: Set<SensorKind> = [.location, .preciseLocation, .gps]
+        if let problem = setupRows(setup).first(where: { $0.state == .problem && (includingGPS || !gpsRows.contains($0.id)) }) {
             return problem
         }
         if setup.heartRateOn {
