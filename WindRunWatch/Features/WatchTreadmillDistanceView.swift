@@ -49,7 +49,9 @@ struct WatchTreadmillDistanceView: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                // A full accent fill, so the black label reads clearly; the plain tinted fill is too dark for it.
                 Button(changed ? "Save" : "Confirm", systemImage: "checkmark") { save() }
+                    .buttonStyle(.borderedProminent)
                     .tint(.accentColor)
                     .foregroundStyle(.onAccent)
             }
