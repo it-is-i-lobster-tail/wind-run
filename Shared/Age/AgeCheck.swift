@@ -12,15 +12,23 @@ import DeclaredAgeRange
 /// Range, once per device, and keeps only the yes or no. Apple's framework isn't on watchOS, so the watch takes
 /// the iPhone's answer, which it gets with the other synced settings.
 enum AgeCheck {
-    /// Where the answer is kept: "adult" or "minor". Never the age or the range Apple shared.
+    /// Where the answer is kept: "adult", "self" or "minor". Never the age or the range Apple shared.
     static let storageKey = "ageCheck"
     /// The age Wind Run asks Apple about. Its terms say 18 and older.
     static let minimumAge = 18
 
     /// What this device knows: nothing yet, 18 or older, or under 18.
     enum Status: String {
+        /// Apple shared that the person is 18 or older.
         case adult
+        /// The person tapped "I'm 18 or Older" after not sharing, where no law asks Apple to share. Checked again
+        /// each launch, in case a law now applies.
+        case selfConfirmed = "self"
+        /// Apple shared that the person is under 18.
         case minor
+
+        /// Whether the app can be used.
+        var isAdult: Bool { self != .minor }
     }
 
     /// What one ask came back with.
@@ -58,7 +66,7 @@ enum AgeCheck {
     /// open still shows one page: the iPhone's setup page asks Apple itself.
     static func gate(for status: Status?, setupPending: Bool) -> Gate {
         switch status {
-        case .adult: .open
+        case .adult, .selfConfirmed: .open
         case .minor: .locked
         case nil: setupPending ? .open : .ask
         }
@@ -85,6 +93,20 @@ enum AgeCheck {
         // A range that doesn't say which side of 18, which asking about 18 alone shouldn't give.
         return .unavailable
     }
+
+    /// Whether the person may confirm their age themselves after `answer`: only when they didn't share or Apple
+    /// couldn't answer, and no law where they are asks Apple to share (the owner, 2026-11-29). `lawApplies` is nil
+    /// when Apple couldn't say, which isn't taken as a law.
+    static func offersSelfConfirm(after answer: Answer, lawApplies: Bool?) -> Bool {
+        guard answer == .declined || answer == .unavailable else { return false }
+        return lawApplies != true
+    }
+
+    /// The person tapped "I'm 18 or Older".
+    static func confirmBySelf(in defaults: UserDefaults = .standard) {
+        defaults.set(Status.selfConfirmed.rawValue, forKey: storageKey)
+        Trace.log(.prompt, "Age confirmed by the runner")
+    }
 }
 
 #if os(iOS)
@@ -101,6 +123,27 @@ extension AgeCheck {
         }
         record(answer, in: defaults)
         return answer
+    }
+
+    /// Whether Apple says a law where the person is asks for their age range, from where they are and their Apple
+    /// Account. Wind Run never learns where that is. Nil when Apple couldn't say.
+    static func lawApplies() async -> Bool? {
+        let service = AgeRangeService.shared
+        do {
+            if try await service.requiredRegulatoryFeatures.contains(.declaredAgeRangeRequired) { return true }
+            return try await service.isEligibleForAgeFeatures
+        } catch {
+            Trace.log(.prompt, "Age law check couldn't finish", ["error": String(describing: error)])
+            return nil
+        }
+    }
+
+    /// A device whose person confirmed their age themselves is asked again once a law applies to them.
+    @MainActor
+    static func recheckSelfConfirmed(defaults: UserDefaults = .standard) async {
+        guard status(in: defaults) == .selfConfirmed, await lawApplies() == true else { return }
+        defaults.removeObject(forKey: storageKey)
+        Trace.log(.prompt, "Age check needed again: a law now applies")
     }
 
     static func answer(for response: AgeRangeService.Response) -> Answer {
