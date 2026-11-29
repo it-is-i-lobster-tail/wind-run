@@ -8,7 +8,7 @@ Choose **Cycling** on the Workout tab or Apple Watch for an open ride. Custom wo
 
 The built-in Cycling display shows current speed and distance above ride time, average speed, heart rate, and elevation gained and lost. Open rides and saved cycling workouts use it by default. To customize a ride, open its Display picker and choose New Display to start with a copy. Grade and heart rate zone are available in the editor. The Cycling section adds pedal cadence (rpm) and power (watts) when Heart rate is enabled and Apple Health supplies readings from a compatible cycling sensor.
 
-Privacy first: runs and routes are stored on the device with SwiftData. iCloud sync is off until the runner turns it on, and turning it off deletes the iCloud copy. There's no account and no analytics. The first time the iPhone app opens it asks for metric or imperial units. Units and call-outs pass directly between your paired iPhone and Apple Watch, and call-outs are spoken on the device from voice clips recorded into the app (`Shared/Callouts/Voice/`, joined by `VoiceScript`), with the system voice for any line no clips cover. With iCloud sync on, every setting goes to iCloud with the runs too.
+Privacy first: runs and routes are stored on the device with SwiftData. iCloud sync is off until the runner turns it on, and turning it off deletes the iCloud copy unless the runner chooses to keep it. There's no account and no analytics. The first time the iPhone app opens it asks for metric or imperial units. Units and call-outs pass directly between your paired iPhone and Apple Watch, and call-outs are spoken on the device from voice clips recorded into the app (`Shared/Callouts/Voice/`, joined by `VoiceScript`), with the system voice for any line no clips cover. With iCloud sync on, every setting goes to iCloud with the runs too.
 
 Apple Health is optional and off by default. The first time Wind Run opens on each device it asks, right after heart rate, whether to save runs to Health, and Save workouts to Health in Settings changes it later. With it on, each finished workout is added to Health as outdoor running or cycling with its distance, pauses, route and the calories Wind Run worked out (so Health asks to save active energy too). A run that couldn't be saved, such as one finished while the iPhone was locked, is tried again when the app comes back. Turning it off stops new runs from being saved; workouts already in Health stay there.
 
@@ -75,10 +75,11 @@ Settings follows PowerJack's layout: the top page is one row per group, and each
 - **Health & Motion**: Save workouts to Health, heart rate, steps and cadence, and auto-pause.
 - **Appearance**: System, Light or Dark.
 - **Your Data**: iCloud Sync, Export Runs, and what stays private.
+- **FAQ**: questions and answers about every part of the app, grouped by topic and opened one at a time, like PowerJack's, with diagrams of how the coach plans (`WindRun/Features/Settings/FAQ/`). When a feature changes, change its answer in `FAQ.swift` too.
 - **Legal**: the Privacy Policy and the Terms and Conditions.
 - **Developer Tool**: trace logging, with "Trace On" on the row while it's on.
 
-The watch keeps its single list of the settings it shares with the iPhone. For simulator screenshots, debug builds open Settings on a page with `-settingsDemo PAGE` (top, personalization, health, appearance, data, starting-point, legal, privacy, terms or developer).
+The watch keeps its single list of the settings it shares with the iPhone. For simulator screenshots, debug builds open Settings on a page with `-settingsDemo PAGE` (top, personalization, health, appearance, data, starting-point, faq, legal, privacy, terms or developer), and `-faqOpen all` (or question numbers, such as `-faqOpen 13,14`) opens FAQ answers.
 
 The privacy policy and terms are [`PRIVACY.md`](PRIVACY.md) and [`TERMS.md`](TERMS.md), and the app shows the same words from `LegalDocument` (`WindRun/Features/Settings/Legal/`). `LegalDocumentTests` fails if the two ever differ, so change both, and the date, together. Coach mode asks the runner to accept the terms before its first plan; when the terms change, bump `TermsAcceptance.currentVersion` and it asks again.
 

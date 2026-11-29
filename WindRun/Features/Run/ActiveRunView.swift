@@ -90,17 +90,10 @@ struct ActiveRunView: View {
             }
         }
         #endif
-        .confirmationDialog(confirmation.title(for: run.sport), isPresented: $isConfirming, titleVisibility: .visible) {
-            confirmationActions(for: run)
-        } message: {
-            if let message = confirmation.message(for: run, unit: unit) {
-                Text(message)
-            }
-        }
     }
 
     /// The mute button on the left and a "…" menu on the right, as ordinary navigation bar buttons, so they
-    /// get the system's glass. The menu holds the destructive Discard action.
+    /// get the system's glass.
     @ToolbarContentBuilder
     private func toolbar(for run: Run) -> some ToolbarContent {
         if recorder.speaksAloud {
@@ -133,6 +126,15 @@ struct ActiveRunView: View {
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
+                if run.status == .paused, let steps = skippableSteps {
+                    Button("Skip step", systemImage: "forward.end.fill") {
+                        advanceStep(at: steps.index)
+                    }
+                }
+                Button("Finish \(run.sport.noun)", systemImage: "flag.checkered") {
+                    Trace.tap("Active run", "Menu: Finish")
+                    askToFinish(run)
+                }
                 Button("Discard \(run.sport.noun)", systemImage: "trash", role: .destructive) {
                     Trace.tap("Active run", "Menu: Discard")
                     ask(.discard)
@@ -252,38 +254,61 @@ struct ActiveRunView: View {
         return notices
     }
 
+    private var skippableSteps: StepTracker? {
+        guard let steps = recorder.steps, !steps.isFinished, !steps.isOnLastStep else { return nil }
+        return steps
+    }
+
     private func controls(for run: Run) -> some View {
-        let steps = recorder.steps
-        let canSkip = steps.map { !$0.isFinished && !$0.isOnLastStep } ?? false
-        let layout = canSkip
+        let isPaused = run.status == .paused
+        let steps = isPaused ? nil : skippableSteps
+        let layout = steps != nil
             ? AnyLayout(ZStackLayout(alignment: .bottomTrailing))
             : AnyLayout(HStackLayout(alignment: .bottom, spacing: LayoutMetrics.sectionSpacing))
         return GlassEffectContainer(spacing: LayoutMetrics.sectionSpacing) {
             layout {
-                RoundControl(title: run.status == .paused ? "Resume" : "Pause",
-                             systemImage: run.status == .paused ? "play.fill" : "pause.fill",
-                             prominent: true) {
-                    if run.status == .paused { recorder.resume() } else { recorder.pause() }
+                if isPaused {
+                    RoundControl(title: "Discard", systemImage: "trash") {
+                        ask(.discard)
+                    }
                 }
-                .frame(maxWidth: canSkip ? .infinity : nil)
+                RoundControl(title: isPaused ? "Resume" : "Pause",
+                             systemImage: isPaused ? "play.fill" : "pause.fill",
+                             prominent: true) {
+                    if isPaused { recorder.resume() } else { recorder.pause() }
+                }
+                .frame(maxWidth: steps != nil ? .infinity : nil)
 
-                RoundControl(title: canSkip ? "Skip" : "Finish",
-                             systemImage: canSkip ? "forward.end.fill" : "flag.checkered",
-                             prominent: !canSkip) {
-                    if canSkip, let steps {
+                if let steps {
+                    RoundControl(title: "Skip", systemImage: "forward.end.fill") {
                         advanceStep(at: steps.index)
-                    } else {
-                        ask(Self.looksStartedByMistake(run) ? .finishShort : .finish)
+                    }
+                } else {
+                    RoundControl(title: "Finish", systemImage: "flag.checkered", prominent: !isPaused) {
+                        askToFinish(run)
                     }
                 }
             }
         }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: canSkip)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: steps != nil)
         .animation(.snappy, value: run.status)
+        // On the buttons, so the question opens beside Finish or Discard, where the runner's thumb already
+        // is, rather than at the top of the screen over the Paused pill and any notice.
+        .confirmationDialog(confirmation.title(for: run.sport), isPresented: $isConfirming, titleVisibility: .visible) {
+            confirmationActions(for: run)
+        } message: {
+            if let message = confirmation.message(for: run, unit: unit) {
+                Text(message)
+            }
+        }
         .frame(maxWidth: .infinity)
         .padding(.horizontal)
         .padding(.top, LayoutMetrics.compactSpacing)
         .padding(.bottom)
+    }
+
+    private func askToFinish(_ run: Run) {
+        ask(Self.looksStartedByMistake(run) ? .finishShort : .finish)
     }
 
     private func ask(_ question: Confirmation) {
@@ -423,6 +448,7 @@ private struct NoticeRow: View {
     var openCheck: (() -> Void)?
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         if let openCheck {
@@ -436,15 +462,23 @@ private struct NoticeRow: View {
 
     private var row: some View {
         HStack(spacing: 12) {
-            Image(systemName: notice.symbol)
-                .font(.headline)
-                .foregroundStyle(tint)
-                .symbolEffect(.pulse, options: .repeating, isActive: notice == .findingGPS)
-                .accessibilityHidden(true)
+            // At the accessibility text sizes the words get the whole width.
+            if !dynamicTypeSize.isAccessibilitySize {
+                Image(systemName: notice.symbol)
+                    .font(.headline)
+                    .foregroundStyle(tint)
+                    .symbolEffect(.pulse, options: .repeating, isActive: notice == .findingGPS)
+                    .accessibilityHidden(true)
+            }
             Text(notice.text)
                 .font(notice.meansNoDistance ? .subheadline.weight(.semibold) : .subheadline)
+                // The time and distance matter more mid-run, so a notice never takes over the screen at the
+                // largest text sizes: it stops growing at the first accessibility size and keeps to a few
+                // lines. VoiceOver still reads all of it, and the heart rate ones open Check Sensors.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : nil)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
+                .fixedSize(horizontal: false, vertical: !dynamicTypeSize.isAccessibilitySize)
             if notice.meansNoDistance, let settings = URL(string: UIApplication.openSettingsURLString) {
                 Button("Turn On") {
                     Trace.tap("Active run", "Turn On location", ["notice": notice.rawValue])

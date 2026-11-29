@@ -71,6 +71,11 @@ nonisolated final class AreaPack {
     /// Every area this point is inside.
     func areas(latitude: Double, longitude: Double) throws -> [RouteArea] {
         var matches: [RouteArea] = []
+        // Leave no statement part-way through between calls, so no read stays open while the app waits.
+        defer {
+            candidates.reset()
+            geometry.reset()
+        }
         candidates.reset()
         candidates.bind(longitude, 1)
         candidates.bind(latitude, 2)

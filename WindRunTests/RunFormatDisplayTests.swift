@@ -36,6 +36,33 @@ struct RunFormatDisplayTests {
         #expect(RunFormat.day(ahead, now: now, calendar: calendar) == ahead.formatted(.dateTime.month(.abbreviated).day()))
     }
 
+    @Test func runTitleLeavesOutThisYear() {
+        let zone = TimeZone.gmt
+        let thisYear = daysAgo(10)
+        let lastYear = daysAgo(400)
+        let title = RunFormat.titleDateAndTime(thisYear, in: zone, here: zone, now: now)
+        #expect(!title.contains("2026"))
+        #expect(title.hasSuffix(RunFormat.startTime(thisYear, in: zone, here: zone)))
+        #expect(RunFormat.titleDateAndTime(lastYear, in: zone, here: zone, now: now) == RunFormat.startDateAndTime(lastYear, in: zone, here: zone))
+    }
+
+    @Test func runRowCaptionNamesTheWorkout() {
+        #expect(RunRow.caption(name: nil, sport: .running, when: "Today, 7:04 AM") == "Today, 7:04 AM")
+        #expect(RunRow.caption(name: "4 × 4 min", sport: .running, when: "Today, 7:04 AM") == "4 × 4 min · Today, 7:04 AM")
+        #expect(RunRow.caption(name: nil, sport: .cycling, when: "Today, 7:04 AM") == "Cycling · Today, 7:04 AM")
+    }
+
+    @Test func heartRateFieldsSayOffWhenHeartRateIsOff() {
+        var snapshot = RunSnapshot(elapsed: 60, meters: 200, unit: .kilometers)
+        snapshot.heartRateOff = true
+        for metric in [DisplayMetric.heartRate, .averageHeartRate, .heartRateZone] {
+            #expect(metric.reading(snapshot).value == "Off")
+            #expect(metric.reading(snapshot).unit == nil)
+        }
+        snapshot.heartRateOff = false
+        #expect(DisplayMetric.heartRate.reading(snapshot).value != "Off")
+    }
+
     @Test func calories() {
         #expect(RunFormat.calories(611.6) == "612 kcal")
         #expect(RunFormat.calories(0) == "0 kcal")

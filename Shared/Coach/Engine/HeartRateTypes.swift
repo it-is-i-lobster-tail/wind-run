@@ -57,9 +57,9 @@ struct HeartRateSettings: Codable, Hashable {
 
     static let question = "Your plan works without it. With it, Coach tells you to ease off when your heart rate climbs too high on easy and long runs."
     static let sourceNote = "Wind Run picks the best sensor you're wearing: a heart rate strap or sensor, then Apple Watch, then AirPods or Powerbeats, which are shown during runs but not used for coaching yet."
-    static let sameSwitchNote = "This is the same switch as Heart rate in Settings."
+    static let sameSwitchNote = "The same switch as Heart rate in Settings."
     static let showOnlyHint = "If a medicine or condition affects your heart rate, choose Show only."
-    static let privacyNote = "Heart rate stays on this device and is never stored in iCloud."
+    static let privacyNote = "Heart rate is kept with your runs on your devices, and in your private iCloud when iCloud Sync is on."
 
     /// Whether the runner lets heart rate coach at all, whatever the source turns out to be.
     var coachingAllowed: Bool { enabled && useForCoaching }

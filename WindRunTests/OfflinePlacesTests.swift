@@ -120,6 +120,28 @@ struct OfflinePlacesTests {
         #expect(throws: AreaError.self) { try AreaPack(url: url) }
     }
 
+    /// iOS kills an app that holds a file lock when it's suspended (0xdead10cc). The pack stays open for the
+    /// life of the app, so reading it must leave no lock behind, even part-way through a lookup.
+    @Test func readingThePackHoldsNoFileLock() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Area pack #1 ?100%", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let made = try TestAreaPack.portland()
+        let url = folder.appendingPathComponent("USAreas.sqlite")
+        try FileManager.default.moveItem(at: made, to: url)
+
+        let pack = try AreaPack(url: url)
+        #expect(Set(try pack.areas(latitude: Self.home.latitude, longitude: Self.home.longitude).map(\.name))
+            == ["Oregon", "Portland", "Pearl District"])
+        _ = try RoutePlaces.of(Self.outAndBack(), pack: pack)
+
+        // Another connection can lock the whole file straight away, so the pack holds no lock of its own.
+        let writer = try AreaDatabase(url, writable: true)
+        try writer.exec("PRAGMA busy_timeout = 0")
+        try writer.exec("BEGIN EXCLUSIVE; COMMIT")
+        withExtendedLifetime(pack) {}
+    }
+
     @Test func routeGetsEveryPlaceItWentThroughButNotHome() throws {
         let url = try TestAreaPack.portland()
         defer { try? FileManager.default.removeItem(at: url) }

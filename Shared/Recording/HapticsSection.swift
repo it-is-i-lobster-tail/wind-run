@@ -9,6 +9,7 @@ import SwiftUI
 struct HapticsSection: View {
     @AppStorage(HapticDevices.storageKey) private var devices = HapticDevices.both
     @AppStorage(HapticPattern.storageKey) private var pattern = HapticPattern.standard
+    @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
 
     var body: some View {
         Section {
@@ -44,8 +45,10 @@ struct HapticsSection: View {
             : "Watch haptics are off."
         #else
         guard devices != .off else { return "No buzzes when a step changes, a goal is reached, or auto-pause stops or starts the clock." }
-        let events = "A buzz when a step changes, a goal is reached, an open step has gone on a while, or auto-pause stops or starts the clock."
-        return "\(events) \(pattern.summary) \(pattern.lockedSummary) Each device buzzes during the runs it records, so a run on the iPhone doesn't buzz the watch."
+        let events = "Buzzes when a step changes, a goal is reached, or auto-pause stops or starts the clock."
+        // With both on, each device still only buzzes for the runs it records.
+        let which = devices == .both ? " The iPhone buzzes on iPhone runs, the watch on watch runs." : ""
+        return "\(events) \(pattern.summary(unit: unit))\(which)"
         #endif
     }
 }
