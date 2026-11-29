@@ -26,6 +26,16 @@ Coach does one thing: it builds weekly mileage, and climb when the event has hil
 
 On iPhone, a run with heart rate on also shows a Live Activity on the Lock Screen and in the Dynamic Island: the current heart rate (a dash once readings are more than 15 seconds old) and a graph of the last five minutes, with Pause and Resume buttons. The app updates it on the device, with no push server. When the run finishes, its final numbers stay on the Lock Screen for 15 minutes; a discarded run's goes at once. Runs recorded only on the watch don't get one yet.
 
+## PowerJack Run
+
+PowerJack, the lifting app, can put a run between lifts: a cardio step that is one of the runner's Wind Run workouts, or a plain run by time or distance. When a PowerJack workout starts, each cardio step becomes a PowerJack Run, and the Workout page shows a **PowerJack Run** section at the top while one is waiting, on the iPhone and on the watch's start list. When PowerJack reaches the step it opens `windrun://powerjack-run?id=…`, which lands on that run's "When you're ready" page. Run on the iPhone, or start it on the watch and leave the phone behind. Saving the run marks its step done with its time, distance and finish (even if it stopped early); a run thrown away writes nothing, so the step stays open. Deleting the run later never undoes done. The run summary then has **Back to PowerJack**, which opens PowerJack to pick up the result. Skipped in PowerJack, or left undone when its workout finishes, the run leaves both lists.
+
+- The two iPhone apps share the App Group `group.com.stanleycloud.shared`: one JSON file per run (`PowerJackRun`, `Shared/PowerJackRun/`), read and written with `NSFileCoordinator`, plus the list of Wind Run's own workouts (id, name, icon) for PowerJack's picker. `PowerJackRun.swift` is the same file in both apps. It works with no network and no iCloud.
+- Done and skipped are final, and the first result wins. Waiting runs go after 7 days.
+- The watch gets the waiting runs as one more optional part of the application context (`powerJackRuns`), sent only once there's been one, so the sync is the same as before for everyone else. A finished watch run carries its run's id back (`WatchRunRecord.powerJackRunID`), and the iPhone marks it done when the run arrives.
+- With iCloud Sync on, the runs also go to the runner's private iCloud database in the container both apps share, `iCloud.com.stanleycloud.Shared`, as plain records in a `PowerJackRun` zone (`PowerJackRunCloud`, the same file in both apps, on `CKSyncEngine`). That carries a run finished on the watch to the iPhone even with the iPhone left behind. The watch reads runs from iCloud too, and sends one back done through iCloud only when it came that way, so nothing reaches iCloud from a phone with iCloud Sync off. Records merge with the same rule.
+- Each saved workout has a lasting id, `IntervalPlan.planIDValue`, kept when an edit makes a copy and given at launch to workouts saved before it. `Run.powerJackRunIDValue` names the run it came from. Both are new on their iCloud records: deploy the CloudKit schema before promoting.
+
 ## Project
 
 Every chart shows the unit for each measured quantity on its axis, tick labels, or chart heading. Distance, pace, and elevation labels follow the runner’s unit setting.
