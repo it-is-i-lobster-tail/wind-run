@@ -88,31 +88,22 @@ enum HapticPattern: String, CaseIterable, Identifiable {
         }
     }
 
-    /// What it feels like, for the settings footer.
-    var summary: String {
+    /// What it feels like, for the settings footer, with the countdown distance in the runner's units.
+    func summary(unit: DistanceUnit) -> String {
+        let last = unit == .miles ? "100 ft" : "30 m"
         #if os(watchOS)
         switch self {
-        case .gentle: "One tap when a step changes, two when the workout is done, and no countdown."
-        case .standard: "Two taps for work, one for easy steps, and three when the workout is done. Countdown taps start in the last 3 seconds or 30 meters."
-        case .strong: "Three taps for work, two for easy steps, and four when the workout is done. Countdown taps start in the last 3 seconds or 30 meters."
+        case .gentle: return "One tap when a step changes, two when the workout is done, and no countdown."
+        case .standard: return "Two taps for work, one for easy steps, three when the workout is done, and countdown taps in a step's last 3 seconds or \(last)."
+        case .strong: return "Three taps for work, two for easy steps, four when the workout is done, and countdown taps in a step's last 3 seconds or \(last)."
         }
         #else
         switch self {
-        case .gentle: "One soft tap when a step changes, two when the workout is done, and no countdown."
-        case .standard: "A firm tap for work, a softer one for easy steps, and a tap in each of a step's last 3 seconds or last 30 meters."
-        case .strong: "Three buzzes for work, two for easy steps, and a firm tap in each of a step's last 3 seconds or last 30 meters."
+        case .gentle: return "One soft tap when a step changes, two when the workout is done, and no countdown."
+        case .standard: return "A firm tap for work, a softer one for easy steps, and a tap in each of a step's last 3 seconds or \(last)."
+        case .strong: return "Three buzzes for work, two for easy steps, and a firm tap in each of a step's last 3 seconds or \(last)."
         }
         #endif
-    }
-
-    /// What a locked iPhone feels, for the settings footer. It only has one plain vibration, so steps are
-    /// told apart by how many.
-    var lockedSummary: String {
-        switch self {
-        case .gentle: "With the iPhone locked, every change is one buzz, and the end of the workout is two."
-        case .standard: "With the iPhone locked, work is two buzzes, easy steps one, and a reached goal or the last step three."
-        case .strong: "With the iPhone locked, work is three buzzes, easy steps two, and a reached goal or the last step four."
-        }
     }
 
     /// The number of plain taps on the watch or vibrations on a locked iPhone. The count distinguishes work

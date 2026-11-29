@@ -246,7 +246,7 @@ struct RunDetailView: View {
                         .overlay(alignment: .topTrailing) { weatherPill }
 
                     if run.status == .complete, run.startDate >= RunWeather.earliestHistory {
-                        RunWeatherOffer(screen: screen)
+                        RunWeatherOffer(screen: screen, hasWeather: run.weather != nil)
                     }
                 }
 
@@ -326,7 +326,7 @@ struct RunDetailView: View {
         .defaultScrollAnchor(demoAnchor)
         .defaultScrollAnchor(demoAnchor, for: .sizeChanges)
         .onGeometryChange(for: Bool.self) { $0.size.width >= 580 } action: { wideToolbar = $0 }
-        .navigationTitle(RunFormat.startDateAndTime(run.startDate, in: run.recordedTimeZone))
+        .navigationTitle(RunFormat.titleDateAndTime(run.startDate, in: run.recordedTimeZone))
         .navigationBarTitleDisplayMode(.inline)
         .traceScreen(screen)
         // Turned sideways, the charts get the whole width of the screen.
