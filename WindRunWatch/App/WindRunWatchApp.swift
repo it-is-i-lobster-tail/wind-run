@@ -52,10 +52,13 @@ struct WindRunWatchApp: App {
             } else {
                 WatchRootView()
                     .modelContainer(Self.container)
+                    .gatedByAge()
             }
             #else
             WatchRootView()
                 .modelContainer(Self.container)
+                // Waits for the iPhone's answer to whether the person is 18 or older.
+                .gatedByAge()
             #endif
         }
         .backgroundTask(.watchConnectivity) {
