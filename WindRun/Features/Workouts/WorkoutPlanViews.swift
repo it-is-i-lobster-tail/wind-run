@@ -57,7 +57,11 @@ private struct SavedWorkoutsToWatch: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.task(id: workouts) { SettingsSync.shared.sendSavedWorkouts(workouts) }
+        content.task(id: workouts) {
+            SettingsSync.shared.sendSavedWorkouts(workouts)
+            // And to PowerJack, whose cardio steps can run one.
+            PowerJackRunLink.shared.publish(plans.savedWorkouts)
+        }
     }
 }
 
