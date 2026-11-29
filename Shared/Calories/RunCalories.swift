@@ -11,7 +11,7 @@ extension Run {
 
     /// The run's calories for each kilogram of the runner, from its climb and pace. Nil without a route.
     var calorieEstimate: CalorieEstimate? {
-        CalorieEstimator.estimate(energyLegs)
+        CalorieEstimator.estimate(energyLegs, sport: sport)
     }
 
     /// Works out the finished run's calories at the runner's weight and keeps them, so a later change of
@@ -19,7 +19,7 @@ extension Run {
     func settleCalories(bodyMass: Double?) {
         guard status == .complete else { return }
         let legs = energyLegs
-        let estimate = CalorieEstimator.estimate(legs)
+        let estimate = CalorieEstimator.estimate(legs, sport: sport)
         // Whether there was a weight and an estimate, never the weight or the calories themselves.
         Trace.log(.run, "Calories settled", ["hasWeight": bodyMass != nil, "hasEstimate": estimate != nil, "legs": legs.count])
         guard let bodyMass, let estimate else { return }
@@ -57,7 +57,7 @@ extension Run {
 
     /// Meters either side of a fix whose heights are averaged into its height. GPS height jumps by meters
     /// from fix to fix; the barometer's barely moves.
-    static func smoothingReach(for source: AltitudeSource) -> Double {
+    nonisolated static func smoothingReach(for source: AltitudeSource) -> Double {
         switch source {
         case .barometer: 10
         case .gps: 50
@@ -66,7 +66,7 @@ extension Run {
 
     /// Each fix's height, averaged with the heights around it on the same stretch between pauses. A fix
     /// with no height near it takes one from the heights either side. Nil on a stretch with no heights.
-    static func smoothedHeights(_ track: AltitudeTrack?, fixes: [ActiveFix]) -> [Double?] {
+    nonisolated static func smoothedHeights(_ track: AltitudeTrack?, fixes: [ActiveFix]) -> [Double?] {
         guard let track else { return Array(repeating: nil, count: fixes.count) }
         let reach = smoothingReach(for: track.source)
         let byStretch = Dictionary(grouping: track.points, by: \.stretch)

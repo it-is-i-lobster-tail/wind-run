@@ -15,7 +15,8 @@ import UniformTypeIdentifiers
 /// counts, the run's ids, the names people give their devices, and anything in a sensor's details that looks
 /// like a serial number. Positions only appear as the straight-line gap between one point and the next, with
 /// no direction, and time only as seconds from the run's start. Points near where a run started or finished,
-/// often home, are left out. Runs are numbered oldest first, which is the only trace of when they happened.
+/// often home, or near places the runner pinned, are left out. Runs are numbered oldest first, which is the
+/// only trace of when they happened.
 ///
 /// Each run is copied out of the store on the main actor (`Record`) and the files are made from the copies
 /// off it (`Maker`), a run at a time, so a long history doesn't hold up the screen.
@@ -39,7 +40,9 @@ nonisolated enum RunExport {
         "recomputed_distance_m", "recomputed_gps_track_m",
         "active_s", "paused_s", "elapsed_s", "pauses",
         "points", "points_with_speed", "spikes", "median_horizontal_accuracy_m",
-        "exported_by_model", "exported_by_os", "exported_by_app",
+        "exported_by_model", "exported_by_os", "exported_by_app", "workout_type",
+        "weather_temp_c", "weather_feels_like_c", "weather_humidity_pct", "weather_cloud_cover_pct",
+        "weather_wind_mps", "weather_gust_mps", "weather_wind_from_deg", "weather_condition", "weather_at",
     ]
 
     static let pointColumns = [
@@ -48,18 +51,24 @@ nonisolated enum RunExport {
         "spike", "counted_m", "counted_by",
     ]
 
-    /// How close to where a run started or finished a point can be and still go in `gps_points.csv`. Runs often
-    /// start and finish at home, and the distances and pauses near it could help someone who knows the area
-    /// find it.
-    static let privacyZoneMeters: CLLocationDistance = 250
+    /// How close to where a run started or finished a point can be and still go in `gps_points.csv`, unless the
+    /// runner picks another distance or pins places instead (`ExportPrivacy`). Runs often start and finish at
+    /// home, and the distances and pauses near it could help someone who knows the area find it.
+    static let privacyZoneMeters: CLLocationDistance = ExportPrivacy.defaultMeters
 
     /// The files for `runs`, all at once. Only finished runs go in, oldest first, numbered from 1.
     /// `exportedBy` is this device unless given. Points closer than `privacyZone` to either end of their run
-    /// are left out of `gps_points.csv`; the run's totals still count them.
+    /// are left out of `gps_points.csv`; the run's totals still count them. `hiding`, when given, says what to
+    /// leave out instead.
     @MainActor
-    static func make(_ runs: [Run], exportedBy: DeviceInfo? = nil, privacyZone: CLLocationDistance = privacyZoneMeters) -> Files {
+    static func make(
+        _ runs: [Run],
+        exportedBy: DeviceInfo? = nil,
+        privacyZone: CLLocationDistance = privacyZoneMeters,
+        hiding: ExportPrivacy? = nil
+    ) -> Files {
         // `DeviceInfo.current` needs the main actor, which a default argument can't reach.
-        var builder = Builder(exportedBy: exportedBy ?? .current, privacyZone: privacyZone)
+        var builder = Builder(exportedBy: exportedBy ?? .current, hiding: hiding ?? .startAndFinish(privacyZone))
         for run in finished(runs) {
             builder.add(Record(run))
         }
@@ -77,6 +86,7 @@ nonisolated enum RunExport {
     struct Record: Sendable {
         var start: Date
         var end: Date
+        var sport: WorkoutSport
         var kind: String
         var devices: RunDevices?
         var heartRateSources: [String]
@@ -93,14 +103,19 @@ nonisolated enum RunExport {
         var fixes: [DistanceEstimator.Fix]
         /// Each fix's vertical accuracy, in step with `fixes`.
         var verticalAccuracies: [Double]
+        /// The run's weather from Apple Weather, which holds no place or time of day of its own worth keeping.
+        var weather: RunWeather?
 
         @MainActor
         init(_ run: Run) {
-            let route = run.route
+            // The packed route, read in one go: walking every stored fix through SwiftData on the main actor
+            // stalled the screen for a long history.
+            let route = run.routeReadings
             // Only counted and their sources named, so they aren't put in order.
             let readings = run.heartRateSamplesValue ?? []
             start = run.startDate
             end = run.endDate ?? run.startDate
+            sport = run.sport
             kind = run.kind.rawValue
             devices = run.devices
             heartRateSources = Set(readings.compactMap(\.sourceValue)).sorted()
@@ -114,22 +129,23 @@ nonisolated enum RunExport {
             pauses = run.pauses.map { (start: $0.startDate, end: $0.endDate ?? .distantFuture) }
             fixes = route.map(DistanceEstimator.Fix.init)
             verticalAccuracies = route.map(\.verticalAccuracyValue)
+            weather = run.weather
         }
     }
 
     /// Makes the files a run at a time, numbering the runs in the order they're added.
     struct Builder {
         let exportedBy: DeviceInfo
-        let privacyZone: CLLocationDistance
+        let hiding: ExportPrivacy
         private var runs = RunExport.runColumns.joined(separator: ",") + "\n"
         private var points = RunExport.pointColumns.joined(separator: ",") + "\n"
         private var runCount = 0
         private var pointRows = 0
         private var pointsLeftOut = 0
 
-        init(exportedBy: DeviceInfo, privacyZone: CLLocationDistance = RunExport.privacyZoneMeters) {
+        init(exportedBy: DeviceInfo, hiding: ExportPrivacy = .standard) {
             self.exportedBy = exportedBy
-            self.privacyZone = privacyZone
+            self.hiding = hiding
         }
 
         var files: Files {
@@ -141,13 +157,12 @@ nonisolated enum RunExport {
             let runNumber = "\(runCount)"
             let fixes = record.fixes
             let active = RunExport.activeFlags(of: fixes.map(\.time), pauses: record.pauses)
-            let measured = MeasuredRoute(fixes, active: active)
+            let measured = MeasuredRoute(fixes, active: active, sport: record.sport)
             runs += RunExport.row(runFields(record, number: runNumber, measured: measured)) + "\n"
 
-            let ends = [fixes.first, fixes.last].compactMap { $0?.location }
+            let centers = hiding.centers(first: fixes.first?.location, last: fixes.last?.location)
             for (index, fix) in fixes.enumerated() {
-                let location = fix.location
-                guard ends.allSatisfy({ location.distance(from: $0) >= privacyZone }) else {
+                guard hiding.shows(fix.location, centers: centers) else {
                     pointsLeftOut += 1
                     continue
                 }
@@ -193,6 +208,30 @@ nonisolated enum RunExport {
                 exportedBy.model ?? "",
                 exportedBy.system ?? "",
                 exportedBy.app ?? "",
+                record.sport.rawValue,
+            ] + Self.weatherFields(record.weather)
+        }
+
+        /// The weather columns, empty for a run without weather. No clock time: "finish" or "hour" says only
+        /// which reading it is. Rounded, since exact readings beside a run's date could narrow down where it
+        /// was: whole degrees and meters a second, humidity and cloud to the nearest 10%, wind from one of
+        /// eight compass points.
+        static func weatherFields(_ weather: RunWeather?) -> [String] {
+            guard let weather else { return Array(repeating: "", count: 9) }
+            // Adding zero turns a rounded -0 into 0, so -0.4° reads "0".
+            func whole(_ value: Double) -> String { RunExport.number(value.rounded() + 0, decimals: 0) }
+            func tens(_ fraction: Double) -> String { whole((fraction * 10).rounded() * 10) }
+            let compass = ((weather.windFrom / 45).rounded() * 45).truncatingRemainder(dividingBy: 360)
+            return [
+                whole(weather.temperature),
+                weather.feelsLike.map(whole) ?? "",
+                tens(weather.humidity),
+                tens(weather.cloudCover),
+                whole(weather.windSpeed),
+                weather.windGust.map(whole) ?? "",
+                whole(compass),
+                weather.condition,
+                weather.isCurrent ? "finish" : "hour",
             ]
         }
 
@@ -227,8 +266,8 @@ nonisolated enum RunExport {
     actor Maker {
         private var builder: Builder
 
-        init(exportedBy: DeviceInfo, privacyZone: CLLocationDistance = RunExport.privacyZoneMeters) {
-            builder = Builder(exportedBy: exportedBy, privacyZone: privacyZone)
+        init(exportedBy: DeviceInfo, hiding: ExportPrivacy = .standard) {
+            builder = Builder(exportedBy: exportedBy, hiding: hiding)
         }
 
         func add(_ record: Record) {
@@ -301,10 +340,12 @@ nonisolated enum RunExport {
             }
         }
 
-        var fileDescription: String? {
+        /// What the file holds. GPS Points says what `hiding` leaves out, in the runner's `unit`.
+        @MainActor
+        func fileDescription(hiding: ExportPrivacy = .standard, unit: DistanceUnit = .kilometers) -> String? {
             switch self {
             case .runs: "One row per finished run, with distance, duration, and device model."
-            case .points: "Speed and accuracy for each GPS reading. We leave out coordinates and skip readings within 250 m of your start or finish."
+            case .points: "Speed and accuracy for each GPS reading. We leave out coordinates and \(hiding.leftOutText(unit: unit))."
             case .both: nil
             }
         }

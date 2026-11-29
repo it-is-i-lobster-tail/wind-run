@@ -2,7 +2,7 @@
 //  YourDataSettingsView.swift
 //  Wind Run
 //
-//  Where your runs are kept: iCloud Sync, exporting them, and what stays private.
+//  Where your runs are kept: iCloud Sync, exporting them, and what exports hide.
 //
 
 import CloudKit
@@ -20,6 +20,11 @@ struct YourDataSettingsView: View {
     @State private var showsSignedOutChoice = false
     @State private var showsICloudOffError = false
     @State private var showsStoreError = false
+    @State private var isConfirmingClearCache = false
+    @State private var isClearingCache = false
+    @State private var cacheSize = LocalCache.size()
+    @AppStorage(RunWeatherFetcher.enabledKey) private var addsWeather = false
+    @AppStorage(RunWeatherFetcher.offerAnsweredKey) private var weatherOfferAnswered = false
 
     var body: some View {
         Form {
@@ -53,19 +58,67 @@ struct YourDataSettingsView: View {
             }
 
             Section {
-                if store.syncsWithICloud {
-                    Label("Runs, routes and settings sync to your private iCloud. Only you can see them.", systemImage: "icloud")
-                } else {
-                    Label("Runs, routes and settings stay on this iPhone.", systemImage: "lock")
+                NavigationLink(value: SettingsPage.startingPoint) {
+                    SettingsRowLabel(
+                        title: SettingsPage.startingPoint.title,
+                        detail: "Choose what your exports hide, so they can't lead anyone to your home."
+                    ) {
+                        Image(systemName: SettingsPage.startingPoint.systemImage)
+                    }
                 }
-                Label("No account, no tracking, no analytics.", systemImage: "eye.slash")
-                SettingsPageLink(page: .privacyPolicy)
+
+                Toggle(isOn: $addsWeather) {
+                    SettingsRowLabel(
+                        title: "Weather for Runs",
+                        detail: "Asks Apple Weather for the temperature, sky, wind and humidity on each run. Only a spot rounded to about 5 km from the start and the time are sent, never your route."
+                    ) {
+                        Image(systemName: "cloud.sun")
+                    }
+                }
+                .onChange(of: addsWeather) { _, _ in
+                    // Answered here, so a run's page doesn't offer it again.
+                    weatherOfferAnswered = true
+                }
             } header: {
                 Text("Privacy")
+            }
+
+            Section {
+                Button {
+                    Trace.tap("Settings", "Clear Cache")
+                    isConfirmingClearCache = true
+                } label: {
+                    SettingsRowLabel(
+                        title: "Clear Cache",
+                        detail: "Removes what Wind Run worked out to make search and run pages quick. Your runs and settings aren't touched."
+                    ) {
+                        if isClearingCache { ProgressView() } else { Image(systemName: "externaldrive.badge.xmark") }
+                    }
+                }
+                .disabled(isClearingCache)
+                .accessibilityIdentifier("clearCache")
+            } header: {
+                Text("Storage")
+            } footer: {
+                Text(cacheSize > 0 ? "Using \(cacheSize.formatted(.byteCount(style: .file))) on this iPhone." : "Nothing cached right now.")
             }
         }
         .navigationTitle("Your Data")
         .navigationBarTitleDisplayMode(.inline)
+        .alert("Clear Cache?", isPresented: $isConfirmingClearCache) {
+            Button("Cancel", role: .cancel) { Trace.tap("Settings", "Clear Cache: Cancel") }
+            Button("Clear", role: .destructive) {
+                Trace.tap("Settings", "Clear Cache: Clear")
+                isClearingCache = true
+                Task {
+                    await LocalCache.clear()
+                    cacheSize = LocalCache.size()
+                    isClearingCache = false
+                }
+            }
+        } message: {
+            Text("Search works out each run again in the background, which can take a few minutes with a long history. Places outside the US are looked up again.")
+        }
         .alert("Turn Off iCloud Sync?", isPresented: $isConfirmingICloudSyncOff) {
             Button("Turn Off and Delete", role: .destructive) {
                 Trace.tap("Settings", "Turn Off iCloud Sync: Turn Off and Delete")

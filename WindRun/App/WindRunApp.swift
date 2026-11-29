@@ -34,14 +34,35 @@ struct WindRunApp: App {
         Trace.log(.app, "Launched")
         TraceHooks.installIfOn()
         TraceZip.deleteMadeZips()
-        // A coached run done on the watch joins the runs here, linked to its session, for the coach. Decoding
-        // and adding it trace what came, or why it didn't.
+        // Every word text box checks spelling and autocorrects, search bars included.
+        SpellCheck.install()
+        // Each watch run joins the current phone store, including the coach link when it matches a session.
+        SettingsSync.shared.healthIDReceived = { healthID, runID in
+            let store = Self.store
+            guard store.openFailure == nil else { return false }
+            do {
+                return try WatchRunRecord.applyHealthID(healthID, toRun: runID, in: ModelContext(store.container))
+            } catch {
+                Trace.error("Couldn't give a watch run its Health workout", error)
+                return false
+            }
+        }
         SettingsSync.shared.runReceived = { data in
+            let store = Self.store
+            guard store.openFailure == nil,
+                  !store.container.configurations.contains(where: \.isStoredInMemoryOnly) else { return nil }
             guard let record = WatchRunRecord.decode(data) else {
                 Trace.log(.watch, "Watch run unreadable", ["bytes": data.count])
-                return
+                return nil
             }
-            record.insert(into: Self.store.container.mainContext)
+            // An isolated context keeps a failed import from becoming an unsaved run on screen.
+            do {
+                _ = try record.save(into: ModelContext(store.container))
+                return record.runID
+            } catch {
+                Trace.error("Couldn't save a run from the watch", error)
+                return nil
+            }
         }
         // Taps on the Lock Screen's buttons, and whether a run was there to take them.
         ActiveRunControl.tapped = { control, handled in
@@ -50,14 +71,21 @@ struct WindRunApp: App {
         SettingsSync.shared.start()
         // A run can't outlive the app, so a run still going, and its heart rate Live Activity,
         // are left over from a run the app was closed in the middle of.
-        RunRecovery.finishLeftoverRuns(in: Self.store.container.mainContext)
-        // Workouts made before they were a warm-up, a main part and a cooldown go, once per device. Not over
-        // the sample data, which is made fresh for screenshots.
-        #if DEBUG
-        if !WindRunSeed.isRequested && !ProgressDemo.isRequested { WorkoutMigration.runIfNeeded(in: Self.store.container.mainContext) }
-        #else
-        WorkoutMigration.runIfNeeded(in: Self.store.container.mainContext)
-        #endif
+        // Over the real store only: on the empty fallback after a failed open they'd clear the recording mark
+        // and mark migrations done with nothing done. Try Again runs them once the store opens.
+        Self.store.whenOpened = { context in
+            RunRecovery.finishLeftoverRuns(in: context)
+            // Workouts made before they were a warm-up, a main part and a cooldown go, once per device. Not
+            // over the sample data, which is made fresh for screenshots.
+            #if DEBUG
+            if !WindRunSeed.isRequested && !ProgressDemo.isRequested { WorkoutMigration.runIfNeeded(in: context) }
+            #else
+            WorkoutMigration.runIfNeeded(in: context)
+            #endif
+        }
+        if Self.store.openFailure == nil {
+            Self.store.whenOpened?(Self.store.container.mainContext)
+        }
         HeartRateActivityController.endLeftoverActivities()
     }
 
@@ -100,6 +128,15 @@ struct WindRunAppContent: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
             appearance.apply()
+        }
+        // Older runs get their routes packed a few seconds after the app comes to the front, one at a time.
+        .task(id: scenePhase == .active && store.openFailure == nil) {
+            guard scenePhase == .active, store.openFailure == nil else { return }
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { return }
+            await RouteMigration.packOldRuns(in: store.container.mainContext)
+            // Runs measured by the fixes' reported speed, which read short, are measured again.
+            await DistanceRemeasure.remeasureOldRuns(in: store.container.mainContext)
         }
         // Also follows a pick made on another iPhone, which arrives through iCloud.
         .onChange(of: appearance, initial: true) { _, appearance in

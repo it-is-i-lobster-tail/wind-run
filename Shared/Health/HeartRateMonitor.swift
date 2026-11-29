@@ -46,6 +46,18 @@ final class HeartRateMonitor {
     /// The newest running power, in watts. Only Apple Watch measures it, so it stays nil on iPhone.
     private(set) var runningPower: Double?
 
+    struct SensorReading: Sendable {
+        let quantity: Double
+        let date: Date
+
+        func value(at now: Date) -> Double? {
+            (0...HeartRateMonitor.readingFreshness).contains(now.timeIntervalSince(date)) ? quantity : nil
+        }
+    }
+
+    private(set) var cyclingCadence: SensorReading?
+    private(set) var cyclingPower: SensorReading?
+
     /// What's measuring heart rate now: the best source with a reading in the last minute of readings,
     /// or nil until one is found. On the watch it's the watch until a strap's readings turn up.
     private(set) var source: HeartRateSource?
@@ -83,7 +95,10 @@ final class HeartRateMonitor {
         HKQuantityType(.stepCount),
         HKQuantityType(.restingHeartRate),
         HKQuantityType(.distanceWalkingRunning),
+        HKQuantityType(.distanceCycling),
         HKQuantityType(.runningPower),
+        HKQuantityType(.cyclingCadence),
+        HKQuantityType(.cyclingPower),
     ])
         .union(HealthSync.readTypes)
 
@@ -141,7 +156,7 @@ final class HeartRateMonitor {
     /// Starts the workout session. With `readsHeartRate` off it passes on no readings, and only keeps the
     /// watch app running with the wrist down. Returns false if it couldn't start.
     @discardableResult
-    func start(at date: Date, readsHeartRate: Bool = true) -> Bool {
+    func start(at date: Date, readsHeartRate: Bool = true, sport: WorkoutSport = .running) -> Bool {
         guard session == nil else {
             Logger.health.warning("A workout session is already running.")
             return false
@@ -153,7 +168,7 @@ final class HeartRateMonitor {
 
         let session: HKWorkoutSession
         do {
-            session = try HKWorkoutSession(healthStore: Self.store, configuration: Self.configuration)
+            session = try HKWorkoutSession(healthStore: Self.store, configuration: sport.healthConfiguration)
         } catch {
             Logger.health.error("Couldn't create a workout session: \(error)")
             return false
@@ -192,24 +207,28 @@ final class HeartRateMonitor {
     }
     #endif
 
-    private static var configuration: HKWorkoutConfiguration {
-        let configuration = HKWorkoutConfiguration()
-        configuration.activityType = .running
-        configuration.locationType = .outdoor
-        return configuration
-    }
-
     /// Hooks a new or recovered session up to its builder and to this monitor.
     private func attach(_ session: HKWorkoutSession, readsHeartRate: Bool, from date: Date) {
         let builder = session.associatedWorkoutBuilder()
         let dataSource = HKLiveWorkoutDataSource(healthStore: Self.store, workoutConfiguration: session.workoutConfiguration)
         // Step count isn't always collected for a run by default; the coach compares it with heart rate.
-        dataSource.enableCollection(for: HKQuantityType(.stepCount), predicate: nil)
+        let sport: WorkoutSport = switch session.workoutConfiguration.activityType {
+        case .cycling: .cycling
+        case .hiking: .hiking
+        default: .running
+        }
+        if sport != .cycling {
+            dataSource.enableCollection(for: HKQuantityType(.stepCount), predicate: nil)
+        } else if readsHeartRate {
+            dataSource.enableCollection(for: HKQuantityType(.cyclingCadence), predicate: nil)
+            dataSource.enableCollection(for: HKQuantityType(.cyclingPower), predicate: nil)
+        }
         // Collected for a run by default; asked for anyway, since the run keeps it beside its own distance.
-        dataSource.enableCollection(for: HKQuantityType(.distanceWalkingRunning), predicate: nil)
+        dataSource.enableCollection(for: sport.healthDistanceType, predicate: nil)
         builder.dataSource = dataSource
 
         let delegate = WorkoutSessionDelegate(
+            distanceType: sport.healthDistanceType,
             onReading: { [weak self] beatsPerMinute, date in
                 self?.receive(beatsPerMinute, at: date)
             },
@@ -223,12 +242,20 @@ final class HeartRateMonitor {
                 guard self?.readsHeartRate == true else { return }
                 self?.runningPower = watts
             },
+            onCyclingReading: { [weak self] type, reading in
+                guard let self, self.readsHeartRate, self.session != nil else { return }
+                if type == .cyclingPower {
+                    self.cyclingPower = reading
+                } else {
+                    self.cyclingCadence = reading
+                }
+            },
             onStateChange: { [weak self] state, old in
                 self?.stateChanged(to: state, from: old)
             },
             onFailure: { [weak self] in
                 Logger.health.error("Workout session failed")
-                self?.tearDown()
+                self?.failed()
             }
         )
         session.delegate = delegate
@@ -262,6 +289,17 @@ final class HeartRateMonitor {
         onEnded?()
     }
 
+    /// HealthKit failed the session. It's as good as ended, so the run hears about it the same way: heart
+    /// rate stops, and on the watch the app can no longer run with the wrist down.
+    private func failed() {
+        guard session != nil else { return }
+        builder?.discardWorkout()
+        session?.end()
+        tearDown()
+        endedEarly = true
+        onEnded?()
+    }
+
     func pause() {
         session?.pause()
     }
@@ -273,12 +311,23 @@ final class HeartRateMonitor {
     /// Ends the session and throws its workout away, passing on its distance one last time first.
     func stop() {
         guard let session, let builder else { return }
-        if let meters = builder.statistics(for: HKQuantityType(.distanceWalkingRunning))?.sumQuantity()?.doubleValue(for: .meter()) {
+        if let distanceType = delegate?.distanceType, let meters = builder.statistics(for: distanceType)?.sumQuantity()?.doubleValue(for: .meter()) {
             onDistance?(meters)
         }
         builder.discardWorkout()
         session.end()
         tearDown()
+    }
+
+    /// Ends the session like `stop`, then waits until Health says it has ended, for up to `timeout`, so
+    /// another session can start straight after: only one can run at a time.
+    func stopAndWait(timeout: TimeInterval = 2) async {
+        guard let session else { return }
+        stop()
+        let deadline = Date.now.addingTimeInterval(timeout)
+        while session.state != .ended, Date.now < deadline {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     private func receive(_ beatsPerMinute: Double, at date: Date) {
@@ -374,6 +423,8 @@ final class HeartRateMonitor {
         beatsPerMinute = nil
         readingDate = nil
         runningPower = nil
+        cyclingPower = nil
+        cyclingCadence = nil
     }
 }
 
@@ -406,21 +457,28 @@ private nonisolated final class WorkoutSessionDelegate: NSObject, HKWorkoutSessi
     private let onSteps: @MainActor (Double, DateInterval) -> Void
     private let onDistance: @MainActor (Double) -> Void
     private let onPower: @MainActor (Double) -> Void
+    private let onCyclingReading: @MainActor (HKQuantityTypeIdentifier, HeartRateMonitor.SensorReading) -> Void
     private let onStateChange: @MainActor (HKWorkoutSessionState, HKWorkoutSessionState) -> Void
     private let onFailure: @MainActor () -> Void
 
+    let distanceType: HKQuantityType
+
     init(
+        distanceType: HKQuantityType,
         onReading: @escaping @MainActor (Double, Date) -> Void,
         onSteps: @escaping @MainActor (Double, DateInterval) -> Void,
         onDistance: @escaping @MainActor (Double) -> Void,
         onPower: @escaping @MainActor (Double) -> Void,
+        onCyclingReading: @escaping @MainActor (HKQuantityTypeIdentifier, HeartRateMonitor.SensorReading) -> Void,
         onStateChange: @escaping @MainActor (HKWorkoutSessionState, HKWorkoutSessionState) -> Void,
         onFailure: @escaping @MainActor () -> Void
     ) {
+        self.distanceType = distanceType
         self.onReading = onReading
         self.onSteps = onSteps
         self.onDistance = onDistance
         self.onPower = onPower
+        self.onCyclingReading = onCyclingReading
         self.onStateChange = onStateChange
         self.onFailure = onFailure
         super.init()
@@ -436,7 +494,7 @@ private nonisolated final class WorkoutSessionDelegate: NSObject, HKWorkoutSessi
             let onSteps = onSteps
             Task { @MainActor in onSteps(count, interval) }
         }
-        let distance = HKQuantityType(.distanceWalkingRunning)
+        let distance = distanceType
         if collectedTypes.contains(distance),
            let meters = workoutBuilder.statistics(for: distance)?.sumQuantity()?.doubleValue(for: .meter()) {
             let onDistance = onDistance
@@ -447,6 +505,17 @@ private nonisolated final class WorkoutSessionDelegate: NSObject, HKWorkoutSessi
            let watts = workoutBuilder.statistics(for: power)?.mostRecentQuantity()?.doubleValue(for: .watt()) {
             let onPower = onPower
             Task { @MainActor in onPower(watts) }
+        }
+        if distanceType == HKQuantityType(.distanceCycling) {
+            for identifier: HKQuantityTypeIdentifier in [.cyclingCadence, .cyclingPower] {
+                let type = HKQuantityType(identifier)
+                guard collectedTypes.contains(type), let stats = workoutBuilder.statistics(for: type),
+                      let quantity = stats.mostRecentQuantity(), let interval = stats.mostRecentQuantityDateInterval() else { continue }
+                let unit: HKUnit = identifier == .cyclingPower ? .watt() : .count().unitDivided(by: .minute())
+                let reading = HeartRateMonitor.SensorReading(quantity: quantity.doubleValue(for: unit), date: interval.end)
+                let onCyclingReading = onCyclingReading
+                Task { @MainActor in onCyclingReading(identifier, reading) }
+            }
         }
         let heartRate = HKQuantityType(.heartRate)
         guard collectedTypes.contains(heartRate),

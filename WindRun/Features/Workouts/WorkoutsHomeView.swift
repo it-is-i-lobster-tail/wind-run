@@ -19,12 +19,14 @@ struct WorkoutsHomeView: View {
     @Query(filter: IntervalPlan.onIntervalsPage) private var savedPlans: [IntervalPlan]
 
     @State private var path: [WorkoutRoute] = []
-    @State private var recorder: RunRecorder?
-    @State private var finishedRun: Run?
     @State private var editing: WorkoutEditing?
-    @State private var deleting: IntervalPlan?
-    /// A part's sheet the builder opens on, for screenshots.
     @State private var openingPart: WorkoutPart?
+    /// The run under way, kept by the app so its screen outlives this page.
+    private let host = ActiveRunHost.shared
+    @State private var deleting: IntervalPlan?
+    #if DEBUG
+    @State private var openedDemo = false
+    #endif
     /// When the coach row was last worked out. Moved on at midnight and when the app comes back, so a page
     /// left open overnight doesn't offer yesterday's session.
     @State private var now = Date.now
@@ -50,18 +52,23 @@ struct WorkoutsHomeView: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
+                let (hike, custom) = savedPlans.workoutPagePlans
                 Section {
                     if let coachToday {
                         coachRow(coachToday)
                     }
                     ForEach(WorkoutChoice.builtIn, id: \.name) { choice in
-                        choiceRow(choice, detail: detail(for: choice))
+                        if choice == .hike, let hike {
+                            savedRow(hike)
+                        } else {
+                            choiceRow(choice, detail: detail(for: choice))
+                        }
                     }
                 }
 
                 Section {
                     // The last one run first, so the usual workout is at the top.
-                    ForEach(savedPlans.savedWorkouts) { plan in
+                    ForEach(custom) { plan in
                         savedRow(plan)
                             .swipeActions(edge: .trailing) {
                                 Button("Delete", systemImage: "trash", role: .destructive) {
@@ -95,7 +102,7 @@ struct WorkoutsHomeView: View {
                 } header: {
                     Text("Your workouts")
                 } footer: {
-                    Text(savedPlans.isEmpty
+                    Text(custom.isEmpty
                         ? "Build your own: an optional warm-up, then a time, a distance, a free run or intervals, then an optional cooldown."
                         : "Swipe a workout to edit or delete it.")
                 }
@@ -119,10 +126,19 @@ struct WorkoutsHomeView: View {
             }
             .navigationDestination(for: WorkoutRoute.self) { destination($0) }
         }
-        .sheet(item: $editing, onDismiss: { openingPart = nil }) { editing in
-            WorkoutBuilderView(editing: editing, opening: openingPart) { saved in
-                // A new workout opens on its own page, Start first.
-                if case .new = editing { path.append(.ready(.saved(saved))) }
+        .sheet(item: $editing, onDismiss: { openingPart = nil }) { workout in
+            NavigationStack {
+                WorkoutBuilderView(editing: workout, opening: openingPart) { saved in
+                    editing = nil
+                    switch workout {
+                    case .new:
+                        path.append(.ready(.saved(saved)))
+                    case .saved(let original):
+                        if path.last == .ready(.saved(original)) {
+                            path[path.count - 1] = .ready(.saved(saved))
+                        }
+                    }
+                }
             }
         }
         .alert(
@@ -139,11 +155,6 @@ struct WorkoutsHomeView: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("Runs you've done with it keep their steps.")
-        }
-        .fullScreenCover(isPresented: isRecording, onDismiss: runFinished) {
-            if let recorder {
-                ActiveRunView(recorder: recorder)
-            }
         }
         .onAppear {
             now = .now
@@ -162,7 +173,8 @@ struct WorkoutsHomeView: View {
     #if DEBUG
     /// Opens the page `-workoutsDemo` names, for screenshots.
     private func openDemoPage() {
-        guard path.isEmpty, let page = WorkoutsDemo.page else { return }
+        guard !openedDemo, path.isEmpty, let page = WorkoutsDemo.page else { return }
+        openedDemo = true
         // The target pace page opens on a workout that has one.
         let plan = page.hasPrefix("edit-pace")
             ? savedPlans.savedWorkouts.first { $0.targetPace != nil }
@@ -182,7 +194,7 @@ struct WorkoutsHomeView: View {
 
     private func choiceRow(_ choice: WorkoutChoice, detail: String?) -> some View {
         NavigationLink(value: choice.firstStep) {
-            WorkoutListRow(title: choice.name, detail: detail, systemImage: choice.type.systemImage)
+            WorkoutListRow(title: choice.name, detail: detail, systemImage: choice.systemImage)
         }
     }
 
@@ -190,7 +202,11 @@ struct WorkoutsHomeView: View {
     private func savedRow(_ plan: IntervalPlan) -> some View {
         let draft = WorkoutDraft(plan, preferred: unit)
         return NavigationLink(value: WorkoutRoute.ready(.saved(plan))) {
-            WorkoutListRow(title: plan.name, detail: nil, systemImage: draft.main.type.systemImage, parts: WorkoutSummary.parts(draft))
+            if let route = draft.waypointRoute {
+                WorkoutListRow(title: plan.name, detail: "\(route.points.count) waypoints", systemImage: "map")
+            } else {
+            WorkoutListRow(title: plan.name, detail: nil, systemImage: plan.workoutSymbol ?? plan.sport.systemImage, parts: WorkoutSummary.parts(draft))
+            }
         }
     }
 
@@ -234,8 +250,8 @@ struct WorkoutsHomeView: View {
             lastPicked(choice) ?? "Pick how far"
         case .time:
             lastPicked(choice) ?? "Pick how long"
-        case .intervals, .free:
-            "Just run"
+        case .intervals, .waypoint, .free:
+            choice.sport != .running ? "Open \(choice.sport.noun)" : "Just run"
         }
     }
 
@@ -245,10 +261,10 @@ struct WorkoutsHomeView: View {
         guard let last = choice.lastGoal() else { return nil }
         switch choice.type {
         case .distance:
-            return "Last picked \(WorkoutFormat.distance(DistanceGoalView.startingMeters(lastMeters: last, unit: unit), unit: unit))"
+            return "Last picked \(WorkoutFormat.distance(DistanceGoalOptions.startingMeters(lastMeters: last, unit: unit), unit: unit))"
         case .time:
-            return "Last picked \(WorkoutFormat.time(TimeGoalView.startingSeconds(last: last)))"
-        case .intervals, .free:
+            return "Last picked \(WorkoutFormat.time(TimeGoalOptions.startingSeconds(last: last)))"
+        case .intervals, .waypoint, .free:
             return nil
         }
     }
@@ -267,11 +283,8 @@ struct WorkoutsHomeView: View {
                 path.append(.ready(.time(name: choice.name, seconds: seconds)))
             }
         case .ready(.saved(let plan)):
-            SavedWorkoutView(plan: plan, unit: unit, start: { start(.saved(plan)) }, replaced: { newPlan in
-                guard !path.isEmpty else { return }
-                // A changed workout a run used is a new copy, so the page swaps to it.
-                Trace.log(.screen, "Saved workout page now shows its changed copy")
-                path[path.count - 1] = .ready(.saved(newPlan))
+            SavedWorkoutView(plan: plan, unit: unit, start: { start(.saved(plan)) }, edit: {
+                editing = .saved(plan)
             })
         case .ready(let ready):
             WorkoutReadyView(ready: ready, unit: unit) { start(ready) }
@@ -288,25 +301,15 @@ struct WorkoutsHomeView: View {
 
     // MARK: - Running
 
-    private var isRecording: Binding<Bool> {
-        Binding(
-            get: { recorder?.run != nil },
-            set: { isPresented in
-                // Dismissing can set this more than once, so keep the run from the first time.
-                if !isPresented {
-                    if let run = recorder?.run { finishedRun = run }
-                    recorder = nil
-                }
-            }
-        )
-    }
-
     private func start(_ ready: ReadyWorkout) {
         Trace.tap("Workout ready", "Start", ["kind": ready.traceKind])
-        let recorder = RunRecorder(modelContext: modelContext)
+        host.start(in: modelContext, onClose: runFinished) { begin($0, ready) }
+    }
+
+    private func begin(_ recorder: RunRecorder, _ ready: ReadyWorkout) -> Bool {
         switch ready {
-        case .free:
-            recorder.start(measuresHeartRate: measuresHeartRate)
+        case .free(_, let sport):
+            recorder.start(sport: sport, measuresHeartRate: measuresHeartRate)
         case .distance(_, let meters):
             recorder.start(goal: .distance(meters: meters), measuresHeartRate: measuresHeartRate)
         case .time(_, let seconds):
@@ -314,21 +317,17 @@ struct WorkoutsHomeView: View {
         case .saved(let plan):
             recorder.start(kind: .intervals, intervalPlan: plan, measuresHeartRate: measuresHeartRate)
         case .coach(let workout):
+            guard BuildRunStart.canStart(workout) else { return false }
             BuildRunStart.attachCues(to: recorder, for: workout)
             recorder.start(coachWorkout: workout, measuresHeartRate: measuresHeartRate)
         }
-        self.recorder = recorder
+        return true
     }
 
-    /// Back to the list once the run screen closes. With a coach plan, a finished run counts toward the
-    /// week straight away, as on the Run page.
+    /// Back to the list once the run screen closes. The coach hears about a finished run from the host.
     private func runFinished() {
-        Trace.log(.screen, "Run screen closed", ["status": finishedRun?.status.rawValue ?? "none"])
-        defer { finishedRun = nil }
         path = []
         now = .now
-        guard coachPlan != nil, let run = finishedRun, run.status == .complete else { return }
-        BuildRunStart.runFinished(in: modelContext)
     }
 }
 
@@ -345,7 +344,7 @@ struct WorkoutListRow: View {
 
     var body: some View {
         HStack(spacing: LayoutMetrics.sectionSpacing) {
-            Image(systemName: systemImage)
+            WorkoutGlyph(value: systemImage)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(isDimmed ? Color.secondary : Color.onAccent)
                 .frame(width: 36, height: 36)

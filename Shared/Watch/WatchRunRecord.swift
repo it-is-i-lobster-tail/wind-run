@@ -7,8 +7,7 @@ import Foundation
 import OSLog
 import SwiftData
 
-/// A coached run finished on the watch, as it goes to the iPhone so the coach can count it. It goes straight
-/// between the paired watch and iPhone: nothing passes through a server.
+/// A finished watch run for transfer to its paired iPhone.
 struct WatchRunRecord: Codable, Hashable {
     struct Fix: Codable, Hashable {
         var timestamp: Date
@@ -35,6 +34,7 @@ struct WatchRunRecord: Codable, Hashable {
     }
 
     var runID: UUID
+    var workoutTypeValue: String?
     var kind: RunKind
     var start: Date
     var end: Date
@@ -55,6 +55,16 @@ struct WatchRunRecord: Codable, Hashable {
     var gpsTrackMeters: Double?
     var appleMeters: Double?
     var devices: RunDevices?
+    var goalMeters: Double? = nil
+    var goalSeconds: Double? = nil
+    var savedWorkout: WatchSavedWorkout? = nil
+    var activeCalories: Double? = nil
+    var healthWorkoutID: UUID? = nil
+    /// What was set up and started on the watch, as `Run.sensorReportDataValue` keeps it. Nil from a watch app
+    /// that didn't send it.
+    var sensorReport: Data? = nil
+    /// The time zone the run started in, such as "America/Los_Angeles". Nil from a watch app that didn't send it.
+    var timeZone: String? = nil
 }
 
 extension WatchRunRecord {
@@ -63,6 +73,7 @@ extension WatchRunRecord {
         guard run.status == .complete, let end = run.endDate else { return nil }
         self.init(
             runID: run.runID,
+            workoutTypeValue: run.workoutTypeValue,
             kind: run.kind,
             start: run.startDate,
             end: end,
@@ -90,22 +101,43 @@ extension WatchRunRecord {
             distanceMethod: run.distanceMethod,
             gpsTrackMeters: run.gpsTrackMeters,
             appleMeters: run.appleDistanceMeters,
-            devices: run.devices
+            devices: run.devices,
+            goalMeters: run.goal?.meters,
+            goalSeconds: run.goal?.seconds,
+            savedWorkout: run.kind == .intervals ? run.intervalPlan.map { WatchSavedWorkout($0) } : nil,
+            activeCalories: run.activeCalories,
+            healthWorkoutID: run.healthWorkoutID,
+            sensorReport: run.sensorReportDataValue,
+            timeZone: run.timeZoneIdentifierValue
         )
     }
 
-    /// Adds the run to the iPhone's store, linked to the coach session it ran, and returns it. Nil when the
-    /// run is already there, since the watch may send the same run twice.
-    @discardableResult
-    func insert(into context: ModelContext) -> Run? {
+    /// Gives the watch run `runID` the Health workout it was saved as, unless it already has one. False when
+    /// the run isn't in the store yet.
+    static func applyHealthID(_ healthID: UUID, toRun runID: UUID, in context: ModelContext) throws -> Bool {
+        var descriptor = FetchDescriptor<Run>(predicate: #Predicate { $0.runIDValue == runID })
+        descriptor.fetchLimit = 1
+        guard let run = try context.fetch(descriptor).first else { return false }
+        if run.healthWorkoutIDValue == nil {
+            run.healthWorkoutIDValue = healthID
+            try context.save()
+            Trace.log(.watch, "Watch run's Health workout received")
+        }
+        return true
+    }
+
+    /// Commits the run before the iPhone acknowledges it. Nil means the run was already saved.
+    func save(into context: ModelContext) throws -> Run? {
         let id = runID
-        let existing = (try? context.fetchCount(FetchDescriptor<Run>(predicate: #Predicate { $0.runIDValue == id }))) ?? 0
+        var descriptor = FetchDescriptor<Run>(predicate: #Predicate { $0.runIDValue == id })
+        descriptor.includePendingChanges = false
+        let existing = try context.fetchCount(descriptor)
         guard existing == 0 else {
             Trace.log(.watch, "Watch run received", ["duplicate": true])
             return nil
         }
 
-        let run = Run(kind: kind, startDate: start)
+        let run = Run(kind: kind, sport: WorkoutSport(stored: workoutTypeValue), startDate: start)
         context.insert(run)
         run.runIDValue = runID
         run.endDateValue = end
@@ -114,6 +146,11 @@ extension WatchRunRecord {
         run.distanceMethodValue = distanceMethod
         run.gpsTrackMetersValue = gpsTrackMeters
         run.appleDistanceMetersValue = appleMeters
+        run.goalMetersValue = goalMeters
+        run.goalSecondsValue = goalSeconds
+        run.healthWorkoutIDValue = healthWorkoutID
+        // An older watch app sent no time zone. The watch shares the iPhone's, so the iPhone's stands in.
+        run.timeZoneIdentifierValue = timeZone.flatMap { TimeZone(identifier: $0)?.identifier } ?? TimeZone.current.identifier
         // An older watch app sent no devices: the run was still recorded on a watch.
         var devices = devices ?? RunDevices(recorder: DeviceInfo(kind: .appleWatch))
         devices.receivedBy = .current
@@ -131,6 +168,20 @@ extension WatchRunRecord {
                 speedAccuracy: $0.speedAccuracy ?? -1
             )
         }
+        // Packed straight from the record, which holds the whole route, without reading the fixes back.
+        run.packRoute(route.sorted { $0.timestamp < $1.timestamp }.map {
+            RouteReading(
+                timestamp: $0.timestamp,
+                latitude: $0.latitude,
+                longitude: $0.longitude,
+                altitude: $0.altitude,
+                horizontalAccuracy: $0.horizontalAccuracy,
+                verticalAccuracy: $0.verticalAccuracy,
+                speed: $0.speed,
+                course: $0.course,
+                speedAccuracy: $0.speedAccuracy ?? -1
+            )
+        })
         run.pausesValue = pauses.map { pause in
             let copy = RunPause(startDate: pause.start)
             if let end = pause.end { copy.end(at: end) }
@@ -141,12 +192,18 @@ extension WatchRunRecord {
         }
         run.stepCountDataValue = stepCounts
         run.altitudeDataValue = altitude
+        run.sensorReportDataValue = sensorReport
 
         var sessionMatched = false
         var stepsMatched = false
-        if sessionID != nil {
+        if let savedWorkout, kind == .intervals {
+            run.intervalPlanValue = savedWorkout.makePlan(in: context)
+            if savedWorkout.sport == .hiking { run.workoutTypeValue = WorkoutSport.hiking.rawValue }
+            run.stepLogDataValue = stepLog
+            stepsMatched = true
+        } else if sessionID != nil {
             let wanted: UUID? = sessionID
-            let workouts = (try? context.fetch(FetchDescriptor<CoachWorkout>(predicate: #Predicate { $0.sessionIDValue == wanted }))) ?? []
+            let workouts = try context.fetch(FetchDescriptor<CoachWorkout>(predicate: #Predicate { $0.sessionIDValue == wanted }))
             if let workout = workouts.first {
                 sessionMatched = true
                 run.coachWorkoutValue = workout
@@ -160,8 +217,11 @@ extension WatchRunRecord {
                 Logger.recording.info("A run from the watch names a coach session this iPhone doesn't have.")
             }
         }
-        run.settleCalories(bodyMass: BodyWeight.kilograms())
-        context.saveQuietly()
+        run.activeCaloriesValue = activeCalories
+        if activeCalories == nil {
+            run.settleCalories(bodyMass: BodyWeight.kilograms())
+        }
+        try context.save()
         // What came, never where or the readings themselves.
         Trace.log(.watch, "Watch run received", [
             "duplicate": false,
@@ -173,6 +233,16 @@ extension WatchRunRecord {
             "hasSteps": stepLog != nil,
         ])
         return run
+    }
+
+    @discardableResult
+    func insert(into context: ModelContext) -> Run? {
+        do {
+            return try save(into: context)
+        } catch {
+            Trace.error("Couldn't save a run from the watch", error)
+            return nil
+        }
     }
 
     // MARK: Sending

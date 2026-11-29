@@ -36,13 +36,18 @@ enum RunStatus: String, Codable {
 final class Run {
     var startDateValue: Date = Date.now
     var endDateValue: Date?
+    /// Older stores have no sport and describe running workouts.
+    var workoutTypeValue: String?
+    var sport: WorkoutSport { WorkoutSport(stored: workoutTypeValue) }
+
     var kindValue: RunKind = RunKind.free
     var statusValue: RunStatus = RunStatus.active
     /// Distance covered while running, in meters. Pauses don't add to it. Measured as
     /// `distanceMethodValue` says.
     var distanceMetersValue: Double = 0
     /// How `distanceMetersValue` was measured: `DistanceEstimator.method` for runs recorded since it
-    /// came in. Nil for older runs, which added up the straight lines between fixes.
+    /// came in, and for runs first measured by reported speed ("speed-v1"), which are measured again. Nil
+    /// for older runs, which added up the straight lines between fixes.
     var distanceMethodValue: String?
     /// The straight lines between fixes while running, the way older runs were measured, kept so the
     /// two can be compared. Nil for runs recorded before it was kept.
@@ -53,6 +58,10 @@ final class Run {
     /// The devices that recorded the run and measured its heart rate, with their versions, as JSON
     /// (`RunDevices`). Nil for runs recorded before it was kept.
     var devicesDataValue: Data?
+    /// What was set up and what started when the run was recorded, as JSON (`RunSensorReport`): switches,
+    /// permissions and kinds of connection, never readings, names or places. Nil for runs recorded before it
+    /// was kept.
+    var sensorReportDataValue: Data?
     var notesValue: String = ""
     /// The Apple Health workout this run was saved as. Nil when it wasn't saved there.
     var healthWorkoutIDValue: UUID?
@@ -69,10 +78,26 @@ final class Run {
     /// Calories burned, in kilocalories, worked out when the run finished from its climb, pace and the
     /// runner's weight then. Nil when no weight was given.
     var activeCaloriesValue: Double?
+    /// The weather during the run from Apple Weather, as JSON (`RunWeather`): readings only, no place. Nil
+    /// until it's fetched, and for runs with Weather for Runs off.
+    var weatherDataValue: Data?
     /// For a distance run, how far the runner set out to go, in meters. Nil for other runs.
     var goalMetersValue: Double?
     /// For a timed run, how long the runner set out to go, in seconds. Nil for other runs.
     var goalSecondsValue: Double?
+    /// The time zone the run started in, as an identifier such as "America/Los_Angeles", so its start time
+    /// reads the same wherever the runner is later. Nil for runs recorded before it was kept: those read the
+    /// device's current time zone.
+    var timeZoneIdentifierValue: String?
+
+    /// The finished run's whole route packed into one piece of data (`PackedRoute`), so it's read and synced
+    /// in one go rather than fix by fix. Nil while the run is going, and for a run not packed yet: those read
+    /// `routeSamplesValue`, which is still kept for now so older versions of the app can read the route.
+    /// Stored as its own file, which iCloud syncs as one asset.
+    @Attribute(.externalStorage) var routeDataValue: Data?
+    /// How many fixes `routeDataValue` holds, or nil when it holds none. Kept beside it so finding the runs
+    /// still to pack doesn't load every packed route.
+    var routePackedCountValue: Int?
 
     // To-many relationships are optional because iCloud sync requires it.
     @Relationship(deleteRule: .cascade, inverse: \RouteSample.runValue)
@@ -101,12 +126,14 @@ final class Run {
     /// Fixes and heart rate readings that arrived out of order and were dropped, for the trace at the finish.
     @Transient private var droppedOutOfOrder: Int = 0
 
-    init(kind: RunKind = .free, startDate: Date = .now) {
+    init(kind: RunKind = .free, sport: WorkoutSport = .running, startDate: Date = .now) {
         self.kindValue = kind
+        self.workoutTypeValue = sport.rawValue
         self.startDateValue = startDate
         self.statusValue = .active
         self.distanceMethodValue = DistanceEstimator.method
         self.gpsTrackMetersValue = 0
+        self.timeZoneIdentifierValue = TimeZone.current.identifier
     }
 }
 
@@ -114,6 +141,10 @@ final class Run {
 
 extension Run {
     var startDate: Date { startDateValue }
+    /// The time zone the run started in, or the device's current one for a run recorded before it was kept.
+    var timeZone: TimeZone { timeZoneIdentifierValue.flatMap(TimeZone.init(identifier:)) ?? .current }
+    /// The stored time zone only, nil for a run recorded before it was kept.
+    var recordedTimeZone: TimeZone? { timeZoneIdentifierValue.flatMap(TimeZone.init(identifier:)) }
     var endDate: Date? { endDateValue }
     var kind: RunKind { kindValue }
     var status: RunStatus { statusValue }
@@ -165,6 +196,71 @@ extension Run {
         (routeSamplesValue ?? []).sorted { $0.timestamp < $1.timestamp }
     }
 
+    /// The route in the order it was recorded, each fix read out of the store once. Much quicker than
+    /// `route` for walking a long run, since every read of a stored fix goes through SwiftData.
+    var routeReadings: [RouteReading] {
+        if let packed = packedRoute { return packed }
+        return sampleReadings
+    }
+
+    /// The packed route, or nil when the run hasn't been packed or the data can't be read.
+    var packedRoute: [RouteReading]? {
+        guard routePackedCountValue != nil, let routeDataValue else { return nil }
+        return PackedRoute.decode(routeDataValue)
+    }
+
+    /// The fixes from their own records, in order, each read once.
+    var sampleReadings: [RouteReading] {
+        var readings = (routeSamplesValue ?? []).map(RouteReading.init)
+        readings.sort { $0.timestamp < $1.timestamp }
+        return readings
+    }
+
+    /// Whether the finished run's route has been packed into `routeDataValue`.
+    var hasPackedRoute: Bool { routePackedCountValue != nil }
+
+    /// Packs a finished run's route into one piece of data, from the fixes given or from its own records.
+    /// A run still going, or without fixes, is left as it is.
+    func packRoute(_ readings: [RouteReading]? = nil) {
+        guard status == .complete else { return }
+        let readings = readings ?? sampleReadings
+        guard let data = PackedRoute.encode(readings) else { return }
+        routeDataValue = data
+        routePackedCountValue = readings.count
+    }
+
+    /// Where the run started: its first fix with a usable coordinate. Reads each fix's time once, and its
+    /// place only when it's the earliest yet.
+    var startLocation: CLLocation? {
+        if let packed = packedRoute { return Self.startLocation(in: packed) }
+        var first: (date: Date, sample: RouteSample)?
+        for sample in routeSamplesValue ?? [] {
+            let date = sample.timestampValue
+            if let first, first.date <= date { continue }
+            guard CLLocationCoordinate2DIsValid(sample.coordinate) else { continue }
+            first = (date, sample)
+        }
+        return first?.sample.location
+    }
+
+    /// The same, from fixes already read in order.
+    static func startLocation(in readings: [RouteReading]) -> CLLocation? {
+        readings.first { CLLocationCoordinate2DIsValid($0.coordinate) }?.location
+    }
+
+    /// The pauses as plain dates, for working out running time at many moments without reading the store
+    /// each time.
+    var pauseClock: PauseClock {
+        PauseClock(start: startDateValue, pauses: (pausesValue ?? []).map { ($0.startDateValue, $0.endDateValue) })
+    }
+
+    /// Heart rate readings in the order they were taken, each read out of the store once.
+    var heartRateReadings: [(timestamp: Date, beatsPerMinute: Double)] {
+        var readings = (heartRateSamplesValue ?? []).map { (timestamp: $0.timestampValue, beatsPerMinute: $0.beatsPerMinuteValue) }
+        readings.sort { $0.timestamp < $1.timestamp }
+        return readings
+    }
+
     var pauses: [RunPause] {
         (pausesValue ?? []).sorted { $0.startDate < $1.startDate }
     }
@@ -192,18 +288,29 @@ extension Run {
 
     /// Each reading against time spent running, for charting the whole run.
     var heartRateTimeline: [HeartRatePoint] {
-        heartRateSamples.map(heartRatePoint)
+        let clock = pauseClock
+        return heartRateReadings.map { HeartRatePoint(activeTime: clock.activeTime(at: $0.timestamp), beatsPerMinute: $0.beatsPerMinute) }
     }
 
     func heartRatePoint(_ sample: HeartRateSample) -> HeartRatePoint {
         HeartRatePoint(activeTime: activeTime(at: sample.timestamp), beatsPerMinute: sample.beatsPerMinute)
     }
 
-    /// When the run last recorded a GPS fix or heart rate reading, or nil if it never did.
+    /// When the run last recorded a GPS fix, heart rate, steps or a barometer height, or nil if it never did.
     var lastRecordedDate: Date? {
         let lastFix = routeSamplesValue?.map(\.timestamp).max()
         let lastReading = heartRateSamplesValue?.map(\.timestamp).max()
-        return [lastFix, lastReading].compactMap { $0 }.max()
+        // Steps and barometer heights are saved every minute too, so a run with no GPS and no heart rate,
+        // such as one indoors or with Precise Location off, still has an end to be finished at.
+        let lastSteps = stepCounts.map(\.end).max()
+        let lastHeight = barometricAltitude.map(\.timestamp).max()
+        return [lastFix, lastReading, lastSteps, lastHeight].compactMap { $0 }.max()
+    }
+
+    /// Whether the run was deleted. Once a delete is saved, SwiftData reports `isDeleted` false and the run has
+    /// no context, so code that comes back to a run after an await checks this before touching it.
+    var isGone: Bool {
+        isDeleted || modelContext == nil
     }
 
     var isFinished: Bool {
@@ -289,6 +396,8 @@ extension Run {
         pausesValue?.first { $0.endDate == nil }?.end(at: date)
         endDateValue = date
         statusValue = .complete
+        // Every fix is in by now: recording stops at the finish.
+        packRoute()
         Logger.run.debug("Finished run")
         if droppedOutOfOrder > 0 {
             Trace.log(.run, "Out-of-order readings dropped", ["count": droppedOutOfOrder])
@@ -363,9 +472,13 @@ extension Run {
             droppedOutOfOrder += 1
             return
         }
-        var estimator = distanceEstimator ?? DistanceEstimator(previous: last.map { DistanceEstimator.Fix($0) })
+        var estimator = distanceEstimator ?? DistanceEstimator(previous: last.map { DistanceEstimator.Fix($0) }, sport: sport)
         let step = estimator.add(DistanceEstimator.Fix(sample), counts: status == .active)
         distanceEstimator = estimator
+        if last == nil, distanceMethodValue == DistanceEstimator.appleMethod {
+            // GPS found its first fix after Apple's distance stood in. GPS carries on from there.
+            distanceMethodValue = DistanceEstimator.appleThenTrackMethod
+        }
         if status == .active, last != nil {
             distanceMetersValue += step.meters
             gpsTrackMetersValue = (gpsTrackMetersValue ?? 0) + step.gap
@@ -399,11 +512,72 @@ extension Run {
         guard !isFinished else { return }
         guard meters.isFinite, meters >= 0 else { return }
         appleDistanceMetersValue = meters
+        // Until GPS has its first fix, Apple's distance stands in, so a run where GPS never comes, such as
+        // with location off or under cover, still has a distance. The workout session works it out from the
+        // wrist's or phone's motion as well as GPS.
+        if usesAppleDistance {
+            distanceMetersValue = max(distanceMetersValue, meters)
+            distanceMethodValue = DistanceEstimator.appleMethod
+        }
+    }
+
+    /// True while there's no GPS fix yet, and the distance is Apple's.
+    private var usesAppleDistance: Bool {
+        guard lastSample == nil, routeSamplesValue?.isEmpty ?? true else { return false }
+        return distanceMethodValue == DistanceEstimator.method || distanceMethodValue == DistanceEstimator.appleMethod
     }
 
     /// Keeps which devices recorded the run.
     func saveDevices(_ devices: RunDevices) {
         devicesDataValue = try? JSONEncoder().encode(devices)
+    }
+
+    /// What was set up and started for the run, or nil for runs recorded before it was kept.
+    var sensorReport: RunSensorReport? {
+        Self.decodedJSON(RunSensorReport.self, from: sensorReportDataValue)
+    }
+
+    func saveSensorReport(_ report: RunSensorReport) {
+        sensorReportDataValue = try? JSONEncoder().encode(report)
+    }
+
+    /// Changes the run's sensor report, when it has one.
+    func updateSensorReport(_ change: (inout RunSensorReport) -> Void) {
+        guard var report = sensorReport else { return }
+        change(&report)
+        saveSensorReport(report)
+    }
+
+    /// What the run recorded, for its Sensors section: counts and kinds only.
+    var sensorFacts: RunSensorFacts {
+        let samples = heartRateSamplesValue ?? []
+        let devices = devices
+        var sources = (devices?.heartRate ?? []).compactMap { device -> HeartRateSource? in
+            switch device.kind {
+            case .appleWatch: .appleWatch
+            case .earbuds: .earbuds
+            case .strapOrSensor: .strapOrSensor
+            case .iPhone, .other: nil
+            }
+        }
+        if sources.isEmpty {
+            sources = HeartRateSource.allCases.filter { source in samples.contains { $0.sourceValue == source.rawValue } }
+        }
+        var unique: [HeartRateSource] = []
+        for source in sources where !unique.contains(source) { unique.append(source) }
+        let readings = routeReadings
+        return RunSensorFacts(
+            report: sensorReport,
+            heartRateReadings: samples.count,
+            heartRateSources: unique,
+            fixes: readings.count,
+            typicalAccuracy: RunSensorReport.typical(readings.map(\.horizontalAccuracyValue)),
+            appleDistance: appleDistanceMeters,
+            steps: stepTotal,
+            hasBarometer: !barometricAltitude.isEmpty,
+            countsSteps: sport != .cycling,
+            recordedOnWatch: devices?.recorder.kind == .appleWatch
+        )
     }
 
     /// Adds a device that measured the run's heart rate, the first time it's seen.

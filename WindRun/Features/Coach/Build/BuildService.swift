@@ -207,6 +207,7 @@ enum BuildProjection {
         plan.updateSummary(status: status, startDate: state.planCalendar.firstStart, eventDate: state.goalDate, goalDistanceMeters: state.settings.goal.meters)
         plan.setFlavor(BuildService.flavor)
 
+        mergeDuplicates(in: plan, context: context)
         var orders = Set<Int>()
         for planned in state.weeks {
             let order = Self.order(ofWeek: planned.number)
@@ -218,7 +219,7 @@ enum BuildProjection {
                 title: planned.kind.name,
                 because: "",
                 startDate: planned.start,
-                plannedMeters: planned.target.meters,
+                plannedMeters: planned.adjustedTarget.meters,
                 plannedSeconds: nil,
                 longRunMeters: long?.target.meters,
                 longRunSeconds: nil,
@@ -232,6 +233,48 @@ enum BuildProjection {
         }
     }
 
+    /// Two iPhones on iCloud can each add the same week or session before either sees the other's copy, and
+    /// iCloud keeps both. One of each stays: weeks with the same number become one, and of two copies of a
+    /// session, the one with a run linked to it stays, with every run moved onto it.
+    static func mergeDuplicates(in plan: CoachPlan, context: ModelContext) {
+        var weeks: [Int: CoachWeek] = [:]
+        var merged = 0
+        for week in plan.weeks {
+            guard let kept = weeks[week.order] else {
+                weeks[week.order] = week
+                continue
+            }
+            for workout in week.workouts {
+                week.removeWorkout(workout)
+                kept.workoutsValue = (kept.workoutsValue ?? []) + [workout]
+            }
+            plan.removeWeek(week)
+            context.delete(week)
+            merged += 1
+        }
+        for week in plan.weeks {
+            var sessions: [UUID: CoachWorkout] = [:]
+            for workout in week.workouts {
+                guard let id = workout.sessionID else { continue }
+                guard let other = sessions[id] else {
+                    sessions[id] = workout
+                    continue
+                }
+                let (keep, drop) = other.runs.isEmpty && !workout.runs.isEmpty ? (workout, other) : (other, workout)
+                for run in drop.runs {
+                    run.coachWorkoutValue = keep
+                }
+                week.removeWorkout(drop)
+                context.delete(drop)
+                sessions[id] = keep
+                merged += 1
+            }
+        }
+        if merged > 0 {
+            Trace.log(.coach, "Merged copies from another device", ["count": merged])
+        }
+    }
+
     private static func sync(_ planned: BuildWeek, into week: CoachWeek, in context: ModelContext, calendar: Calendar) {
         var ids = Set<UUID>()
         // A planned run with nothing left in the week for it is a rest day, so it isn't shown.
@@ -241,6 +284,9 @@ enum BuildProjection {
             let dayOffset = calendar.dateComponents([.day], from: planned.start, to: session.date).day ?? 0
             let workout = week.workout(withSessionID: session.id)
                 ?? week.addWorkout(sessionID: session.id, kind: session.kind.rawValue, dayOffset: dayOffset)
+            let practice = session.easyInstead == true ? nil : session.practice
+            let pace = practice == nil ? nil : session.practicePace
+            syncSteps(practice, meters: session.target.meters, pace: pace, workout: workout, context: context)
             workout.update(
                 kind: session.kind.rawValue,
                 dayOffset: dayOffset,
@@ -249,24 +295,58 @@ enum BuildProjection {
                 status: session.status.rawName,
                 // The climb is shown from the plan, in the unit each screen uses, so none is kept here.
                 target: CoachWorkoutTarget(
-                    title: session.kind.name,
-                    detail: "",
+                    title: practice?.title ?? session.kind.name,
+                    detail: practice?.summary ?? "",
                     notes: "",
                     meters: session.target.meters,
                     seconds: nil,
-                    pace: nil,
+                    pace: pace,
                     effort: nil,
                     runWalk: nil,
                     isKeySession: session.kind != .easy,
-                    isQuality: false
+                    isQuality: practice != nil
                 )
             )
         }
         for workout in week.workouts where !(workout.sessionID.map(ids.contains) ?? false) && !workout.isDone {
+            syncSteps(nil, meters: 0, pace: nil, workout: workout, context: context)
             week.removeWorkout(workout)
             context.delete(workout)
         }
     }
+    /// Keep the steps a recorded run used when an upcoming prescription changes.
+    private static func syncSteps(_ practice: BuildPractice?, meters: Double, pace: ClosedRange<Double>?, workout: CoachWorkout, context: ModelContext) {
+        let signature = practice.map { "\($0.rawValue)-\(meters)-\(pace?.lowerBound ?? 0)-\(pace?.upperBound ?? 0)" } ?? ""
+        guard signature != workout.stepsSignature || (practice != nil && workout.intervalPlan == nil) else { return }
+        let previous = workout.intervalPlan
+        var replacement: IntervalPlan?
+        if let practice {
+            let plan = IntervalPlan(name: practice.title)
+            context.insert(plan)
+            plan.targetPace = pace
+            if practice == .speed {
+                plan.addBlock().addStep(.warmup, goal: .distance(meters: meters * 0.2))
+                let repeats = plan.addBlock(repeatCount: 3)
+                repeats.addStep(.work, goal: .distance(meters: meters * 0.1))
+                repeats.addStep(.recovery, goal: .distance(meters: meters * 0.1))
+                plan.addBlock().addStep(.cooldown, goal: .distance(meters: meters * 0.2))
+            } else {
+                let workShare = practice == .shortPace ? 0.2 : 0.4
+                let easy = meters * (1 - workShare) / 2
+                plan.addBlock().addStep(.warmup, goal: .distance(meters: easy))
+                plan.addBlock().addStep(.work, goal: .distance(meters: meters * workShare))
+                plan.addBlock().addStep(.cooldown, goal: .distance(meters: easy))
+            }
+            replacement = plan
+        }
+        workout.setIntervalPlan(replacement)
+        workout.setStepsSignature(signature)
+        if let previous, previous.isCustomValue == nil, previous.runs.isEmpty,
+           (previous.coachWorkoutsValue ?? []).allSatisfy({ $0 === workout }) {
+            context.delete(previous)
+        }
+    }
+
 }
 
 extension CoachFormat {

@@ -11,12 +11,13 @@ private enum AppTab: String, Hashable {
     case run = "Run"
     case workout = "Workout"
     case coach = "Coach"
-    case progress = "Progress"
+    case history = "Map"
+    case search = "Search"
     case settings = "Settings"
 
     static var initial: Self {
         #if DEBUG
-        if ProgressDemo.isRequested { return .progress }
+        if ProgressDemo.isRequested { return ProgressDemo.testsSearch ? .search : .history }
         if SettingsDemo.page != nil { return .settings }
         if WorkoutsDemo.page != nil { return .workout }
         #endif
@@ -46,7 +47,7 @@ struct WindRunRootView: View {
         _ title: LocalizedStringKey, systemImage: String, value: AppTab, role: TabRole? = nil,
         @ViewBuilder content: () -> Content
     ) -> some TabContent<AppTab> {
-        let symbol = isTabBarMinimized && role == nil ? "figure.run" : systemImage
+        let symbol = isTabBarMinimized && role == nil && value != .settings && value != .search ? "figure.run" : systemImage
         return Tab(title, systemImage: symbol, value: value, role: role) {
             content()
                 .background {
@@ -71,15 +72,27 @@ struct WindRunRootView: View {
                 CoachHomeView()
                     .id(containerID)
             }
-            appTab("Progress", systemImage: "chart.bar.xaxis", value: AppTab.progress) {
-                ProgressHomeView()
+            appTab("Map", systemImage: "map", value: AppTab.history) {
+                HistoryMapView { selection = .search }
                     .id(containerID)
             }
-            appTab("Settings", systemImage: "gearshape", value: AppTab.settings, role: settingsRole) {
-                SettingsView()
+            if selection == .history || selection == .search {
+                appTab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: settingsRole) {
+                    HistorySearchView { selection = .history }
+                        .id(containerID)
+                        .toolbar(.hidden, for: .tabBar)
+                }
+            } else {
+                appTab("Settings", systemImage: "gearshape", value: AppTab.settings, role: settingsRole) {
+                    SettingsView()
+                }
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        // A run started on the watch shows here live, with its controls.
+        .showsLiveRunFromOtherDevice()
+        // A run started here, from any page, shows over everything until it closes.
+        .showsActiveRun()
         // Refresh model-backed screens and observers when iCloud sync swaps the store.
         // Settings keeps its progress and alerts throughout the switch.
         .background {
@@ -150,12 +163,34 @@ private struct TabBarMinimizationReader: UIViewControllerRepresentable {
 }
 
 private struct WorkoutObservers: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @Query private var coachPlans: [CoachPlan]
+    @State private var now = Date.now
+
+    private var coachPlan: CoachPlan? {
+        TermsAcceptance.isCurrent() ? coachPlans.active : nil
+    }
+
+    private var watchSessions: [WatchCoachSession] {
+        guard let coachPlan, coachPlan.status == .active,
+              let state = BuildService(context: modelContext).state(of: coachPlan),
+              !state.isPaused else { return [] }
+        return CoachToday.workouts(coachPlan, build: state, now: now, calendar: .current)
+            .compactMap { WatchCoachSession($0) }
+    }
 
     var body: some View {
+        let sessions = watchSessions
         Color.clear
             .sendsSavedWorkoutsToWatch()
-            .refreshesCoach(TermsAcceptance.isCurrent() ? coachPlans.active : nil)
+            .refreshesCoach(coachPlan)
+            .task(id: sessions) { SettingsSync.shared.sendCoachToday(sessions) }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { now = .now }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in now = .now }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in now = .now }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

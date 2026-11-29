@@ -92,13 +92,14 @@ struct WorkoutDraftReadingTests {
     }
 
     @Test func workoutTypesAreNamedAsTheBuiltInRows() {
-        #expect(WorkoutType.allCases.map(\.name) == ["Distance run", "Timed run", "Intervals", "Free run"])
+        #expect(WorkoutType.allCases.map(\.name) == ["Distance run", "Timed run", "Intervals", "Free run", "Waypoint"])
     }
 
     @Test func aGoalOpensOnItsOwnEnding() {
         #expect(WorkoutEnding(.time(60)) == .time)
         #expect(WorkoutEnding(.distance(meters: 400)) == .distance)
         #expect(WorkoutEnding(.open) == .manual)
+        #expect(WorkoutEnding(.waypoint(.startingPoint)) == .waypoint)
     }
 
     @Test func aDistanceRunStartsAtThreeMilesOrFiveKilometers() {
@@ -107,8 +108,8 @@ struct WorkoutDraftReadingTests {
     }
 
     @Test func theTimedRunStartsNoLaterThanItsWheelsGo() {
-        #expect(TimeGoalView.startingSeconds(last: 12 * 3_600) == (9 * 60 + 59) * 60)
-        #expect(TimeGoalView.startingSeconds(last: Double(TimeGoalView.maxHours * 3_600)) == Double(TimeGoalView.maxHours * 3_600))
+        #expect(TimeGoalOptions.startingSeconds(last: 12 * 3_600) == (9 * 60 + 59) * 60)
+        #expect(TimeGoalOptions.startingSeconds(last: Double(TimeGoalOptions.maxHours * 3_600)) == Double(TimeGoalOptions.maxHours * 3_600))
     }
 
     // MARK: Minutes and seconds

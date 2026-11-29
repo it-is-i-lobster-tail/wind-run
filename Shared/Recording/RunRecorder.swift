@@ -45,15 +45,22 @@ final class RunRecorder {
     /// True once heart rate stopped part way, because the system ended the workout session, such as when
     /// another workout app started. The run screen says so.
     private(set) var heartRateStopped = false
+    /// Why heart rate, turned on for this run, never started: the run screen says so instead of leaving the
+    /// heart rate field blank.
+    private(set) var heartRateBlocked: HeartRateBlock?
+    /// When the heart rate on the run screen last had a reason to come in: the start, or the end of a pause.
+    private var heartRateExpectedSince: Date?
+    /// With heart rate on and no reading for this long while running, the run screen says none is coming in.
+    static let heartRateSilence: TimeInterval = 60
 
     private let modelContext: ModelContext
     private var updatesTask: Task<Void, Never>?
     private var clockTask: Task<Void, Never>?
     private var session: CLServiceSession?
-    #if os(iOS)
-    /// Keeps GPS and call-outs going with the phone locked in a pocket.
+    /// Keeps GPS and call-outs going with the phone locked in a pocket, or with the wrist down on the
+    /// watch. Without it watchOS stops location as soon as the app leaves the screen, which left watch runs
+    /// with a clock and heart rate but no distance.
     private var backgroundSession: CLBackgroundActivitySession?
-    #endif
     /// Reads out each split as it ends, or nil when call-outs are off.
     private var paceCallouts: PaceCalloutTracker?
     private let speaker = CalloutSpeaker()
@@ -67,10 +74,14 @@ final class RunRecorder {
     /// The newest heart-rate reading, for `spokenCue`.
     private var latestHeartRate: (beatsPerMinute: Double, date: Date)?
     /// For a structured run, where the runner is in its steps. The steps as run are kept with the run.
+    private var waypointResumedAt: Date?
+    private(set) var waypointProgress: WaypointProgress?
     private(set) var steps: StepTracker?
     /// True once a distance or timed run has reached its goal, so it buzzes only the once. The run screen
     /// shows it too.
     private(set) var goalReached = false
+    /// The finished run's save to Apple Health, while it's under way.
+    @ObservationIgnored private(set) var healthSave: Task<Void, Never>?
     /// Running time when the goal was reached, for the finish time on the display screen. Nil for a run
     /// carried on after the app was closed past its goal.
     private var goalReachedElapsed: TimeInterval?
@@ -151,7 +162,7 @@ final class RunRecorder {
     }
 
     /// The display screen this run shows on the run screen, the Watch and the Lock Screen.
-    var displayScreen: DisplayScreen { DisplayLibrary.current.screen(id: displayScreenID) }
+    var displayScreen: DisplayScreen { DisplayLibrary.current.screen(id: displayScreenID, sport: run?.sport ?? .running) }
 
     /// The display a run picks when it starts: a coach session's from the settings, a saved workout's own,
     /// and a distance, timed or free run's from the settings. Nil for the default.
@@ -159,14 +170,16 @@ final class RunRecorder {
         coached: Bool,
         intervalPlan: IntervalPlan?,
         goal: RunGoal?,
+        sport: WorkoutSport = .running,
         defaults: UserDefaults = .standard
     ) -> UUID? {
         if coached { return DisplayRunKind.coach.pick(in: defaults) }
         if let intervalPlan { return intervalPlan.displayScreenID }
+        if sport == .cycling { return DisplayRunKind.cycling.pick(in: defaults) }
         switch goal {
         case .distance: return DisplayRunKind.distance.pick(in: defaults)
         case .time: return DisplayRunKind.timed.pick(in: defaults)
-        case nil: return DisplayRunKind.free.pick(in: defaults)
+        case nil: return sport.openDisplayKind.pick(in: defaults)
         }
     }
 
@@ -177,6 +190,7 @@ final class RunRecorder {
 
     func start(
         kind: RunKind = .free,
+        sport: WorkoutSport = .running,
         intervalPlan: IntervalPlan? = nil,
         coachWorkout: CoachWorkout? = nil,
         goal: RunGoal? = nil,
@@ -188,10 +202,14 @@ final class RunRecorder {
             Logger.recording.warning("A run is already being recorded.")
             return
         }
-        let run = Run(kind: coachWorkout == nil ? kind : .coached)
-        displayScreenID = Self.pickedDisplayScreenID(coached: coachWorkout != nil, intervalPlan: intervalPlan, goal: goal)
+        // Only one workout session can run at a time, and the run's own comes first.
+        SensorCheck.runStarted()
+        let sport = coachWorkout == nil ? (intervalPlan?.sport ?? sport) : .running
+        let run = Run(kind: coachWorkout == nil ? kind : .coached, sport: sport)
+        displayScreenID = Self.pickedDisplayScreenID(coached: coachWorkout != nil, intervalPlan: intervalPlan, goal: goal, sport: sport)
         Trace.log(.run, "Started", [
             "kind": run.kind.rawValue,
+            "sport": sport.rawValue,
             "steps": (intervalPlan ?? coachWorkout?.intervalPlan)?.timeline.count ?? 0,
             "goal": goal.map { "\($0)" } ?? "none",
             "heartRate": measuresHeartRate,
@@ -209,6 +227,10 @@ final class RunRecorder {
         run.saveDevices(RunDevices(recorder: .current))
         modelContext.insert(run)
         modelContext.saveQuietly()
+        firstLocation = nil
+        latestLocation = nil
+        waypointResumedAt = nil
+        waypointProgress = intervalPlan?.waypointRoute.map { WaypointProgress(workout: $0) }
         self.run = run
         // So a launch after the app was closed mid-run finishes this run, and only this device's own.
         RunRecovery.markRecording(run)
@@ -219,10 +241,11 @@ final class RunRecorder {
         if let timeline = run.intervalPlanValue?.timeline, !timeline.isEmpty {
             steps = StepTracker(timeline: timeline)
         }
-        paceCallouts = PaceCalloutTracker(settings: .current())
+        paceCallouts = PaceCalloutTracker(settings: .current(for: run.sport))
         startLocationUpdates()
-        let asksForMotion = (countsSteps || autoPauses) && MotionMonitor.needsAsking
-        if countsSteps || autoPauses, !asksForMotion {
+        let usesFootMotion = run.sport != .cycling && (countsSteps || autoPauses)
+        let asksForMotion = usesFootMotion && MotionMonitor.needsAsking
+        if usesFootMotion, !asksForMotion {
             startMotion(at: run.startDate, savesFootsteps: countsSteps)
         }
         if autoPauses {
@@ -235,20 +258,23 @@ final class RunRecorder {
         readRunnerProfile()
         startClock()
         if let tracker = steps, let first = tracker.current {
-            speaker.speak(Self.spokenStep(first, runsUntilFinish: tracker.runsUntilFinish))
+            speaker.speak(Self.spokenStep(first, runsUntilFinish: tracker.runsUntilFinish, sport: run.sport))
             feel(StepHaptic.starting(first))
         }
         heartRateStopped = false
+        heartRateBlocked = nil
+        latestHeartRate = nil
+        heartRateExpectedSince = run.startDate
         if measuresHeartRate {
             startHeartRate(at: run.startDate)
         }
-        #if os(watchOS)
-        // Only a workout session keeps a watch app running with the wrist down, so a run without heart rate
-        // still has one. It reads nothing.
+        // Every run Health allows has a workout session, even without heart rate. It reads nothing then, but it
+        // works out Apple's own distance, kept beside Wind Run's as a check, and on the watch only a workout
+        // session keeps the app running with the wrist down.
         if workoutSession == nil {
             startWorkoutSession(at: run.startDate, readsHeartRate: false)
         }
-        #endif
+        saveSensorReport(for: run, measuresHeartRate: measuresHeartRate, countsSteps: countsSteps)
         // What actually started, which can differ from what was asked for: no motion without Motion &
         // Fitness, no barometer on some devices, no heart rate without Health workouts allowed.
         Trace.log(.run, "Sensors", [
@@ -262,6 +288,8 @@ final class RunRecorder {
         #if os(iOS)
         startLiveActivity(for: run)
         #endif
+        // The other device shows the run live, and on the iPhone the watch app opens for it.
+        LiveRunLink.shared.started(self)
     }
 
     /// The runner paused. Only they can start it again.
@@ -284,6 +312,8 @@ final class RunRecorder {
     }
 
     private func pauseRun() {
+        waypointProgress?.breakTrack()
+        lastLeg = nil
         run?.saveStepCounts(keptStepCounts)
         // Kept now too, so a run the app is closed in still has its climb.
         if let altimeter { run?.saveBarometricAltitude(altimeter.samples) }
@@ -291,13 +321,20 @@ final class RunRecorder {
         workoutSession?.pause()
         modelContext.saveQuietly()
         showStep()
+        LiveRunLink.shared.changed(self)
     }
 
     private func resumeRun() {
+        if run?.status == .paused {
+            waypointProgress?.breakTrack()
+            waypointResumedAt = .now
+        }
         run?.resume()
         workoutSession?.resume()
+        heartRateExpectedSince = .now
         modelContext.saveQuietly()
         showStep()
+        LiveRunLink.shared.changed(self)
     }
 
     /// The step counts kept with the run: the motion sensor's when step counting is on and it counted,
@@ -350,6 +387,7 @@ final class RunRecorder {
         )
         let time = run.activeTime(at: date)
         let splits = unit == .miles ? mileSplits : kilometerSplits
+        snapshot.sport = run.sport
         snapshot.date = date
         snapshot.startDate = run.startDate
         snapshot.goalReachedElapsed = goalReachedElapsed
@@ -388,6 +426,8 @@ final class RunRecorder {
             snapshot.metersToStart = latestLocation.distance(from: firstLocation)
         }
         snapshot.runningPower = heartRate?.runningPower
+        snapshot.cyclingCadence = heartRate?.cyclingCadence?.value(at: date)
+        snapshot.cyclingPower = heartRate?.cyclingPower?.value(at: date)
         return snapshot
     }
 
@@ -430,6 +470,7 @@ final class RunRecorder {
         stopClock()
         let barometer = stopAltimeter()
         guard let run else { return }
+        settleSensorReport(for: run)
         run.saveStepCounts(keptStepCounts)
         if let barometer { run.saveBarometricAltitude(barometer) }
         if var tracker = steps {
@@ -439,12 +480,14 @@ final class RunRecorder {
         }
         run.finish()
         RunRecovery.markRecording(nil)
+        SensorCheck.runEnded()
         HeartRateMax.record(run.heartRateSamples.map(\.beatsPerMinute))
         // The watch has no weight, so its runs get their calories on the iPhone.
         run.settleCalories(bodyMass: BodyWeight.kilograms())
         modelContext.saveQuietly()
+        LiveRunLink.shared.ended(self)
         Trace.log(.run, "Finished", runTotals)
-        HealthSync.shared.saveIfEnabled(run, in: modelContext)
+        healthSave = HealthSync.shared.saveIfEnabled(run, in: modelContext)
     }
 
     /// The run so far for a trace line: no route, times of day or heart rate.
@@ -459,9 +502,14 @@ final class RunRecorder {
         ]
     }
 
+    func releaseCompletedRun() {
+        if run?.status == .complete { run = nil }
+    }
+
     /// Throws the run away, along with its route and heart rate.
     func discard() {
         Trace.log(.run, "Discarded", runTotals)
+        LiveRunLink.shared.ended(self)
         stopLocationUpdates()
         stopHeartRate()
         stopMotion()
@@ -470,6 +518,7 @@ final class RunRecorder {
         stopAltimeter()
         speaker.stop()
         RunRecovery.markRecording(nil)
+        SensorCheck.runEnded()
         if let run {
             run.discard()
             modelContext.delete(run)
@@ -485,23 +534,35 @@ final class RunRecorder {
     /// here, and the finished run works its climb out from all of it.
     func carryOn(_ run: Run, session: HKWorkoutSession, measuresHeartRate: Bool) {
         guard !isRecording, !run.isFinished else { return }
+        SensorCheck.runStarted()
         self.run = run
+        waypointResumedAt = .now
+        displayScreenID = Self.pickedDisplayScreenID(coached: run.kind == .coached, intervalPlan: run.intervalPlan, goal: run.goal, sport: run.sport)
         RunRecovery.markRecording(run)
         let elapsed = run.activeDuration()
         resetPerRunState(lastCheckedElapsed: elapsed, earlierStepCounts: run.stepCounts, sensorsSavedAt: .now)
+        liveCalories = LiveCalories(perKilogram: run.calorieEstimate?.perKilogram ?? 0)
         // Only carryOn clears these here. Start clears heartRateStopped further down, and leaves stepCounts
         // as a new recorder has them, empty.
         stepCounts = []
         heartRateStopped = false
+        heartRateBlocked = nil
+        latestHeartRate = nil
+        heartRateExpectedSince = .now
+        if let fix = run.route.first { firstLocation = CLLocation(latitude: fix.latitudeValue, longitude: fix.longitudeValue) }
         if let timeline = run.intervalPlanValue?.timeline, !timeline.isEmpty {
             steps = StepTracker(timeline: timeline, resumingFrom: run.stepLog)
+            if let route = run.intervalPlanValue?.waypointRoute {
+                let start = run.route.first.map { RoutePoint(latitude: $0.latitudeValue, longitude: $0.longitudeValue) }
+                waypointProgress = WaypointProgress(workout: route, start: start, completedLegs: steps?.index ?? 0)
+            }
         }
-        paceCallouts = PaceCalloutTracker(settings: .current())
+        paceCallouts = PaceCalloutTracker(settings: .current(for: run.sport))
         paceCallouts?.resume(elapsed: elapsed, meters: run.distanceMeters)
         startLocationUpdates()
         let countsSteps = UserDefaults.standard.bool(forKey: MotionMonitor.stepsKey)
         let autoPauses = UserDefaults.standard.bool(forKey: AutoPause.storageKey)
-        if countsSteps || autoPauses {
+        if run.sport != .cycling && (countsSteps || autoPauses) {
             startMotion(at: .now, savesFootsteps: countsSteps)
         }
         if autoPauses {
@@ -514,6 +575,7 @@ final class RunRecorder {
         workoutSession = monitor
         goalReached = effectiveGoal?.isReached(elapsed: elapsed, meters: run.distanceMeters) ?? false
         startClock()
+        LiveRunLink.shared.started(self)
         Trace.log(.run, "Carried on after the app was closed", [
             "status": run.status.rawValue,
             "activeSeconds": elapsed,
@@ -527,6 +589,8 @@ final class RunRecorder {
     /// Clears what a run before left behind, for `start` and `carryOn`. A new run starts from nothing; a
     /// carried-on one from where it had got to.
     private func resetPerRunState(lastCheckedElapsed: TimeInterval, earlierStepCounts: [StepCountSample], sensorsSavedAt: Date) {
+        liveCalories = LiveCalories()
+        lastLeg = nil
         self.lastCheckedElapsed = lastCheckedElapsed
         self.earlierStepCounts = earlierStepCounts
         self.sensorsSavedAt = sensorsSavedAt
@@ -550,9 +614,7 @@ final class RunRecorder {
 
     private func startLocationUpdates() {
         session = CLServiceSession(authorization: .whenInUse)
-        #if os(iOS)
         backgroundSession = CLBackgroundActivitySession()
-        #endif
         listenForLocation()
     }
 
@@ -658,10 +720,8 @@ final class RunRecorder {
         updatesTask = nil
         session?.invalidate()
         session = nil
-        #if os(iOS)
         backgroundSession?.invalidate()
         backgroundSession = nil
-        #endif
     }
 
     /// Time splits end and stops last whether or not a GPS fix arrives, so the clock is checked every second too.
@@ -696,9 +756,65 @@ final class RunRecorder {
         guard HealthSync.shared.access == .allowed else {
             Logger.health.info("Heart rate is on, but Health doesn't allow workouts, so this run has none.")
             Trace.log(.heart, "Heart rate on, but workouts aren't allowed in Health")
+            heartRateBlocked = .healthNotAllowed
             return
         }
         startWorkoutSession(at: date, readsHeartRate: true)
+        if workoutSession == nil {
+            heartRateBlocked = .couldNotStart
+        }
+    }
+
+    /// Keeps what was set up and what started, so the finished run can say why something is missing.
+    /// Switches, permissions and kinds of connection only.
+    private func saveSensorReport(for run: Run, measuresHeartRate: Bool, countsSteps: Bool) {
+        let setup = SensorSetup.current()
+        let session: RunSensorReport.HeartRateSession = switch (measuresHeartRate, heartRateBlocked) {
+        case (false, _): .off
+        case (true, .healthNotAllowed?): .blockedByHealth
+        case (true, .couldNotStart?): .couldNotStart
+        case (true, nil): .started
+        }
+        let report = RunSensorReport(
+            heartRateOn: measuresHeartRate,
+            health: setup.health,
+            heartRateSession: session,
+            workoutSessionStarted: workoutSession != nil,
+            stepsOn: countsSteps,
+            motionAllowed: setup.motionAllowed,
+            barometerUsed: altimeter != nil,
+            locationAllowed: setup.location == .allowed,
+            preciseLocation: setup.preciseLocation,
+            earbudsConnected: setup.earbudsConnected
+        )
+        run.saveSensorReport(report)
+        Trace.log(.run, "Sensor report", [
+            "heartRate": session.rawValue,
+            "health": setup.health.rawValue,
+            "workoutSession": report.workoutSessionStarted,
+            "earbuds": report.earbudsConnected,
+        ])
+    }
+
+    /// At the finish, what the run ended up with: Motion & Fitness and location can be answered after the
+    /// start, on a first run.
+    private func settleSensorReport(for run: Run) {
+        let setup = SensorSetup.current()
+        let denied = locationDenied
+        let approximate = locationApproximate
+        run.updateSensorReport { report in
+            report.motionAllowed = setup.motionAllowed
+            report.locationAllowed = setup.location == .allowed && !denied
+            report.preciseLocation = setup.preciseLocation && !approximate
+        }
+    }
+
+    /// With heart rate on and a session reading it, true once no reading has come in for
+    /// `heartRateSilence` while running: earbuds out or not sending, a strap off, or a watch off the wrist.
+    func heartRateSilent(at date: Date = .now) -> Bool {
+        guard heartRate != nil, run?.status == .active else { return false }
+        let since = max(latestHeartRate?.date ?? .distantPast, heartRateExpectedSince ?? date)
+        return date.timeIntervalSince(since) > Self.heartRateSilence
     }
 
     /// Starts the workout session, reading heart rate or, on the watch, only keeping the app running.
@@ -708,7 +824,7 @@ final class RunRecorder {
             return
         }
         let monitor = makeWorkoutSession()
-        guard monitor.start(at: date, readsHeartRate: readsHeartRate) else {
+        guard monitor.start(at: date, readsHeartRate: readsHeartRate, sport: run?.sport ?? .running) else {
             Trace.log(.heart, readsHeartRate ? "Couldn't start heart rate" : "Couldn't start the workout session")
             return
         }
@@ -749,6 +865,7 @@ final class RunRecorder {
             Trace.log(.heart, "Workout session ended before the run", ["readsHeartRate": readsHeartRate])
             if readsHeartRate {
                 self.heartRateStopped = true
+                self.run?.updateSensorReport { $0.heartRateEndedEarly = true }
             }
             self.workoutSession = nil
         }
@@ -985,6 +1102,11 @@ final class RunRecorder {
         // Whole seconds, so the same step sends the same dates every tick.
         let start = Date(timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate - inStep).rounded())
         var state = RunStepState(name: step.name, number: tracker.index + 1, count: tracker.timeline.count, isFinished: false)
+        state.phase = switch step.kind {
+        case .warmup: .warmup
+        case .work, .recovery: .main
+        case .cooldown: .cooldown
+        }
         switch tracker.remaining(elapsed: elapsed, meters: meters) {
         case .time(let left):
             if isGoing {
@@ -995,6 +1117,7 @@ final class RunRecorder {
             }
         case .distance(let left):
             state.detail = "\(RunFormat.distance(left, unit: unit, rounding: .up)) left"
+        case .waypoint(let end): state.detail = end.name
         case .open, nil:
             if isGoing {
                 state.startDate = start
@@ -1028,12 +1151,13 @@ final class RunRecorder {
             "ageSeconds": age,
             "status": run.status.rawValue,
         ])
-        guard isKept else { return }
+        guard isKept, latestLocation.map({ location.timestamp > $0.timestamp }) ?? true else { return }
         lastCountedFix = .now
         let metersBefore = run.distanceMeters
         run.record(RouteSample(location))
         Trace.log(.gps, "Counted", ["addedMeters": run.distanceMeters - metersBefore, "totalMeters": run.distanceMeters])
         gpsHeight.record(altitude: location.altitude, verticalAccuracy: location.verticalAccuracy)
+        receiveWaypoint(location, previousMeters: metersBefore, run: run)
         if firstLocation == nil { firstLocation = location }
         latestLocation = location
         if run.status == .active {
@@ -1051,7 +1175,7 @@ final class RunRecorder {
                 // GPS height wobbles by meters over the few tens of meters the grade is read across, and the cost
                 // curve rises faster uphill than it falls downhill, so without the barometer it counts as flat.
                 let grade = altimeter == nil ? nil : slope.grade
-                liveCalories.add(meters: meters - lastLeg.meters, seconds: time - lastLeg.time, grade: grade)
+                liveCalories.add(meters: meters - lastLeg.meters, seconds: time - lastLeg.time, grade: grade, sport: run.sport)
             }
             lastLeg = (time, meters)
         }
@@ -1061,6 +1185,60 @@ final class RunRecorder {
         // Checked at the time it's handled, not when the fix was taken, which can be a moment before the
         // clock's last tick.
         advanceStepsAndSpeak(at: .now)
+    }
+
+    /// Build one detector for consecutive waypoint steps so a single fix can finish several.
+    static func waypointBlock(_ tracker: StepTracker, start: RoutePoint, sport: WorkoutSport) -> WaypointWorkout? {
+        var pins: [WorkoutWaypoint] = []
+        var returns = false
+        var returnEffort = IntervalStepKind.cooldown
+        let remaining = tracker.timeline[tracker.index...]
+        for (index, step) in remaining.enumerated() {
+            guard case .waypoint(let end) = step.goal else { break }
+            if end.point == nil, !pins.isEmpty, index == remaining.count - 1 {
+                returns = true
+                returnEffort = step.kind
+            } else {
+                pins.append(.init(name: end.name, point: end.point ?? start, effort: step.kind))
+            }
+        }
+        guard let first = pins.first else { return nil }
+        return .init(name: first.name, activity: sport == .cycling ? .ride : .run, points: pins,
+                     returnsToStart: returns, returnEffort: returnEffort)
+    }
+
+    private func receiveWaypoint(_ location: CLLocation, previousMeters: Double, run: Run) {
+        guard run.status == .active, location.timestamp >= (waypointResumedAt ?? run.startDate),
+              var tracker = steps, !tracker.isFinished else { return }
+        let fix = WaypointFix(location, meters: run.distanceMeters)
+        if waypointProgress == nil, case .waypoint = tracker.current?.goal,
+           run.intervalPlanValue?.waypointRouteData == nil {
+            let phaseStart = tracker.recorded.last?.endElapsed ?? 0
+            guard run.activeTime(at: location.timestamp) >= phaseStart else { return }
+            let start = firstLocation.map { WaypointFix($0, meters: 0).point } ?? fix.point
+            guard let block = Self.waypointBlock(tracker, start: start, sport: run.sport) else { return }
+            // The first recording fix establishes the origin. A later block inherits that origin.
+            waypointProgress = WaypointProgress(workout: block, start: firstLocation == nil ? nil : start)
+            if let previous = latestLocation, previous.timestamp >= (waypointResumedAt ?? run.startDate) {
+                let a = WaypointFix(previous, meters: previousMeters)
+                let from = run.activeTime(at: previous.timestamp)
+                let to = run.activeTime(at: location.timestamp)
+                if to > from, phaseStart <= to, a.connects(to: fix, activity: block.activity) {
+                    let seed = a.interpolated(to: fix, fraction: max(0, (phaseStart - from) / (to - from)))
+                    waypointProgress?.receive(seed.point, accuracy: seed.accuracy, at: seed.date, meters: seed.meters)
+                }
+            }
+        }
+        guard let events = waypointProgress?.receive(fix.point, accuracy: fix.accuracy, at: fix.date,
+                                                     meters: fix.meters), !events.isEmpty else { return }
+        for event in events {
+            let elapsed = run.activeTime(at: event.date ?? location.timestamp)
+            _ = tracker.endCurrentStep(elapsed: elapsed, meters: event.meters, passedWaypoint: true)
+        }
+        if run.intervalPlanValue?.waypointRouteData == nil, waypointProgress?.finished == true {
+            waypointProgress = nil
+        }
+        finishStepTransition(tracker, run: run)
     }
 
     /// Moves through the workout's steps, brings the Lock Screen's step up to date and taps the countdown,
@@ -1088,15 +1266,32 @@ final class RunRecorder {
 
     /// Ends the step under way: a walk break when the runner is ready to run again, or any step cut short.
     func nextStep() {
+        if let progress = waypointProgress {
+            guard !progress.finished else { return }
+            waypointProgress?.skipWaypoint()
+            waypointResumedAt = .now
+            if waypointProgress?.finished == true, run?.intervalPlanValue?.waypointRouteData == nil {
+                waypointProgress = nil
+            }
+        }
+        endCurrentStep()
+    }
+
+    private func endCurrentStep() {
         guard let run, var tracker = steps, !tracker.isFinished else { return }
         Trace.log(.steps, "Step ended early", ["step": tracker.index + 1, "of": tracker.timeline.count])
-        let next = tracker.endCurrentStep(elapsed: run.activeDuration(), meters: run.distanceMeters)
+        _ = tracker.endCurrentStep(elapsed: run.activeDuration(), meters: run.distanceMeters)
+        finishStepTransition(tracker, run: run)
+    }
+
+    private func finishStepTransition(_ tracker: StepTracker, run: Run) {
+        let next = tracker.current
         steps = tracker
         run.saveStepLog(tracker.recorded)
         modelContext.saveQuietly()
         lastCountdown = nil
         showStep()
-        speaker.speak(next.map { Self.spokenStep($0, runsUntilFinish: tracker.runsUntilFinish) } ?? Self.lastStepDoneText)
+        speaker.speak(next.map { Self.spokenStep($0, runsUntilFinish: tracker.runsUntilFinish, sport: run.sport) } ?? Self.lastStepDoneText(for: run.sport))
         feel(next.map { StepHaptic.starting($0) } ?? .finished)
     }
 
@@ -1159,12 +1354,12 @@ final class RunRecorder {
             // A new step counts down from the top, however short the last one was.
             lastCountdown = nil
             feel(StepHaptic.starting(step))
-            return Self.spokenStep(step, runsUntilFinish: tracker.runsUntilFinish)
+            return Self.spokenStep(step, runsUntilFinish: tracker.runsUntilFinish, sport: run.sport)
         case .finished:
             Trace.log(.steps, "All steps done")
             run.saveStepLog(tracker.recorded)
             feel(.finished)
-            return Self.lastStepDoneText
+            return Self.lastStepDoneText(for: run.sport)
         case .openReminder:
             Trace.log(.steps, "Open step reminder", ["step": tracker.index + 1])
             feel(.reminder)
@@ -1176,7 +1371,9 @@ final class RunRecorder {
     }
 
     /// Said when the last step ends, whether on its own or because the runner tapped Next.
-    static let lastStepDoneText = "That's the last step. Run as you like, then finish when you're done."
+    static func lastStepDoneText(for sport: WorkoutSport) -> String {
+        "That's the last step. \(sport.noun.capitalized) as you like, then finish when you're done."
+    }
     /// Said when a walk break starts, and again as its reminder, so both match the button the runner taps.
     static let walkBreakText = "Walk. Tap when you're ready to run again."
 
@@ -1186,13 +1383,15 @@ final class RunRecorder {
     static func spokenStep(
         _ step: PlannedIntervalStep,
         runsUntilFinish: Bool = false,
+        sport: WorkoutSport = .running,
         unit: DistanceUnit = DistanceUnit.current()
     ) -> String {
         let name = step.name
         switch step.goal {
         case .time(let seconds): return "\(name), \(SpokenFormat.duration(seconds))."
         case .distance(let meters): return "\(name), \(SpokenFormat.distance(meters, unit: unit))."
-        case .open where runsUntilFinish: return "\(name). Finish the run when you're done."
+        case .waypoint(let end): return "\(name) to \(end.name)."
+        case .open where runsUntilFinish: return "\(name). Finish the \(sport.noun) when you're done."
         case .open: return step.isWalk ? Self.walkBreakText : "\(name). Tap when you're ready for the next step."
         }
     }
@@ -1226,4 +1425,12 @@ extension CoachWorkout {
     var positiveTargetSeconds: TimeInterval? {
         targetSeconds.flatMap { $0 > 0 ? $0 : nil }
     }
+}
+
+/// Why a run with heart rate turned on has none from the start.
+enum HeartRateBlock: String {
+    /// Health doesn't let Wind Run record workouts, and heart rate comes through a workout session.
+    case healthNotAllowed
+    /// The workout session couldn't start.
+    case couldNotStart
 }

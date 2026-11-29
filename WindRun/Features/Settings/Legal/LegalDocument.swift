@@ -23,7 +23,7 @@ struct LegalDocument: Hashable {
 extension LegalDocument {
     static let privacyPolicy = LegalDocument(
         title: "Privacy Policy",
-        lastUpdated: "November 17, 2026",
+        lastUpdated: "November 27, 2026",
         sections: [
             Section(
                 heading: "The Short Version",
@@ -35,7 +35,7 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Location",
-                body: "Wind Run uses your location while you record a run, including with the screen locked, to map and measure it. Each route is saved with its run on your device. It only leaves your device through iCloud Sync or Save runs to Health, if you turn those on, or in a file you choose to share."
+                body: "Wind Run uses your location while you record a run, including with the screen locked, to map and measure it. Each route is saved with its run on your device. It only leaves your device through iCloud Sync or Save workouts to Health, if you turn those on, or in a file you choose to share."
             ),
             Section(
                 heading: "Motion & Fitness",
@@ -43,7 +43,7 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Apple Health",
-                body: "Apple Health is optional and off until you turn it on. With Save runs to Health on, Wind Run adds each finished run to Health as a workout with its distance, route and calories. With your permission it reads heart rate, resting heart rate, steps, running distance and running power during a run, your weight for calories, and your last 4 weeks of workouts when you set up the coach. Health data is used only to show and measure your runs inside Wind Run. It is never used for advertising, never sold, and never shared with anyone. Deleting a run can also remove its workout from Health when you ask. You can change what Wind Run may read or save at any time in the Health app or in iOS Settings."
+                body: "Apple Health is optional and off until you turn it on. With Save workouts to Health on, Wind Run adds each finished run or ride to Health as a workout with its distance, route and calories. With your permission it reads heart rate, resting heart rate, steps, distance, running power, and cycling cadence and power during a workout, your weight for calories, and your last 4 weeks of workouts when you set up the coach. Health data is used only to show and measure your runs inside Wind Run. It is never used for advertising, never sold, and never shared with anyone. Deleting a run can also remove its workout from Health when you ask. You can change what Wind Run may read or save at any time in the Health app or in iOS Settings."
             ),
             Section(
                 heading: "Heart Rate Devices",
@@ -51,15 +51,19 @@ extension LegalDocument {
             ),
             Section(
                 heading: "iCloud Sync",
-                body: "iCloud Sync is off until you turn it on. With it on, Wind Run keeps a copy of your runs, routes, plans and settings, including your weight and heart rate settings, in your own private iCloud database, so a new iPhone can pick up where you left off. Only your Apple Account can read that copy, and Apple handles it under Apple's Privacy Policy. Turning iCloud Sync off deletes the iCloud copy."
+                body: "iCloud Sync is off until you turn it on. With it on, Wind Run keeps a copy of your runs, routes, plans and settings, including your weight, heart rate settings and Starting Point pins, in your own private iCloud database, so a new iPhone can pick up where you left off. Only your Apple Account can read that copy, and Apple handles it under Apple's Privacy Policy. Turning iCloud Sync off deletes the iCloud copy."
             ),
             Section(
                 heading: "Apple Watch",
-                body: "Wind Run on Apple Watch keeps its runs on the watch. Coached runs are sent straight to your paired iPhone so the coach can count them. Settings such as units, call-outs and haptics, today's coach workouts and your saved workouts pass directly between your iPhone and watch. Nothing about it goes anywhere else."
+                body: "Wind Run on Apple Watch records runs locally and sends finished runs directly to your paired iPhone. If you turn on iCloud Sync, the iPhone also syncs those runs to your private iCloud database. Settings such as units, call-outs and haptics, today's coach workouts and your saved workouts pass directly between your iPhone and watch."
             ),
             Section(
                 heading: "Maps",
-                body: "Route maps are drawn with Apple Maps. To show a map, your device downloads map images for that area from Apple, under Apple's Privacy Policy. Your route line is drawn on your device and is not sent to Apple Maps."
+                body: "Route maps are drawn with Apple Maps. To show a map, your device downloads map images for that area from Apple, under Apple's Privacy Policy. Your route line is drawn on your device and is not sent to Apple Maps. To show the town a workout started in, and to search by place, Wind Run works out the parks, neighborhoods, towns and states a US workout went through on this iPhone, from map data that comes with the app. Points within 250 m of the start and end are skipped, so your home is never one of them. For a workout that started outside the US, Wind Run asks Apple Maps once for the town at a random point 50 to 150 m from the start, never the start itself. The places are kept only on this iPhone, and are left out of iCloud, backups and exports. To find your fastest stretches and runs that went the same way, search also keeps each run's best times and a rough outline of its route, in squares of about 150 m. These are kept only on this iPhone too, and are left out of iCloud, backups and exports. Each run keeps the time zone it started in, such as America/Los_Angeles, so its start time stays right after you travel. The time zone goes wherever the run goes, through iCloud Sync and Save workouts to Health, and is left out of exports."
+            ),
+            Section(
+                heading: "Weather",
+                body: "Weather for Runs, under Settings → Your Data, is off until you turn it on. With it on, after a run Wind Run asks Apple Weather once for that run's temperature, sky, wind and humidity. It sends only the middle of a square about 5 km across that the run started in, and the time of the run, never your route or where the run started. Apple Weather handles the request under Apple's Privacy Policy. The weather is kept with the run, and goes to iCloud with it if iCloud Sync is on."
             ),
             Section(
                 heading: "Voice, Haptics and Live Activities",
@@ -67,11 +71,11 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Exports and Trace Logs",
-                body: "Export Runs saves files only when you ask, and leaves out locations, dates, times, heart rate, names, weight and device names. Trace logging, under Developer Tool, is off unless you turn it on. Its files stay on your iPhone and leave out places, clock times, typed words, names, heart rate and weight. Neither ever leaves your iPhone unless you share it yourself."
+                body: "Export Runs saves files only when you ask, and leaves out locations, dates, times, heart rate, names, weight and device names. GPS readings near where each run starts and finishes, 250 m unless you change it, are left out too. Under Settings → Your Data → Starting Point you can pick another distance, or pin places on a map to hide instead, such as home. Pins are kept with your settings and never go in an export. A run's weather goes in the export rounded, without its place or time. Trace logging, under Developer Tool, is off unless you turn it on. Its files stay on your iPhone and leave out places, clock times, typed words, names, heart rate and weight. Neither ever leaves your iPhone unless you share it yourself."
             ),
             Section(
                 heading: "Third Parties",
-                body: "Wind Run contains no third-party code, SDKs or services. It only uses Apple's own services, iCloud, Apple Health and Apple Maps, as described above."
+                body: "Wind Run contains no third-party code, SDKs or services. It only uses Apple's own services, iCloud, Apple Health, Apple Maps and Apple Weather, as described above. The offline map data comes from Overture Maps and OpenStreetMap contributors and is part of the app, so nothing is sent to them. Settings → Legal → Offline Map Data lists its credits."
             ),
             Section(
                 heading: "Deleting Your Data",

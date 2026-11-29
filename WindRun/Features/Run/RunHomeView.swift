@@ -9,6 +9,7 @@ import SwiftUI
 /// Two ways to start: a free run, or today's workout from the coach. Then the runs you've done.
 struct RunHomeView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
     @AppStorage(HeartRateMonitor.storageKey) private var measuresHeartRate = false
 
@@ -16,15 +17,25 @@ struct RunHomeView: View {
     @Query(filter: #Predicate<Run> { $0.endDateValue != nil }, sort: \Run.startDateValue, order: .reverse)
     private var endedRuns: [Run]
     @Query private var coachPlans: [CoachPlan]
-    @State private var recorder: RunRecorder?
-    @State private var finishedRun: Run?
+    private let searchIndex = WorkoutSearchIndex.shared
+    /// The run under way, kept by the app so its screen outlives this page.
+    private let host = ActiveRunHost.shared
     @State private var path = NavigationPath()
+    /// The light live check behind the chips under the start buttons.
+    @State private var readyCheck: SensorCheck
+    /// Whether the chips are on screen, so the check only runs while they're seen.
+    @State private var chipsShowing = false
 
     /// Switches to the Coach section, for a rest day or a paused plan.
     private let showCoach: () -> Void
 
     init(showCoach: @escaping () -> Void = {}) {
         self.showCoach = showCoach
+        #if DEBUG
+        _readyCheck = State(initialValue: SensorCheckDemo.readyCheck ?? SensorCheck())
+        #else
+        _readyCheck = State(initialValue: SensorCheck())
+        #endif
     }
 
     private var coachPlan: CoachPlan? {
@@ -39,8 +50,19 @@ struct RunHomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: LayoutMetrics.sectionSpacing * 2) {
-                    StartButtons(today: today.today, unit: unit, freeRun: { startRun() }, workout: { startRun($0) }, showCoach: showCoach)
-                        .padding(.top, LayoutMetrics.sectionSpacing * 2)
+                    VStack(spacing: LayoutMetrics.sectionSpacing) {
+                        StartButtons(today: today.today, unit: unit, freeRun: { startRun() }, workout: { startRun($0) }, showCoach: showCoach)
+                        SensorReadyChips(check: readyCheck) { path.append(SensorCheckRoute()) }
+                            .onAppear {
+                                chipsShowing = true
+                                startReadyCheck()
+                            }
+                            .onDisappear {
+                                chipsShowing = false
+                                readyCheck.stop()
+                            }
+                    }
+                    .padding(.top, LayoutMetrics.sectionSpacing * 2)
 
                     history(finishedRuns)
                 }
@@ -51,16 +73,34 @@ struct RunHomeView: View {
             .navigationDestination(for: Run.self) { run in
                 RunDetailView(run: run)
             }
+            .navigationDestination(for: SensorCheckRoute.self) { _ in
+                SensorCheckView()
+            }
         }
+        // Checked again on coming back from the Settings app, and never in the background.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                readyCheck.refresh()
+                startReadyCheck()
+            } else {
+                readyCheck.stop()
+            }
+        }
+        // The chips' check comes back once a run's screen closes.
+        .onChange(of: host.isBusy) { _, busy in
+            if !busy { startReadyCheck() }
+        }
+        // Every finished run, so a delete synced from another device drops its stored start straight away.
+        .task(id: finishedRuns.map(\.runID)) { await searchIndex.update(for: finishedRuns, pruning: true) }
         #if DEBUG
         .onAppear {
             // `-activeRunDemo` starts a free run, for simulator screenshots of the run screen.
             // `-activeRunPaused` pauses it and `-voiceMuted` mutes its voice.
             let arguments = ProcessInfo.processInfo.arguments
-            if arguments.contains("-activeRunDemo"), recorder == nil {
-                startRun()
-                if arguments.contains("-activeRunPaused") { recorder?.pause() }
-                if arguments.contains("-voiceMuted") { recorder?.setVoiceMuted(true) }
+            if arguments.contains("-activeRunDemo"), !host.isBusy {
+                host.startNow(in: modelContext) { begin($0, nil) }
+                if arguments.contains("-activeRunPaused") { host.recorder?.pause() }
+                if arguments.contains("-voiceMuted") { host.recorder?.setVoiceMuted(true) }
             }
             // The interval run, which has every chart.
             if RunDetailDemo.isRequested, path.isEmpty,
@@ -69,22 +109,10 @@ struct RunHomeView: View {
             }
         }
         #endif
-        .fullScreenCover(isPresented: isRecording, onDismiss: runFinished) {
-            if let recorder {
-                ActiveRunView(recorder: recorder)
-            }
-        }
-        // The watch shows the same sessions, so they can be run from the wrist.
-        .task(id: watchSessions) { SettingsSync.shared.sendCoachToday(watchSessions) }
         // What the start bubble shows, so "it says Rest Day but I have a workout" can be followed.
         .onChange(of: today.traceName, initial: true) { _, shown in
-            Trace.log(.coach, "Run home coach day", ["shown": shown, "watchSessions": watchSessions.count])
+            Trace.log(.coach, "Run home coach day", ["shown": shown])
         }
-    }
-
-    /// Today's coach sessions as the watch gets them.
-    private var watchSessions: [WatchCoachSession] {
-        todaysSessions.compactMap { WatchCoachSession($0) }
     }
 
     /// Every finished run, in months, newest first. Rows are only built as they scroll in.
@@ -92,19 +120,19 @@ struct RunHomeView: View {
     private func history(_ finishedRuns: [Run]) -> some View {
         if finishedRuns.isEmpty {
             EmptyStateView(
-                title: "No runs yet",
+                title: "No workouts yet",
                 systemImage: "figure.run",
-                description: "Tap Free Run to record your first run. Only you can see your runs."
+                description: "Start a run or ride to see it here."
             )
         } else {
             LazyVStack(alignment: .leading, spacing: LayoutMetrics.compactSpacing) {
-                Text("Your runs")
+                Text("Your workouts")
                     .font(.title3.weight(.semibold))
                 ForEach(RunMonth.months(of: finishedRuns)) { month in
                     Section {
                         ForEach(month.runs) { run in
                             NavigationLink(value: run) {
-                                RunRow(run: run, unit: unit)
+                                RunRow(run: run, unit: unit, city: searchIndex.city(for: run.runID))
                             }
                             .buttonStyle(.plain)
                             .simultaneousGesture(TapGesture().onEnded {
@@ -123,33 +151,6 @@ struct RunHomeView: View {
         }
     }
 
-    private var isRecording: Binding<Bool> {
-        Binding(
-            get: { recorder?.run != nil },
-            set: { isPresented in
-                // Dismissing can set this more than once, so keep the run from the first time.
-                if !isPresented {
-                    if let run = recorder?.run { finishedRun = run }
-                    recorder = nil
-                }
-            }
-        )
-    }
-
-    /// With a coach plan, a finished run counts toward the week straight away.
-    private func runFinished() {
-        Trace.log(.screen, "Run screen closed", ["status": finishedRun?.status.rawValue ?? "none"])
-        defer { finishedRun = nil }
-        guard coachPlan != nil, let run = finishedRun, run.status == .complete else { return }
-        BuildRunStart.runFinished(in: modelContext)
-    }
-
-    /// Today's runs from the coach that are still to do.
-    private var todaysSessions: [CoachWorkout] {
-        guard let coachPlan, let state = BuildService(context: modelContext).state(of: coachPlan) else { return [] }
-        return CoachToday.workouts(coachPlan, build: state, now: .now, calendar: .current)
-    }
-
     /// What the coach has for today, or nil without a plan, and how the trace names it.
     private var coachDay: (today: CoachToday?, traceName: String) {
         guard let coachPlan else { return (nil, "noPlan") }
@@ -159,20 +160,31 @@ struct RunHomeView: View {
         return (today, today.traceName)
     }
 
-    /// A plain run, or the coach's session when one is given.
+    /// Starts the chips' check while they're on screen and no run is going.
+    private func startReadyCheck() {
+        guard chipsShowing, !host.isBusy, scenePhase == .active, !readyCheck.isRunning else { return }
+        readyCheck.start(.ready)
+    }
+
+    /// A plain run, or the coach's session when one is given. The chips' check stops first, and its workout
+    /// session has ended before the run's own starts: only one can run at a time.
     private func startRun(_ workout: CoachWorkout? = nil) {
-        let recorder = RunRecorder(modelContext: modelContext)
+        host.start(in: modelContext) { begin($0, workout) }
+    }
+
+    private func begin(_ recorder: RunRecorder, _ workout: CoachWorkout?) -> Bool {
         if let workout {
+            guard BuildRunStart.canStart(workout) else { return false }
             BuildRunStart.attachCues(to: recorder, for: workout)
             recorder.start(coachWorkout: workout, measuresHeartRate: measuresHeartRate)
         } else {
             recorder.start(measuresHeartRate: measuresHeartRate)
         }
-        self.recorder = recorder
+        return true
     }
 }
 
-/// "Free Run", and beside it today's workout from the coach when there's a plan.
+/// "Start Run", and beside it today's workout from the coach when there's a plan.
 private struct StartButtons: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -189,17 +201,17 @@ private struct StartButtons: View {
                 : AnyLayout(HStackLayout(alignment: .top, spacing: LayoutMetrics.sectionSpacing))
             layout {
                 StartBubble(
-                    title: "Free Run",
+                    title: "Start Run",
                     systemImage: "figure.run",
                     caption: "Just run",
                     isProminent: true,
                     action: freeRun
                 )
-                coachBubble(today)
+                VStack { coachBubble(today) }
             }
             .frame(maxWidth: .infinity)
         } else {
-            StartBubble(title: "Free Run", systemImage: "figure.run", size: StartBubble.soloSize, isProminent: true, action: freeRun)
+            StartBubble(title: "Start Run", systemImage: "figure.run", size: StartBubble.soloSize, isProminent: true, action: freeRun)
         }
     }
 
@@ -215,6 +227,7 @@ private struct StartButtons: View {
                 detail: CoachFormat.targetSummary(session.target, unit: unit),
                 isProminent: true
             ) { workout(session) }
+            CoachWorkoutChanges(workout: session)
         case .done(let next):
             StartBubble(title: "Done Today", systemImage: "checkmark", caption: nextCaption(next), hint: "Opens Coach", action: showCoach)
         case .rest(let next):
