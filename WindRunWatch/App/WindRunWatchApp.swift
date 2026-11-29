@@ -34,6 +34,7 @@ struct WindRunWatchApp: App {
         }
         SettingsSync.shared.watchRunContext = Self.container.mainContext
         SettingsSync.shared.start()
+        WatchPowerJackRuns.start()
         // Runs the iPhone has kept, beyond the few the watch lists, don't need keeping here too.
         WatchRunHistory.pruneConfirmedRuns(in: Self.container.mainContext)
         // A run finished from the iPhone goes back to it like one finished here.
