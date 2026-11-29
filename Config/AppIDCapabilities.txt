@@ -8,11 +8,13 @@
 # request that adds an entitlement missing from this list. To add one:
 #   1. Turn on the matching capability for that App ID at developer.apple.com
 #      (WeatherKit also needs App Services -> WeatherKit).
+#      (Declared Age Range is its own capability, turned on 2026-11-29; watchOS has no such framework.)
 #   2. Add a line here: <entitlements file> <entitlement key>.
 #
 # Format: one "<path> <key>" pair per line. Lines starting with # are ignored.
 
 WindRun/WindRun.entitlements aps-environment
+WindRun/WindRun.entitlements com.apple.developer.declared-age-range
 WindRun/WindRun.entitlements com.apple.developer.healthkit
 WindRun/WindRun.entitlements com.apple.developer.healthkit.access
 WindRun/WindRun.entitlements com.apple.developer.icloud-container-identifiers

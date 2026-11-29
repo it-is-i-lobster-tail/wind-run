@@ -30,6 +30,8 @@ final class SettingsSync: NSObject {
         DisplayLibrary.defaultKey,
         // For calories on the watch's run screen. It goes straight to the paired watch, never through a server.
         BodyWeight.storageKey,
+        // Only the iPhone can ask Apple whether the person is 18 or older; the watch follows its yes or no.
+        AgeCheck.storageKey,
     ] + DisplayRunKind.storageKeys + PaceCalloutSettings.syncedKeys
     private static let changedAtKey = "settingsChangedAt"
     /// When each synced setting last changed, on this device or the other. Kept on the device only.
