@@ -50,6 +50,8 @@ struct WindRunWatchApp: App {
             #if DEBUG
             if let demo = WatchRunScreenDemo.requested {
                 WatchRunScreenDemo(kind: demo)
+            } else if let unit = WatchTreadmillDistanceDemo.requested {
+                WatchTreadmillDistanceDemo(unit: unit)
             } else {
                 WatchRootView()
                     .modelContainer(Self.container)

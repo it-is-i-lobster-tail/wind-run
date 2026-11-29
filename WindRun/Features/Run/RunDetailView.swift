@@ -387,6 +387,14 @@ struct RunDetailView: View {
         }
         .sheet(item: $shared) { ShareSheet(items: [$0.url]) }
         .sheet(item: $treadmillAsk) { TreadmillDistanceSheet(run: run, ask: $0) }
+        #if DEBUG
+        // `-runDetailDemo treadmill` asks as if the sample treadmill run had just finished, once the push is done.
+        .task {
+            guard RunDetailDemo.asksTreadmillDistance, run.sport == .treadmill, treadmillAsk == nil else { return }
+            try? await Task.sleep(for: .seconds(1))
+            treadmillAsk = .atFinish
+        }
+        #endif
         .sheet(isPresented: $findingSimilar) {
             // Workouts that went the same way, ranked by how much of the route they share.
             HistorySearchView(initial: .similar(run.runID, "Like this \(run.sport.noun)")) { findingSimilar = false }
