@@ -63,7 +63,7 @@ final class AgeCheckTests {
     @Test("Under 18 locks the app, and first open asks on the setup page")
     func gates() {
         #expect(AgeCheck.gate(for: .adult, setupPending: false) == .open)
-        #expect(AgeCheck.gate(for: .selfConfirmed, setupPending: false) == .open)
+        #expect(AgeCheck.gate(for: .notRequired, setupPending: false) == .open)
         #expect(AgeCheck.gate(for: .minor, setupPending: false) == .locked)
         #expect(AgeCheck.gate(for: .minor, setupPending: true) == .locked)
         #expect(AgeCheck.gate(for: nil, setupPending: true) == .open)
@@ -71,22 +71,17 @@ final class AgeCheckTests {
         #expect(AgeCheck.gate(for: nil, setupPending: false) == .ask)
     }
 
-    @Test("Confirming yourself is offered only after not sharing, where no law asks Apple to share")
-    func selfConfirm() {
-        #expect(AgeCheck.offersSelfConfirm(after: .declined, lawApplies: false))
-        #expect(AgeCheck.offersSelfConfirm(after: .unavailable, lawApplies: false))
-        // Apple couldn't say whether a law applies: not taken as one.
-        #expect(AgeCheck.offersSelfConfirm(after: .declined, lawApplies: nil))
-        #expect(!AgeCheck.offersSelfConfirm(after: .declined, lawApplies: true))
-        #expect(!AgeCheck.offersSelfConfirm(after: .unavailable, lawApplies: true))
-        // Under 18 and a failed ask never offer it.
-        #expect(!AgeCheck.offersSelfConfirm(after: .minor, lawApplies: false))
-        #expect(!AgeCheck.offersSelfConfirm(after: .failed, lawApplies: false))
+    @Test("Apple is asked unless it says no age law applies")
+    func asksWhereALawApplies() {
+        #expect(AgeCheck.mustAsk(lawApplies: true))
+        #expect(!AgeCheck.mustAsk(lawApplies: false))
+        // Apple couldn't say: asked, to be safe.
+        #expect(AgeCheck.mustAsk(lawApplies: nil))
 
-        AgeCheck.confirmBySelf(in: defaults)
-        #expect(AgeCheck.status(in: defaults) == .selfConfirmed)
+        AgeCheck.markNotRequired(in: defaults)
+        #expect(AgeCheck.status(in: defaults) == .notRequired)
         #expect(AgeCheck.status(in: defaults)?.isAdult == true)
-        // Sharing later replaces it with Apple's answer.
+        // Asked later, Apple's answer replaces it.
         AgeCheck.record(.minor, in: defaults)
         #expect(AgeCheck.status(in: defaults) == .minor)
     }
