@@ -125,26 +125,47 @@ extension AgeCheck {
     /// Whether Apple says a law here asks for the age range, worked out from where the person is and their Apple
     /// Account; Wind Run only learns the yes or no. Nil on an error or no answer within the timeout.
     static func lawApplies() async -> Bool? {
-        await withTaskGroup(of: Bool?.self) { group in
-            group.addTask {
-                let service = AgeRangeService.shared
-                do {
-                    guard try await service.isEligibleForAgeFeatures else { return false }
-                    let requires = try await service.requiredRegulatoryFeatures.contains(.declaredAgeRangeRequired)
-                    return Self.lawApplies(eligible: true, requiresAgeRange: requires)
-                } catch {
-                    Trace.log(.prompt, "Age law check couldn't finish", ["error": String(describing: error)])
-                    return nil
-                }
+        // Whichever finishes first answers. Apple's call isn't awaited past the timeout, since a task group would
+        // wait for it even after cancelling, and it may not stop when cancelled.
+        let once = FirstAnswer()
+        return await withCheckedContinuation { continuation in
+            once.continuation = continuation
+            Task {
+                once.finish(with: await askAppleAboutLaw())
             }
-            group.addTask {
+            Task {
                 try? await Task.sleep(for: lawCheckTimeout)
-                if !Task.isCancelled { Trace.log(.prompt, "Age law check timed out") }
-                return nil
+                if once.finish(with: nil) { Trace.log(.prompt, "Age law check timed out") }
             }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
+        }
+    }
+
+    private static func askAppleAboutLaw() async -> Bool? {
+        let service = AgeRangeService.shared
+        do {
+            guard try await service.isEligibleForAgeFeatures else { return false }
+            let requires = try await service.requiredRegulatoryFeatures.contains(.declaredAgeRangeRequired)
+            return lawApplies(eligible: true, requiresAgeRange: requires)
+        } catch {
+            Trace.log(.prompt, "Age law check couldn't finish", ["error": String(describing: error)])
+            return nil
+        }
+    }
+
+    /// Resumes the law check once, with whichever answer comes first.
+    private final class FirstAnswer: @unchecked Sendable {
+        private let lock = NSLock()
+        var continuation: CheckedContinuation<Bool?, Never>?
+
+        /// True when this was the first answer.
+        @discardableResult
+        func finish(with answer: Bool?) -> Bool {
+            lock.lock()
+            let continuation = self.continuation
+            self.continuation = nil
+            lock.unlock()
+            continuation?.resume(returning: answer)
+            return continuation != nil
         }
     }
 
