@@ -11,7 +11,7 @@ import SwiftData
 #endif
 
 /// Keeps units, pace call-outs and haptics the same on iPhone and Apple Watch, whichever one they were changed on.
-/// Today's coach sessions and saved workouts go to the watch. Finished watch runs go back to the paired
+/// Today's coach sessions, saved workouts and waiting PowerJack Runs go to the watch. Finished watch runs go back to the paired
 /// iPhone, which confirms each save. Its existing iCloud setting controls whether they sync onward.
 ///
 /// Each setting carries when it last changed, so a change on each device merges key by key: units changed
@@ -63,6 +63,10 @@ final class SettingsSync: NSObject {
     /// The Intervals page's saved workouts as JSON: the ones last sent on the iPhone, the ones last received
     /// on the watch. Kept on the device only; the workouts themselves sync through iCloud with the runs.
     static let savedWorkoutsKey = "watchSavedWorkouts"
+    nonisolated static let powerJackRunsField = "powerJackRuns"
+    /// The PowerJack Runs waiting to be run, as JSON: the ones last sent on the iPhone, the ones last received
+    /// on the watch. Kept on the device only. An iPhone that never had one sends nothing, as before.
+    static let powerJackRunsKey = "watchPowerJackRuns"
 
     private let defaults: UserDefaults
     /// The values last sent or received, so applying a received change doesn't echo it back.
@@ -150,7 +154,18 @@ final class SettingsSync: NSObject {
         #if os(iOS)
         guard session.isPaired, session.isWatchAppInstalled else { return }
         #endif
-        // The context replaces the last one, so it always carries everything.
+        let context = applicationContext()
+        guard !context.isEmpty else { return }
+        Trace.log(.watch, "Sending settings and workouts to the other device", ["parts": context.keys.sorted().joined(separator: "+")])
+        do {
+            try session.updateApplicationContext(context)
+        } catch {
+            Logger.settings.error("Couldn't send settings to the other device: \(error)")
+        }
+    }
+
+    /// What goes to the other device. The context replaces the last one, so it always carries everything.
+    func applicationContext() -> [String: Any] {
         var context: [String: Any] = [:]
         if changedAt > .distantPast {
             context[Self.settingsField] = lastSynced
@@ -171,14 +186,11 @@ final class SettingsSync: NSObject {
         if let savedWorkouts = defaults.data(forKey: Self.savedWorkoutsKey) {
             context[Self.savedWorkoutsField] = savedWorkouts
         }
-        #endif
-        guard !context.isEmpty else { return }
-        Trace.log(.watch, "Sending settings and workouts to the other device", ["parts": context.keys.sorted().joined(separator: "+")])
-        do {
-            try session.updateApplicationContext(context)
-        } catch {
-            Logger.settings.error("Couldn't send settings to the other device: \(error)")
+        if let powerJackRuns = defaults.data(forKey: Self.powerJackRunsKey) {
+            context[Self.powerJackRunsField] = powerJackRuns
         }
+        #endif
+        return context
     }
 
     /// Sends a live run's status or a command for it to the other device: straight away while it's
@@ -247,9 +259,23 @@ final class SettingsSync: NSObject {
         defaults.set(data, forKey: Self.savedWorkoutsKey)
         send()
     }
+
+    /// Hands the waiting PowerJack Runs to the watch, when they changed. Nothing is sent until there's been one.
+    func sendPowerJackRuns(_ runs: [PowerJackRun]) {
+        guard !runs.isEmpty || defaults.data(forKey: Self.powerJackRunsKey) != nil,
+              let data = PowerJackRunList.encode(runs), data != defaults.data(forKey: Self.powerJackRunsKey) else { return }
+        defaults.set(data, forKey: Self.powerJackRunsKey)
+        send()
+    }
     #endif
 
     #if os(watchOS)
+    fileprivate func receive(_ parts: WorkoutParts) {
+        if let data = parts.coachToday { receiveCoachToday(data) }
+        if let data = parts.savedWorkouts { receiveSavedWorkouts(data) }
+        if let data = parts.powerJackRuns { receivePowerJackRuns(data) }
+    }
+
     fileprivate func receiveCoachToday(_ data: Data) {
         defaults.set(data, forKey: Self.coachTodayKey)
     }
@@ -257,7 +283,25 @@ final class SettingsSync: NSObject {
     fileprivate func receiveSavedWorkouts(_ data: Data) {
         defaults.set(data, forKey: Self.savedWorkoutsKey)
     }
+
+    fileprivate func receivePowerJackRuns(_ data: Data) {
+        defaults.set(data, forKey: Self.powerJackRunsKey)
+    }
     #endif
+
+    /// The coach sessions, saved workouts and PowerJack Runs in an application context, each nil when it
+    /// didn't come, such as from an older iPhone app.
+    nonisolated struct WorkoutParts: Sendable {
+        var coachToday: Data?
+        var savedWorkouts: Data?
+        var powerJackRuns: Data?
+
+        init(_ context: [String: Any]) {
+            coachToday = context[SettingsSync.coachTodayField] as? Data
+            savedWorkouts = context[SettingsSync.savedWorkoutsField] as? Data
+            powerJackRuns = context[SettingsSync.powerJackRunsField] as? Data
+        }
+    }
 
     #if os(iOS)
     /// A watch run's Health workout. Kept for later when the run hasn't come yet.
@@ -466,7 +510,7 @@ final class SettingsSync: NSObject {
         return ourDates[key] == nil ? received : .distantPast
     }
 
-    fileprivate func activated(with received: ReceivedSettings?, coachToday: Data?, savedWorkouts: Data?, failed: Bool) {
+    fileprivate func activated(with received: ReceivedSettings?, parts: WorkoutParts, failed: Bool) {
         if failed {
             Logger.settings.error("Watch connection didn't start")
         }
@@ -474,8 +518,7 @@ final class SettingsSync: NSObject {
             receive(received.values, changedAt: received.changedAt, keyChangedAt: received.keyChangedAt, removed: received.removed)
         }
         #if os(watchOS)
-        if let coachToday { receiveCoachToday(coachToday) }
-        if let savedWorkouts { receiveSavedWorkouts(savedWorkouts) }
+        receive(parts)
         sendPendingRuns()
         LiveRunLink.shared.askForRemote()
         #endif
@@ -509,23 +552,18 @@ extension SettingsSync: WCSessionDelegate {
         }
         let context = session.receivedApplicationContext
         let received = ReceivedSettings(context)
-        let coachToday = context[Self.coachTodayField] as? Data
-        let savedWorkouts = context[Self.savedWorkoutsField] as? Data
+        let parts = WorkoutParts(context)
         let failed = error != nil
         Task { @MainActor in
-            self.activated(with: received, coachToday: coachToday, savedWorkouts: savedWorkouts, failed: failed)
+            self.activated(with: received, parts: parts, failed: failed)
         }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         Trace.log(.watch, "Received settings and workouts", ["parts": applicationContext.keys.sorted().joined(separator: "+")])
         #if os(watchOS)
-        if let coachToday = applicationContext[Self.coachTodayField] as? Data {
-            Task { @MainActor in self.receiveCoachToday(coachToday) }
-        }
-        if let savedWorkouts = applicationContext[Self.savedWorkoutsField] as? Data {
-            Task { @MainActor in self.receiveSavedWorkouts(savedWorkouts) }
-        }
+        let parts = WorkoutParts(applicationContext)
+        Task { @MainActor in self.receive(parts) }
         if applicationContext[Self.runReceiptSupportField] as? Bool == true {
             Task { @MainActor in self.sendPendingRuns() }
         }

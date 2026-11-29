@@ -29,15 +29,24 @@ enum WindRunSchema {
     /// The runner's private iCloud database. Only they can read it.
     static let cloudKitContainerID = "iCloud.com.stanleycloud.WindRun"
 
+    /// Where the store lives: the app's own container, never the App Group, and the runner's private iCloud
+    /// database only while sync is on.
+    static func configuration(inMemory: Bool = false, syncsWithICloud: Bool = false) -> ModelConfiguration {
+        ModelConfiguration(
+            schema: schema,
+            isStoredInMemoryOnly: inMemory,
+            // The store stays in the app's own container. Without this, the App Group shared with PowerJack
+            // would move it there, and an update would open an empty store.
+            groupContainer: .none,
+            cloudKitDatabase: syncsWithICloud && !inMemory ? .private(cloudKitContainerID) : .none
+        )
+    }
+
     /// Runs live on this device, and in the runner's private iCloud only when they turn on
     /// iCloud sync. An in-memory store never syncs. Throws when the store can't be opened, such as when a
     /// change to the models can't be carried over or iCloud turns the setup down.
     static func openContainer(inMemory: Bool = false, syncsWithICloud: Bool = false) throws -> ModelContainer {
-        let configuration = ModelConfiguration(
-            schema: schema,
-            isStoredInMemoryOnly: inMemory,
-            cloudKitDatabase: syncsWithICloud && !inMemory ? .private(cloudKitContainerID) : .none
-        )
+        let configuration = configuration(inMemory: inMemory, syncsWithICloud: syncsWithICloud)
         let container = try ModelContainer(for: schema, configurations: configuration)
         // An in-memory store is only for previews and tests. Its context autosaves from a run-loop
         // timer, which can fire after a test has let the container go and then traps inside SwiftData,
