@@ -393,14 +393,20 @@ struct WorkoutListRow: View {
     /// A saved workout's parts, a line each under the name: "Warm-up: 10 min".
     var parts: [WorkoutSummary.Part] = []
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         HStack(spacing: LayoutMetrics.sectionSpacing) {
-            WorkoutGlyph(value: systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(isDimmed ? Color.secondary : Color.onAccent)
-                .frame(width: 36, height: 36)
-                .background(isDimmed ? Color.secondary.opacity(VisualOpacity.light) : Color.accentColor, in: .circle)
-                .accessibilityHidden(true)
+            // At the accessibility text sizes the words get the whole width, as on first-open setup, rather than
+            // breaking "Distance" mid-word beside the icon.
+            if !dynamicTypeSize.isAccessibilitySize {
+                WorkoutGlyph(value: systemImage)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(isDimmed ? Color.secondary : Color.onAccent)
+                    .frame(width: 36, height: 36)
+                    .background(isDimmed ? Color.secondary.opacity(VisualOpacity.light) : Color.accentColor, in: .circle)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.headline)

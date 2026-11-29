@@ -34,6 +34,7 @@ private struct HistorySearchContent: View {
     @State private var saveFailed = false
     @State private var editedFilters = false
     @State private var showsAllRanked = false
+    @FocusState private var searchFocused: Bool
     /// "Fastest" or "longest" ranks every workout, so the top few come first.
     private static let rankedPreview = 5
 
@@ -42,33 +43,29 @@ private struct HistorySearchContent: View {
         NavigationStack {
             List {
                 if search.query.isEmpty {
+                    suggestionChips
                     if !recent.isEmpty {
                         Section {
-                            ForEach(recent, id: \.self) { phrase in
-                                Button { search.edit(phrase) } label: { Label(phrase, systemImage: "clock.arrow.circlepath") }
-                                    .accessibilityIdentifier("recentSearch")
-                            }
+                            ForEach(recent, id: \.self) { phrase in recentRow(phrase) }
                         } header: {
-                            HStack {
-                                Text("Recent searches")
-                                Spacer()
+                            sectionHeader("Recents") {
                                 Button("Clear") { WorkoutSearchRecents.clear(); recent = [] }
-                                    .font(.subheadline).textCase(nil)
+                                    .font(.subheadline)
                                     .accessibilityIdentifier("clearRecentSearches")
                             }
                         }
                     }
-                    Section("Try a search") {
-                        ForEach(WorkoutSearchSuggestions.phrases(for: records, unit: unit), id: \.self) { phrase in
-                            Button { search.edit(phrase) } label: { Label(phrase, systemImage: "magnifyingglass") }
-                                .accessibilityIdentifier("searchSuggestion")
+                    Section {
+                        NavigationLink { ProgressHomeView() } label: {
+                            Label { Text("Workout trends and comparisons") } icon: { iconTile("chart.bar.xaxis") }
+                        }
+                        if feedbackEnabled {
+                            NavigationLink { SearchFeedbackComparison(records: records) } label: {
+                                Label { Text("Compare saved search feedback") } icon: { iconTile("checklist") }
+                            }
+                            .disabled(index.locating || index.indexing)
                         }
                     }
-                    if feedbackEnabled {
-                        NavigationLink("Compare saved search feedback") { SearchFeedbackComparison(records: records) }
-                            .disabled(index.locating || index.indexing)
-                    }
-                    NavigationLink("Workout trends and comparisons") { ProgressHomeView() }
                 }
                 filters(for: result)
                 if search.pending != nil {
@@ -77,10 +74,15 @@ private struct HistorySearchContent: View {
                     Text(notice).font(.footnote).foregroundStyle(.secondary)
                 }
                 if !result.placeChoices.isEmpty {
-                    Section("Which starting place?") {
+                    Section {
                         ForEach(result.placeChoices, id: \.self) { place in
-                            Button(place) { editedFilters = true; search.choosePlace(place) }
+                            Button { editedFilters = true; search.choosePlace(place) } label: {
+                                Label { Text(place).foregroundStyle(.primary) } icon: { iconTile("mappin.and.ellipse") }
+                            }
+                            .accessibilityLabel(place)
                         }
+                    } header: {
+                        sectionHeader("Which Starting Place?")
                     }
                 } else {
                     if !result.ids.isEmpty || search.query.isEmpty {
@@ -88,7 +90,7 @@ private struct HistorySearchContent: View {
                         // Personal bests are one row per best held, so the list is short and shows whole.
                         let previews = ranked && !showsAllRanked && result.appliedIntent.sort != .personalBests
                         let shown = previews ? Array(result.ids.prefix(Self.rankedPreview)) : result.ids
-                        Section(search.query.isEmpty ? "All workouts" : (ranked ? Self.sortLabel(result.appliedIntent) : "Best matches")) {
+                        Section {
                             ForEach(shown, id: \.self) { id in
                                 if let run = byID[id] { resultRow(run, marks: result.marks[id] ?? [], applied: result.appliedIntent) }
                             }
@@ -96,6 +98,8 @@ private struct HistorySearchContent: View {
                                 Button("Show all \(result.ids.count)") { showsAllRanked = true }
                                     .accessibilityIdentifier("showAllRanked")
                             }
+                        } header: {
+                            sectionHeader(search.query.isEmpty ? "All Workouts" : (ranked ? Self.sortLabel(result.appliedIntent) : "Best Matches"))
                         }
                     }
                     if !search.query.isEmpty && !result.closeIDs.isEmpty && search.pending == nil {
@@ -107,7 +111,11 @@ private struct HistorySearchContent: View {
                             }
                         } header: {
                             // With no best match, say so above the list, where it reads first.
-                            Text(result.ids.isEmpty ? "No exact matches. These come close." : "Close matches")
+                            if result.ids.isEmpty {
+                                Text("No exact matches. These come close.").textCase(nil)
+                            } else {
+                                sectionHeader("Close Matches")
+                            }
                         }
                         .accessibilityIdentifier("closeMatches")
                     } else if result.ids.isEmpty && search.pending == nil && !search.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -157,6 +165,13 @@ private struct HistorySearchContent: View {
                 search.places = WorkoutSearchPlaceNames.known(in: records)
                 if let initial, search.query.isEmpty { search.seed(initial) }
             }
+            // Opening search puts the cursor in the box, as Apple Maps does. A search the screen starts with,
+            // such as workouts like one run, shows its results instead.
+            .task {
+                guard initial == nil, search.query.isEmpty else { return }
+                try? await Task.sleep(for: .milliseconds(350))
+                searchFocused = true
+            }
             .onChange(of: WorkoutSearchPlaceNames.known(in: records)) { _, places in search.places = places }
             .onChange(of: search.query) {
                 feedbackID = UUID()
@@ -165,15 +180,12 @@ private struct HistorySearchContent: View {
                 showsAllRanked = false
             }
             .alert("Could not save feedback", isPresented: $saveFailed) { Button("OK") {} }
+            .listSectionSpacing(.compact)
+            .contentMargins(.top, 4, for: .scrollContent)
             .navigationTitle("Search history")
-            .searchable(text: Binding(get: { search.query }, set: { search.edit($0) }),
-                        placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: "Place, date, distance, or workout")
-            .onSubmit(of: .search) {
-                remember(search.query)
-                search.submitIfEnabled(WorkoutSearchSession.modelSearchEnabled)
-            }
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done", action: close) } }
+            .toolbar(.hidden, for: .navigationBar)
+            // The search box sits at the top with a round close button beside it, as in Apple Maps.
+            .safeAreaBar(edge: .top) { searchBar }
         }
         .task(id: search.pending) {
             guard let submission = search.pending else { return }
@@ -229,9 +241,9 @@ private struct HistorySearchContent: View {
         let applied = result.appliedIntent
         if !applied.filters.isEmpty || applied.sort != .newest || !result.notUnderstood.isEmpty || !result.meanings.isEmpty
             || !result.spelling.words.isEmpty {
-            Section("Filters") {
+            Section {
                 ScrollView(.horizontal) {
-                    HStack {
+                    HStack(spacing: 8) {
                         ForEach(applied.filters, id: \.self) { filter in
                             chip(chipLabel(filter, readings: result.looseReadings, spelling: result.spelling)) {
                                 editedFilters = true; search.remove(filter, from: applied)
@@ -253,8 +265,13 @@ private struct HistorySearchContent: View {
                             chip("Not understood: " + word, muted: true) { editedFilters = true; search.removeWord(word, from: applied) }
                         }
                     }
+                    .padding(.horizontal, 20)
                 }
                 .scrollIndicators(.hidden)
+                .scrollClipDisabled()
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .accessibilityLabel("Filters")
             }
         }
     }
@@ -272,8 +289,8 @@ private struct HistorySearchContent: View {
             HStack { Text(title.prefix(1).uppercased() + title.dropFirst()); Image(systemName: "xmark.circle.fill") }
                 .font(.subheadline)
                 .foregroundStyle(muted ? .secondary : .primary)
-                .padding(.horizontal, 10).frame(minHeight: 44)
-                .background(.quaternary, in: Capsule())
+                .padding(.horizontal, 14).frame(minHeight: 44)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Remove \(title)")
@@ -423,39 +440,195 @@ private struct HistorySearchContent: View {
         }
     }
 
+
+    // MARK: - Apple Maps style pieces
+
+    private var queryBinding: Binding<String> { Binding(get: { search.query }, set: { search.edit($0) }) }
+
+    /// The search box in a glass capsule, with a round close button beside it.
+    private var searchBar: some View {
+        GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    TextField("Place, date, distance, or workout", text: queryBinding)
+                        .focused($searchFocused)
+                        .submitLabel(.search)
+                        .onSubmit {
+                            remember(search.query)
+                            search.submitIfEnabled(WorkoutSearchSession.modelSearchEnabled)
+                        }
+                        .accessibilityIdentifier("historySearchField")
+                    if !search.query.isEmpty {
+                        Button { search.edit(""); searchFocused = true } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
+                                .frame(width: 28, height: 44)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear text")
+                        .accessibilityIdentifier("clearSearchText")
+                    }
+                }
+                .padding(.horizontal, 14)
+                .frame(minHeight: 48)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                Button(action: close) {
+                    Image(systemName: "xmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 48, height: 48)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel("Close")
+                .accessibilityIdentifier("closeSearch")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+    }
+
+    /// Searches to try as a row of pills that scrolls sideways.
+    private var suggestionChips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(WorkoutSearchSuggestions.phrases(for: records, unit: unit), id: \.self) { phrase in
+                    Button { search.edit(phrase) } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: WorkoutSearchSuggestions.symbol(for: phrase))
+                                .foregroundStyle(.tint)
+                                .accessibilityHidden(true)
+                            Text(phrase).foregroundStyle(.primary)
+                        }
+                        .font(.body.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 48)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("searchSuggestion")
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+        .listRowBackground(Color.clear)
+    }
+
+    /// A past search: tap to run it again, or remove it from the ⋯ menu or by swiping.
+    private func recentRow(_ phrase: String) -> some View {
+        HStack(spacing: 4) {
+            Button { search.edit(phrase) } label: {
+                Label {
+                    Text(phrase).foregroundStyle(.primary).lineLimit(1)
+                } icon: {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("recentSearch")
+            Menu {
+                Button("Remove", systemImage: "trash", role: .destructive) { recent = WorkoutSearchRecents.remove(phrase) }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel("More for \(phrase)")
+        }
+        .swipeActions {
+            Button("Remove", role: .destructive) { recent = WorkoutSearchRecents.remove(phrase) }
+        }
+    }
+
+    /// A bold section title like Apple Maps' "Recents", with an optional button at the end.
+    private func sectionHeader(_ title: String) -> some View {
+        sectionHeader(title) { EmptyView() }
+    }
+
+    private func sectionHeader(_ title: String, @ViewBuilder trailing: () -> some View) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(.title3.bold())
+                // List headers fade to grey; Apple Maps' titles stay full strength.
+                .foregroundStyle(Color(uiColor: .label))
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            trailing()
+        }
+        .textCase(nil)
+        .padding(.top, 6)
+    }
+
+    /// A small rounded tile in the app's teal, for links and place choices.
+    private func iconTile(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.onAccent)
+            .frame(width: 30, height: 30)
+            .background(.tint, in: .rect(cornerRadius: 7))
+            .accessibilityHidden(true)
+    }
+
+    /// The workout's own icon in a larger tile, where Apple Maps shows a place's photo.
+    private func workoutTile(_ run: Run) -> some View {
+        Image(systemName: run.intervalPlan?.workoutSymbol ?? run.sport.systemImage)
+            .font(.title2.weight(.semibold))
+            .foregroundStyle(.tint)
+            .frame(width: 52, height: 52)
+            .background(Color.accentColor.opacity(0.15), in: .rect(cornerRadius: 12))
+            .accessibilityHidden(true)
+    }
+
     private func resultRow(_ run: Run, misses: [WorkoutSearchMiss] = [], marks: [WorkoutSearchPersonalBests.Mark] = [],
                            applied: WorkoutSearchIntent) -> some View {
         NavigationLink { RunDetailView(run: run).onAppear { remember(search.query) } } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(run.intervalPlan?.name ?? run.coachWorkout?.title ?? ProgressGroup(run)?.type.name(for: run.sport) ?? run.sport.name)
-                    .font(.headline)
-                Text("\(RunFormat.distance(run.distanceMeters, unit: unit)) · \(RunFormat.duration(run.activeDuration())) · \(RunFormat.pace(run.pace(), unit: unit))")
-                ForEach(markLines(marks, applied: applied), id: \.text) { line in
-                    Label(line.text, systemImage: line.filled ? "star.fill" : "star")
-                        .font(.subheadline)
-                        .foregroundStyle(.tint)
-                        .accessibilityLabel((line.filled ? "Personal best. " : "") + line.text)
-                        .accessibilityIdentifier("personalBest")
-                }
-                if let effort = effortEvidence(run, marks: marks) {
-                    Text(effort).font(.subheadline)
-                }
-                if let weather = weatherEvidence(run) {
-                    Text(weather).font(.subheadline)
-                }
-                if let shortfall = shortfall(misses, run: run) {
-                    Text(shortfall).font(.subheadline).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("closeMatchShortfall")
-                }
-                Text(RunFormat.startDateAndTime(run.startDate, in: run.recordedTimeZone))
-                    .font(.subheadline).foregroundStyle(.secondary)
-                if let place = index.city(for: run.runID) {
-                    Text(place).font(.caption).foregroundStyle(.secondary)
-                }
-                if let excerpt = noteEvidence(run.notesValue) {
-                    Text(excerpt).lineLimit(2).font(.caption)
+            HStack(alignment: .top, spacing: 12) {
+                workoutTile(run)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(run.intervalPlan?.name ?? run.coachWorkout?.title ?? ProgressGroup(run)?.type.name(for: run.sport) ?? run.sport.name)
+                        .font(.headline)
+                    Text("\(RunFormat.distance(run.distanceMeters, unit: unit)) · \(RunFormat.duration(run.activeDuration())) · \(RunFormat.pace(run.pace(), unit: unit))")
+                        .font(.subheadline.monospacedDigit())
+                    Text([RunFormat.startDateAndTime(run.startDate, in: run.recordedTimeZone), index.city(for: run.runID)]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(markLines(marks, applied: applied), id: \.text) { line in
+                        Label(line.text, systemImage: line.filled ? "star.fill" : "star")
+                            .font(.subheadline)
+                            .foregroundStyle(.tint)
+                            .accessibilityLabel((line.filled ? "Personal best. " : "") + line.text)
+                            .accessibilityIdentifier("personalBest")
+                    }
+                    if let effort = effortEvidence(run, marks: marks) {
+                        Text(effort).font(.subheadline)
+                    }
+                    if let weather = weatherEvidence(run) {
+                        Text(weather).font(.subheadline)
+                    }
+                    if let shortfall = shortfall(misses, run: run) {
+                        Text(shortfall).font(.subheadline).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("closeMatchShortfall")
+                    }
+                    if let excerpt = noteEvidence(run.notesValue) {
+                        Text(excerpt).lineLimit(2).font(.caption)
+                    }
                 }
             }
+            .padding(.vertical, 2)
         }
         .accessibilityIdentifier("workoutSearchResult")
     }

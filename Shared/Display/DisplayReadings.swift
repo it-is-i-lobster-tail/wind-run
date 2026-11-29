@@ -20,6 +20,8 @@ struct RunSnapshot {
     var averagePace: TimeInterval?
     /// The newest reading, or nil when there is none.
     var beatsPerMinute: Double?
+    /// Heart rate is turned off for this run, so its fields say Off rather than waiting for a reading.
+    var heartRateOff = false
     /// Meters above the start, negative below, or nil with no height yet.
     var heightFromStart: Double?
     /// Steps a minute, or nil when step counting is off or the sensor hasn't said.
@@ -111,6 +113,10 @@ extension DisplayMetric {
         func none(_ label: String, unit: String? = nil, symbol: String? = nil, tint: DisplayReading.Tint? = nil, why: String = "none yet") -> DisplayReading {
             DisplayReading(metric: self, value: "––", unit: unit, label: label, symbol: symbol, tint: tint, spoken: "\(name), \(why)")
         }
+        /// A heart rate field on a run with heart rate turned off.
+        func off(_ label: String) -> DisplayReading {
+            DisplayReading(metric: self, value: "Off", label: label, symbol: "heart.slash", tint: .heartRate, spoken: "\(name), off")
+        }
         func speed(_ pace: TimeInterval?, label: String) -> DisplayReading {
             let value = RunFormat.speedNumber(pace, unit: unit) ?? "––"
             return DisplayReading(metric: self, value: value, unit: unit == .miles ? "mph" : "km/h", label: label,
@@ -160,6 +166,7 @@ extension DisplayMetric {
             }
             return DisplayReading(metric: self, value: value, unit: "/\(unit.symbol)", label: label, spoken: spoken)
         case .heartRate:
+            if snapshot.heartRateOff { return off("HEART RATE") }
             let value = RunFormat.heartRate(snapshot.beatsPerMinute, withUnit: false)
             return DisplayReading(
                 metric: self,
@@ -282,11 +289,13 @@ extension DisplayMetric {
             )
 
         case .heartRateZone:
+            if snapshot.heartRateOff { return off("HR ZONE") }
             guard let max = snapshot.heartRateMax else { return none("HR ZONE", symbol: "heart.fill", tint: .heartRate, why: "available after your first run with heart rate") }
             guard let beats = snapshot.beatsPerMinute else { return none("HR ZONE", symbol: "heart.fill", tint: .heartRate, why: "no reading") }
             let zone = HeartRateMax.zone(beats, max: max)
             return DisplayReading(metric: self, value: "Z\(zone)", label: "HR ZONE", symbol: "heart.fill", tint: .zone(zone), spoken: "Heart rate zone \(zone)")
         case .averageHeartRate:
+            if snapshot.heartRateOff { return off("AVG HR") }
             let value = RunFormat.heartRate(snapshot.averageHeartRate, withUnit: false)
             return DisplayReading(
                 metric: self,

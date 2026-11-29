@@ -99,12 +99,22 @@ struct BuildPlanView: View {
                 .font(.headline)
         } else if let week = state.week(number), let stored = plan.storedWeek(number) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Week \(number) of \(state.planCalendar.count)")
-                        .font(.title3.weight(.bold))
-                    Spacer()
-                    Text(week.kind.name)
-                        .foregroundStyle(.secondary)
+                // Side by side when they fit, else one over the other, rather than "Build-ing week" broken in a
+                // narrow column at the large text sizes.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Week \(number) of \(state.planCalendar.count)")
+                            .font(.title3.weight(.bold))
+                        Spacer()
+                        Text(week.kind.name)
+                            .foregroundStyle(.secondary)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Week \(number) of \(state.planCalendar.count)")
+                            .font(.title3.weight(.bold))
+                        Text(week.kind.name)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 if week.adjustedTarget.meters > 0 {
                     ProgressView(value: min(week.done.meters, week.adjustedTarget.meters), total: week.adjustedTarget.meters) {
@@ -121,9 +131,13 @@ struct BuildPlanView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+                let doneMeters = CoachDoneRun.meters(in: week, context: modelContext)
                 ForEach(stored.workouts) { workout in
                     NavigationLink(value: workout) {
-                        WorkoutRow(workout: workout, unit: unit, climb: state.climb(ofSession: workout.sessionID))
+                        WorkoutRow(
+                            workout: workout, unit: unit, climb: state.climb(ofSession: workout.sessionID),
+                            doneMeters: workout.sessionID.flatMap { doneMeters[$0] } ?? workout.runs.first { $0.status == .complete }?.distanceMeters
+                        )
                     }
                     .buttonStyle(.plain)
                     .simultaneousGesture(TapGesture().onEnded { Trace.tap("Coach plan", "This week's run") })
@@ -211,6 +225,8 @@ private struct WorkoutRow: View {
     let unit: DistanceUnit
     /// The run's planned climb, from the plan, so it shows in the unit picked now.
     let climb: Double
+    /// How far the run that ticked it off went, when one did.
+    var doneMeters: Double?
 
     @ScaledMetric(relativeTo: .headline) private var dayWidth = 44.0
 
@@ -232,7 +248,18 @@ private struct WorkoutRow: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if workout.isDone {
+            if workout.isDone, CoachDoneRun.isShort(doneMeters, of: workout), let doneMeters {
+                // Ticked off by a shorter run: how far it went, and half a circle rather than a full tick.
+                HStack(spacing: 4) {
+                    Text(RunFormat.distance(doneMeters, unit: unit))
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "circle.lefthalf.filled")
+                        .foregroundStyle(.tint)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Done with a shorter run, \(RunFormat.distance(doneMeters, unit: unit))")
+            } else if workout.isDone {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.tint)
                     .accessibilityLabel("Done")

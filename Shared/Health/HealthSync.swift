@@ -69,9 +69,11 @@ final class HealthSync {
         }
     }
 
-    /// Weight, so calories can use Health's instead of asking (iPhone only).
+    /// Weight, so calories can use Health's instead of asking, and running workouts, which coach setup reads to
+    /// fill in weekly mileage (iPhone only). Asked with everything else on first open, so starting a plan later
+    /// doesn't bring up Health's sheet a second time.
     #if os(iOS)
-    static let readTypes: Set<HKObjectType> = [HKQuantityType(.bodyMass)]
+    static let readTypes: Set<HKObjectType> = [HKQuantityType(.bodyMass), HKObjectType.workoutType()]
     #else
     static let readTypes: Set<HKObjectType> = []
     #endif

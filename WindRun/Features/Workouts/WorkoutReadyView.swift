@@ -41,7 +41,11 @@ struct WorkoutReadyPage<Details: View>: View {
                 .padding(.top, LayoutMetrics.sectionSpacing * 2)
                 .accessibilityElement(children: .combine)
 
-                StartBubble(title: "Start", systemImage: sport.systemImage, size: StartBubble.soloSize, isProminent: true, action: start)
+                VStack(spacing: LayoutMetrics.sectionSpacing) {
+                    StartBubble(title: "Start", systemImage: sport.systemImage, size: StartBubble.soloSize, isProminent: true, action: start)
+                    // GPS and heart rate, as under the Run tab's Start, so a weak signal shows before the start.
+                    LiveSensorReadyChips()
+                }
 
                 details
             }

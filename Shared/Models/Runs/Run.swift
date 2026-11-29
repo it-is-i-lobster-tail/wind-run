@@ -17,7 +17,7 @@ enum RunKind: String, Codable, CaseIterable {
 
     var name: String {
         switch self {
-        case .free: "Run"
+        case .free: "Free run"
         case .intervals: "Workout"
         case .coached: "Coach"
         }

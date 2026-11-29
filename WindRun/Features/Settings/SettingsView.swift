@@ -40,6 +40,9 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink(value: SettingsPage.faq) {
+                        SettingsGroupLabel(page: .faq)
+                    }
                     NavigationLink(value: SettingsPage.legal) {
                         SettingsGroupLabel(page: .legal)
                     }
@@ -75,7 +78,7 @@ struct SettingsView: View {
     }
 }
 
-/// The pages Settings can open. The top page lists the groups; Legal opens its two documents.
+/// The pages Settings can open. The top page lists the groups, then the FAQ and Legal; Legal opens its two documents.
 enum SettingsPage: String, Hashable, CaseIterable {
     case personalization
     case healthAndMotion = "health"
@@ -83,6 +86,7 @@ enum SettingsPage: String, Hashable, CaseIterable {
     case appearance
     case yourData = "data"
     case startingPoint = "starting-point"
+    case faq
     case legal
     case privacyPolicy = "privacy"
     case termsAndConditions = "terms"
@@ -96,6 +100,7 @@ enum SettingsPage: String, Hashable, CaseIterable {
         case .appearance: "Appearance"
         case .yourData: "Your Data"
         case .startingPoint: "Starting Point"
+        case .faq: "FAQ"
         case .legal: "Legal"
         case .privacyPolicy: "Privacy Policy"
         case .termsAndConditions: "Terms and Conditions"
@@ -111,6 +116,7 @@ enum SettingsPage: String, Hashable, CaseIterable {
         case .appearance: "circle.lefthalf.filled"
         case .yourData: "externaldrive"
         case .startingPoint: "mappin.and.ellipse"
+        case .faq: "questionmark.circle"
         case .legal: "doc.text"
         case .privacyPolicy: "hand.raised"
         case .termsAndConditions: "doc.text"
@@ -127,6 +133,7 @@ enum SettingsPage: String, Hashable, CaseIterable {
         case .appearance: AppearanceSettingsView()
         case .yourData: YourDataSettingsView()
         case .startingPoint: StartingPointSettingsView()
+        case .faq: FAQView()
         case .legal: LegalSettingsView()
         case .privacyPolicy: LegalDocumentView(document: .privacyPolicy)
         case .termsAndConditions: LegalDocumentView(document: .termsAndConditions)

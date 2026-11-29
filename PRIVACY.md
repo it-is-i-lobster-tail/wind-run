@@ -1,6 +1,6 @@
 # Wind Run Privacy Policy
 
-Last updated: November 27, 2026
+Last updated: November 28, 2026
 
 ## The Short Version
 
@@ -28,7 +28,7 @@ Heart rate comes through Apple's workout session from your Apple Watch, AirPods 
 
 ## iCloud Sync
 
-iCloud Sync is off until you turn it on. With it on, Wind Run keeps a copy of your runs, routes, plans and settings, including your weight, heart rate settings and Starting Point pins, in your own private iCloud database, so a new iPhone can pick up where you left off. Only your Apple Account can read that copy, and Apple handles it under Apple's Privacy Policy. Turning iCloud Sync off deletes the iCloud copy.
+iCloud Sync is off until you turn it on. With it on, Wind Run keeps a copy of your runs, routes, plans and settings, including your weight, heart rate settings and Starting Point pins, in your own private iCloud database, so a new iPhone can pick up where you left off. Only your Apple Account can read that copy, and Apple handles it under Apple's Privacy Policy. When you turn iCloud Sync off, you choose whether to delete the iCloud copy or keep it there.
 
 ## Apple Watch
 
@@ -56,7 +56,7 @@ Wind Run contains no third-party code, SDKs or services. It only uses Apple's ow
 
 ## Deleting Your Data
 
-You can delete any run in the app. Turning iCloud Sync off deletes the copy in iCloud. Deleting Wind Run from a device deletes everything it kept on that device. Runs saved to Apple Health stay in Health until you delete them there.
+You can delete any run in the app. Turning iCloud Sync off can delete the copy in iCloud, and does unless you choose to keep it. Deleting Wind Run from a device deletes everything it kept on that device. Runs saved to Apple Health stay in Health until you delete them there.
 
 ## Children
 

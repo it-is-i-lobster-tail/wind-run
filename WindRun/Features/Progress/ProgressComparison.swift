@@ -56,6 +56,13 @@ struct ProgressComparison: View {
         _series = State(initialValue: initialSeries)
     }
 
+    /// The line over the charts: a saved workout is a "Workout", as on its run page, and a distance or timed
+    /// run is named by its type.
+    static func caption(for group: ProgressGroup) -> String {
+        if case .plan = group { return "Workout" }
+        return group.type.name(for: group.sport)
+    }
+
     private var axis: ComparisonAxis {
         if mixed { return .time }
         switch group.type {
@@ -69,7 +76,7 @@ struct ProgressComparison: View {
         ScrollView {
             VStack(alignment: .leading, spacing: LayoutMetrics.sectionSpacing) {
                 HStack {
-                    Text(mixed ? "Selected workouts" : (group.isOpen ? group.title(unit) : group.type.name(for: group.sport)))
+                    Text(mixed ? "Selected workouts" : (group.isOpen ? group.title(unit) : Self.caption(for: group)))
                         .font(.subheadline).foregroundStyle(.secondary)
                     Spacer()
                     Button("Change sessions", systemImage: "slider.horizontal.3") {

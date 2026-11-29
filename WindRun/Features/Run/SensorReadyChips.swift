@@ -93,3 +93,45 @@ private struct ProblemLine: View {
 
 /// Opens Check Sensors from the Run tab or a run's page.
 struct SensorCheckRoute: Hashable {}
+
+/// The ready chips with their own light check, for a page with a Start button other than the Run tab: a
+/// workout's ready page or a coach session. The check runs only while the chips are on screen, the app is open
+/// and no run is going, as on the Run tab, and Check Sensors opens on this page's own stack.
+struct LiveSensorReadyChips: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var check = SensorCheck()
+    @State private var isShowing = false
+    @State private var opensCheck = false
+    private let host = ActiveRunHost.shared
+
+    var body: some View {
+        SensorReadyChips(check: check) { opensCheck = true }
+            .onAppear {
+                isShowing = true
+                startIfShown()
+            }
+            .onDisappear {
+                isShowing = false
+                check.stop()
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    check.refresh()
+                    startIfShown()
+                } else {
+                    check.stop()
+                }
+            }
+            .onChange(of: host.isBusy) { _, busy in
+                if busy { check.stop() } else { startIfShown() }
+            }
+            .navigationDestination(isPresented: $opensCheck) {
+                SensorCheckView()
+            }
+    }
+
+    private func startIfShown() {
+        guard isShowing, !host.isBusy, scenePhase == .active, !check.isRunning else { return }
+        check.start(.ready)
+    }
+}
