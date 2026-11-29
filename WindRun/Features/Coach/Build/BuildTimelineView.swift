@@ -98,9 +98,21 @@ struct BuildTimelineChart: View {
         let top = max(peak, weeks.map { value($0.volume) }.max() ?? 0) * 1.1
         return Chart {
             ForEach(weeks) { week in
-                bar(week, amount: value(week.volume), flagged: flagsEvent && week.kind == .goal)
+                bar(week, amount: value(week.volume))
                     .accessibilityLabel(weekLabel(week))
                     .accessibilityValue(describe(week.volume))
+            }
+            // The event week's flag as a mark of its own as well: on the plan page Charts drops the bar's
+            // annotation for the last week.
+            if flagsEvent, let event = weeks.last(where: { $0.kind == .goal }) {
+                PointMark(x: .value("Week", Double(event.number)), y: .value("Amount", value(event.volume)))
+                    .symbol {
+                        Image(systemName: "flag.checkered")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .offset(y: -10)
+                    }
+                    .accessibilityHidden(true)
             }
             RuleMark(y: .value("Peak", peak))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
@@ -163,8 +175,8 @@ struct BuildTimelineChart: View {
     }
 
     /// A week's bar, from zero up and from a start to an end week: a rectangle, since a bar's width as a ratio needs
-    /// categories, not numbers. The event week has a flag over it.
-    private func bar(_ week: TimelineWeek, amount: Double, flagged: Bool) -> some ChartContent {
+    /// categories, not numbers. The event week's flag is drawn over it by `chart`.
+    private func bar(_ week: TimelineWeek, amount: Double) -> some ChartContent {
         let center = Double(week.number)
         let color: Color = if isRun(week) {
             Self.runColor
@@ -182,14 +194,7 @@ struct BuildTimelineChart: View {
         return RectangleMark(xStart: xStart, xEnd: xEnd, yStart: yStart, yEnd: yEnd)
             .foregroundStyle(color)
             .cornerRadius(2)
-            .annotation(position: .top, spacing: 2) {
-                if flagged {
-                    Image(systemName: "flag.checkered")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                }
-            }
+
     }
 
     private func legend(_ title: String, color: Color) -> some View {

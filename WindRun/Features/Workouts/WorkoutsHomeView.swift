@@ -6,7 +6,7 @@
 import SwiftData
 import SwiftUI
 
-/// Every way to start a run, as a list: the coach's workout when a plan is running, a distance run, a timed
+/// Every way to start a run, as a list: runs PowerJack handed over, the coach's workout when a plan is running, a distance run, a timed
 /// run, a free run, then the runner's own workouts, each a warm-up, a main part and a cooldown. Picking one
 /// asks what it needs (how far, how long), then "When you're ready…" with Start, then the run screen.
 struct WorkoutsHomeView: View {
@@ -23,6 +23,8 @@ struct WorkoutsHomeView: View {
     @State private var openingPart: WorkoutPart?
     /// The run under way, kept by the app so its screen outlives this page.
     private let host = ActiveRunHost.shared
+    /// Runs PowerJack's workouts handed over, waiting to be run.
+    private let powerJack = PowerJackRunLink.shared
     @State private var deleting: IntervalPlan?
     #if DEBUG
     @State private var openedDemo = false
@@ -53,6 +55,11 @@ struct WorkoutsHomeView: View {
         NavigationStack(path: $path) {
             List {
                 let (hike, custom) = savedPlans.workoutPagePlans
+                if !powerJack.waiting.isEmpty {
+                    Section("PowerJack Run") {
+                        ForEach(powerJack.waiting) { powerJackRow($0) }
+                    }
+                }
                 Section {
                     if let coachToday {
                         coachRow(coachToday)
@@ -125,6 +132,13 @@ struct WorkoutsHomeView: View {
                 }
             }
             .navigationDestination(for: WorkoutRoute.self) { destination($0) }
+        }
+        // A link from PowerJack lands on its run's "When you're ready" page.
+        .onChange(of: powerJack.opening, initial: true) { _, id in
+            guard let id, !host.isBusy else { return }
+            powerJack.opening = nil
+            editing = nil
+            path = [.powerJack(id)]
         }
         .sheet(item: $editing, onDismiss: { openingPart = nil }) { workout in
             NavigationStack {
@@ -207,6 +221,19 @@ struct WorkoutsHomeView: View {
             } else {
             WorkoutListRow(title: plan.name, detail: nil, systemImage: plan.workoutSymbol ?? plan.sport.systemImage, parts: WorkoutSummary.parts(draft))
             }
+        }
+    }
+
+    /// A run PowerJack handed over: its name, such as "20 min run", and for a saved workout its parts.
+    private func powerJackRow(_ entry: PowerJackRun) -> some View {
+        let plan = entry.windRunWorkoutID.flatMap { id in savedPlans.first { $0.planIDValue == id } }
+        return NavigationLink(value: WorkoutRoute.powerJack(entry.id)) {
+            WorkoutListRow(
+                title: entry.title,
+                detail: nil,
+                systemImage: plan?.workoutSymbol ?? "dumbbell.fill",
+                parts: plan.map { WorkoutSummary.parts(WorkoutDraft($0, preferred: unit)) } ?? []
+            )
         }
     }
 
@@ -296,26 +323,50 @@ struct WorkoutsHomeView: View {
             #else
             EditDisplayView(screenID: id)
             #endif
+        case .powerJack(let id):
+            powerJackPage(id)
+        }
+    }
+
+    /// "When you're ready" for a PowerJack Run: its Wind Run workout, or a plain run by time or distance.
+    @ViewBuilder
+    private func powerJackPage(_ id: UUID) -> some View {
+        if let entry = powerJack.waitingEntry(id) {
+            if let planID = entry.windRunWorkoutID, let plan = savedPlans.first(where: { $0.planIDValue == planID }) {
+                SavedWorkoutView(plan: plan, unit: unit, start: { start(.saved(plan), powerJackRunID: id) }, edit: {
+                    editing = .saved(plan)
+                })
+            } else {
+                WorkoutReadyView(ready: entry.ready, unit: unit) { start(entry.ready, powerJackRunID: id) }
+            }
+        } else {
+            ContentUnavailableView(
+                "Nothing to Run",
+                systemImage: "checkmark.circle",
+                description: Text("This PowerJack Run was already run or skipped.")
+            )
+            .traceScreen("PowerJack Run gone")
         }
     }
 
     // MARK: - Running
 
-    private func start(_ ready: ReadyWorkout) {
-        Trace.tap("Workout ready", "Start", ["kind": ready.traceKind])
-        host.start(in: modelContext, onClose: runFinished) { begin($0, ready) }
+    /// Starts the run; one from a PowerJack Run carries its entry, so saving it marks the step done.
+    private func start(_ ready: ReadyWorkout, powerJackRunID: UUID? = nil) {
+        Trace.tap("Workout ready", "Start", ["kind": ready.traceKind, "powerJack": powerJackRunID != nil])
+        host.start(in: modelContext, onClose: runFinished) { begin($0, ready, powerJackRunID: powerJackRunID) }
     }
 
-    private func begin(_ recorder: RunRecorder, _ ready: ReadyWorkout) -> Bool {
+    private func begin(_ recorder: RunRecorder, _ ready: ReadyWorkout, powerJackRunID: UUID?) -> Bool {
         switch ready {
         case .free(_, let sport):
-            recorder.start(sport: sport, measuresHeartRate: measuresHeartRate)
+            recorder.start(sport: sport, powerJackRunID: powerJackRunID, measuresHeartRate: measuresHeartRate)
         case .distance(_, let meters):
-            recorder.start(goal: .distance(meters: meters), measuresHeartRate: measuresHeartRate)
+            recorder.start(goal: .distance(meters: meters), powerJackRunID: powerJackRunID, measuresHeartRate: measuresHeartRate)
         case .time(_, let seconds):
-            recorder.start(goal: .time(seconds: seconds), measuresHeartRate: measuresHeartRate)
+            recorder.start(goal: .time(seconds: seconds), powerJackRunID: powerJackRunID, measuresHeartRate: measuresHeartRate)
         case .saved(let plan):
-            recorder.start(kind: .intervals, intervalPlan: plan, measuresHeartRate: measuresHeartRate)
+            recorder.start(kind: .intervals, intervalPlan: plan, powerJackRunID: powerJackRunID, measuresHeartRate: measuresHeartRate)
         case .coach(let workout):
             guard BuildRunStart.canStart(workout) else { return false }
             BuildRunStart.attachCues(to: recorder, for: workout)
@@ -342,14 +393,20 @@ struct WorkoutListRow: View {
     /// A saved workout's parts, a line each under the name: "Warm-up: 10 min".
     var parts: [WorkoutSummary.Part] = []
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         HStack(spacing: LayoutMetrics.sectionSpacing) {
-            WorkoutGlyph(value: systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(isDimmed ? Color.secondary : Color.onAccent)
-                .frame(width: 36, height: 36)
-                .background(isDimmed ? Color.secondary.opacity(VisualOpacity.light) : Color.accentColor, in: .circle)
-                .accessibilityHidden(true)
+            // At the accessibility text sizes the words get the whole width, as on first-open setup, rather than
+            // breaking "Distance" mid-word beside the icon.
+            if !dynamicTypeSize.isAccessibilitySize {
+                WorkoutGlyph(value: systemImage)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(isDimmed ? Color.secondary : Color.onAccent)
+                    .frame(width: 36, height: 36)
+                    .background(isDimmed ? Color.secondary.opacity(VisualOpacity.light) : Color.accentColor, in: .circle)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.headline)

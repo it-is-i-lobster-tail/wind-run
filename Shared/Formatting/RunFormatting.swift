@@ -283,6 +283,19 @@ enum RunFormat {
         return "\(date.formatted(day)) at \(startTime(date, in: zone, here: here))"
     }
 
+    /// A run page's title: "Nov 27 at 7:04 AM" for this year's runs and "Nov 27, 2025 at 7:04 AM" for older
+    /// ones, short enough to fit beside the page's buttons with the time whole.
+    static func titleDateAndTime(_ date: Date, in zone: TimeZone?, here: TimeZone = .current, now: Date = .now) -> String {
+        var calendar = Calendar.current
+        calendar.timeZone = zone ?? here
+        guard calendar.isDate(date, equalTo: now, toGranularity: .year) else {
+            return startDateAndTime(date, in: zone, here: here)
+        }
+        var day = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        day.timeZone = zone ?? here
+        return "\(date.formatted(day)) at \(startTime(date, in: zone, here: here))"
+    }
+
     static func day(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
         if calendar.isDate(date, inSameDayAs: now) { return "Today" }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {

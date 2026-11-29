@@ -9,20 +9,26 @@ import SwiftUI
 
 struct PersonalizationSettingsView: View {
     @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @AppStorage(WorkoutSearchSession.toolSearchKey) private var toolSearch = false
 
-    @AppStorage(WorkoutSearchFeedback.enabledKey) private var feedbackEnabled = false
-    @State private var confirmClear = false
-    @State private var clearFailed = false
+    private var unitPicker: some View {
+        Picker("Units", selection: $unit) {
+            ForEach(DistanceUnit.allCases) { unit in
+                Text("\(unit.systemName) (\(unit.symbol))").tag(unit)
+            }
+        }
+    }
 
     var body: some View {
         Form {
             Section {
-                Picker("Units", selection: $unit) {
-                    ForEach(DistanceUnit.allCases) { unit in
-                        Text("\(unit.systemName) (\(unit.symbol))").tag(unit)
-                    }
+                // At the accessibility text sizes a menu's value cuts to "Impe…l (mi)", so both show as rows.
+                if dynamicTypeSize.isAccessibilitySize {
+                    unitPicker.pickerStyle(.inline).labelsHidden()
+                } else {
+                    unitPicker
                 }
             } header: {
                 Text("Units")
@@ -44,21 +50,6 @@ struct PersonalizationSettingsView: View {
                 Text("Workout history")
             } footer: {
                 Text("On supported devices, submitting a search can use the on-device model. Standard search is available on every device.")
-            }
-
-            Section {
-                Toggle("Label empty searches", isOn: $feedbackEnabled)
-                Button("Delete saved search feedback", role: .destructive) { confirmClear = true }
-                    .confirmationDialog("Delete saved search feedback?", isPresented: $confirmClear) {
-                        Button("Delete feedback", role: .destructive) {
-                            do { try WorkoutSearchFeedback.clear() } catch { clearFailed = true }
-                        }
-                    }
-                    .alert("Could not delete feedback", isPresented: $clearFailed) { Button("OK") {} }
-            } header: {
-                Text("Beta search feedback")
-            } footer: {
-                Text("When you label a search, its wording, date and your answer are saved on this device. Open Search history to compare the results.")
             }
 
             PaceCalloutSection()

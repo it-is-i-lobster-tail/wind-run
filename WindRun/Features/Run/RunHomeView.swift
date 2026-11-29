@@ -76,6 +76,9 @@ struct RunHomeView: View {
             .navigationDestination(for: SensorCheckRoute.self) { _ in
                 SensorCheckView()
             }
+            .navigationDestination(for: TrendsRoute.self) { _ in
+                ProgressHomeView()
+            }
         }
         // Checked again on coming back from the Settings app, and never in the background.
         .onChange(of: scenePhase) { _, phase in
@@ -126,8 +129,18 @@ struct RunHomeView: View {
             )
         } else {
             LazyVStack(alignment: .leading, spacing: LayoutMetrics.compactSpacing) {
-                Text("Your workouts")
-                    .font(.title3.weight(.semibold))
+                // "History", not "Your workouts", which is what the Workout tab calls the workouts you've saved.
+                HStack(alignment: .firstTextBaseline) {
+                    Text("History")
+                        .font(.title3.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    NavigationLink(value: TrendsRoute()) {
+                        Label("Trends", systemImage: "chart.bar.xaxis")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .simultaneousGesture(TapGesture().onEnded { Trace.tap("Run", "Trends") })
+                }
                 ForEach(RunMonth.months(of: finishedRuns)) { month in
                     Section {
                         ForEach(month.runs) { run in
@@ -183,6 +196,9 @@ struct RunHomeView: View {
         return true
     }
 }
+
+/// Workout trends: weekly distance and comparisons, also under Search history on the Map.
+struct TrendsRoute: Hashable {}
 
 /// "Start Run", and beside it today's workout from the coach when there's a plan.
 private struct StartButtons: View {
@@ -279,7 +295,15 @@ struct StartBubble: View {
     var hint: String?
     let action: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Bigger at the accessibility text sizes, so "Start Run" fits whole rather than as "Start…".
+    private var diameter: CGFloat {
+        dynamicTypeSize.isAccessibilitySize ? min(size * 1.5, 270) : size
+    }
+
     var body: some View {
+        let size = diameter
         VStack(spacing: LayoutMetrics.compactSpacing) {
             Button {
                 Trace.tap("Start button", title)
@@ -290,9 +314,11 @@ struct StartBubble: View {
                         .font(.system(size: size * 0.24, weight: .semibold))
                     Text(title)
                         .font(.title3.weight(.semibold))
+                        // The circle can only grow so far, so the words stop growing first.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
-                        .minimumScaleFactor(0.6)
+                        .minimumScaleFactor(0.5)
                 }
                 .foregroundStyle(isProminent ? Color.onAccent : Color.primary)
                 .padding(LayoutMetrics.sectionSpacing)
@@ -322,7 +348,10 @@ struct StartBubble: View {
                     }
                 }
                 .multilineTextAlignment(.center)
-                .frame(width: size)
+                // At the accessibility sizes the buttons stack, so the caption can use the screen's width
+                // rather than breaking "Tomorrow" over three lines under the circle.
+                .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : size)
+                .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil)
                 .accessibilityHidden(true)
             }
         }

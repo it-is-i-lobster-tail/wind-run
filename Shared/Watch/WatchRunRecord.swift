@@ -65,6 +65,8 @@ struct WatchRunRecord: Codable, Hashable {
     var sensorReport: Data? = nil
     /// The time zone the run started in, such as "America/Los_Angeles". Nil from a watch app that didn't send it.
     var timeZone: String? = nil
+    /// The PowerJack Run the watch run was started from. Nil from a watch app that didn't send it.
+    var powerJackRunID: UUID? = nil
 }
 
 extension WatchRunRecord {
@@ -108,7 +110,8 @@ extension WatchRunRecord {
             activeCalories: run.activeCalories,
             healthWorkoutID: run.healthWorkoutID,
             sensorReport: run.sensorReportDataValue,
-            timeZone: run.timeZoneIdentifierValue
+            timeZone: run.timeZoneIdentifierValue,
+            powerJackRunID: run.powerJackRunIDValue
         )
     }
 
@@ -193,6 +196,7 @@ extension WatchRunRecord {
         run.stepCountDataValue = stepCounts
         run.altitudeDataValue = altitude
         run.sensorReportDataValue = sensorReport
+        run.powerJackRunIDValue = powerJackRunID
 
         var sessionMatched = false
         var stepsMatched = false

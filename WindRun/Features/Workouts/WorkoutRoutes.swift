@@ -58,4 +58,17 @@ enum WorkoutRoute: Hashable {
     case displays
     /// Pick what one saved display shows.
     case editDisplay(UUID)
+    /// "When you're ready" for a run PowerJack handed over, by its entry id.
+    case powerJack(UUID)
+}
+
+extension PowerJackRun {
+    /// What a plain PowerJack Run starts: a timed run, a distance run, or a run until the runner finishes.
+    var ready: ReadyWorkout {
+        switch goal {
+        case .time(let seconds): .time(name: title, seconds: seconds)
+        case .distance(let meters): .distance(name: title, meters: meters)
+        case nil: .free(name: title)
+        }
+    }
 }

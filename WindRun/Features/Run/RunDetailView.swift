@@ -246,7 +246,7 @@ struct RunDetailView: View {
                         .overlay(alignment: .topTrailing) { weatherPill }
 
                     if run.status == .complete, run.startDate >= RunWeather.earliestHistory {
-                        RunWeatherOffer(screen: screen)
+                        RunWeatherOffer(screen: screen, hasWeather: run.weather != nil)
                     }
                 }
 
@@ -326,8 +326,14 @@ struct RunDetailView: View {
         .defaultScrollAnchor(demoAnchor)
         .defaultScrollAnchor(demoAnchor, for: .sizeChanges)
         .onGeometryChange(for: Bool.self) { $0.size.width >= 580 } action: { wideToolbar = $0 }
-        .navigationTitle(RunFormat.startDateAndTime(run.startDate, in: run.recordedTimeZone))
+        .navigationTitle(RunFormat.titleDateAndTime(run.startDate, in: run.recordedTimeZone))
         .navigationBarTitleDisplayMode(.inline)
+        // Straight after a run PowerJack handed over, a way back to the workout.
+        .safeAreaInset(edge: .bottom) {
+            if done != nil, let id = run.powerJackRunIDValue {
+                BackToPowerJackButton(entryID: id, screen: screen)
+            }
+        }
         .traceScreen(screen)
         // Turned sideways, the charts get the whole width of the screen.
         .allowsLandscape()
@@ -972,5 +978,27 @@ private struct RunSensorsSection: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { now = .current() }
         }
+    }
+}
+
+/// Opens PowerJack, which picks up the run's time and distance and moves on to the next exercise.
+private struct BackToPowerJackButton: View {
+    @Environment(\.openURL) private var openURL
+    let entryID: UUID
+    let screen: String
+
+    var body: some View {
+        Button {
+            Trace.tap(screen, "Back to PowerJack")
+            openURL(PowerJackRun.powerJackURL(id: entryID))
+        } label: {
+            Label("Back to PowerJack", systemImage: "arrow.uturn.backward")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+        }
+        .buttonStyle(.glassProminent)
+        .padding(.horizontal)
+        .padding(.bottom, 8)
     }
 }

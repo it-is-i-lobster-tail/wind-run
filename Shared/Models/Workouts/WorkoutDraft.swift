@@ -357,8 +357,11 @@ struct WorkoutDraft: Equatable {
             // The copy takes the original's place in the list, which puts the last one run first: it starts
             // from the original's last run rather than sinking to when the original was made.
             plan = IntervalPlan(name: name, createdDate: original?.lastUsed ?? .now, isCustom: true)
+            // The copy is still the same workout to PowerJack.
+            plan.planIDValue = original?.planIDValue
             context.insert(plan)
         }
+        if plan.planIDValue == nil { plan.planIDValue = UUID() }
         plan.workoutTypeValue = sport.rawValue
         var route = waypointRoute
         route?.name = name

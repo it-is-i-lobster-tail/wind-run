@@ -20,6 +20,9 @@ struct HealthSyncSection: View {
         Section {
             Toggle("Save workouts to Health", isOn: $savesToHealth)
                 .disabled(!health.isAvailable)
+            if savesToHealth, access == .denied {
+                HealthBlockedRow(what: "Workouts aren't being saved", screen: "Health & Motion")
+            }
         } header: {
             Text("Apple Health")
         } footer: {
@@ -45,9 +48,9 @@ struct HealthSyncSection: View {
         }
         if access == .denied {
             #if os(watchOS)
-            return "Wind Run isn't allowed to save to Health. On your iPhone, open Settings > Privacy & Security > Health > Wind Run and allow Workouts, then turn this on."
+            return "To save workouts, on your iPhone open Settings > Privacy & Security > Health > Wind Run and allow Workouts."
             #else
-            return "Wind Run isn't allowed to save to Health. Allow it in Settings > Privacy & Security > Health > Wind Run, then turn this on."
+            return "To save workouts, open Settings > Privacy & Security > Health > Wind Run and allow Workouts."
             #endif
         }
         #if os(watchOS)
