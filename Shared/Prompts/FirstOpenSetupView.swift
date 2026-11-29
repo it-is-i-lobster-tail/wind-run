@@ -19,8 +19,9 @@ struct FirstOpenSetupView: View {
     @Environment(\.requestAgeRange) private var requestAgeRange
     /// Apple's age sheet, asked before Continue or Not Now goes on.
     @State private var ageAsk = AgeAsk()
-    /// Continue or Not Now, waiting on the age, so "I'm 18 or Older" can carry on with it.
-    @State private var afterAge: (@MainActor () async -> Void)?
+    /// Whether Apple says an age law applies here, so the age line shows. Hidden until Apple answers, since most
+    /// places have none.
+    @State private var showsAge = false
     #endif
 
     var body: some View {
@@ -46,7 +47,8 @@ struct FirstOpenSetupView: View {
             }
 
             #if os(iOS)
-            // Continue and Not Now both ask Apple first, so nobody under 18 gets past this page.
+            // Continue and Not Now both check first, so nobody under 18 gets past this page where a law applies.
+            if showsAge {
             Section {
                 HStack(alignment: .top, spacing: 12) {
                     icon("person.crop.circle.badge.checkmark", color: .accentColor)
@@ -60,11 +62,11 @@ struct FirstOpenSetupView: View {
             } header: {
                 Text("Age")
             } footer: {
-                AgeAskFooter(ask: ageAsk) {
-                    guard let afterAge else { return }
-                    self.afterAge = nil
-                    Task { await afterAge() }
+                if let text = ageAsk.problemText {
+                    Text(text)
+                        .foregroundStyle(.red)
                 }
+            }
             }
 
             Section("Units") {
@@ -181,6 +183,9 @@ struct FirstOpenSetupView: View {
         }
         #endif
         .disabled(queue.isAccepting || isCheckingAge)
+        #if os(iOS)
+        .task { showsAge = AgeCheck.mustAsk(lawApplies: await AgeCheck.lawApplies()) }
+        #endif
     }
 
     private var buttons: some View {
@@ -204,15 +209,10 @@ struct FirstOpenSetupView: View {
     }
 
     /// Asks Apple whether the person is 18 or older, unless this iPhone already knows, then does `next`. Under 18,
-    /// the app closes behind this page and the age page takes its place. Not shared, `next` waits for
-    /// "I'm 18 or Older" where that's offered.
+    /// the app closes behind this page and the age page takes its place. Where no law applies, nothing is asked.
     private func afterConfirmingAge(_ next: @escaping @MainActor () async -> Void) async {
         #if os(iOS)
-        afterAge = nil
-        guard await ageAsk.confirm(requestAgeRange) else {
-            afterAge = next
-            return
-        }
+        guard await ageAsk.confirm(requestAgeRange) else { return }
         #endif
         await next()
     }
