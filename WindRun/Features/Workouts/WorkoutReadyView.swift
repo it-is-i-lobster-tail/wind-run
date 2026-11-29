@@ -70,12 +70,22 @@ struct WorkoutReadyView: View {
     let unit: DistanceUnit
     let start: () -> Void
 
+    /// What an open run's page says under its name.
+    static func openCaption(_ sport: WorkoutSport) -> String {
+        switch sport {
+        case .running: "Just run. Finish when you're done."
+        // Said before the start, since the runner can't change the belt's numbers to match later.
+        case .treadmill: "No GPS. Distance comes from your steps, so keep your phone on you or wear your watch."
+        default: "\(sport.noun.capitalized) until you’re ready to finish."
+        }
+    }
+
     var body: some View {
         Group {
             switch ready {
             // The built-in runs and the coach's have no editor, so they pick their display here.
             case .free(let name, let sport):
-                WorkoutReadyPage(title: name, caption: sport != .running ? "\(sport.noun.capitalized) until you’re ready to finish." : "Just run. Finish when you're done.", sport: sport, start: start) {
+                WorkoutReadyPage(title: name, caption: Self.openCaption(sport), sport: sport, start: start) {
                     DisplayChoiceRow(kind: sport.openDisplayKind)
                 }
             case .distance(let name, let meters):

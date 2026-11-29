@@ -261,7 +261,7 @@ struct RunDetailView: View {
                         .frame(maxWidth: .infinity, minHeight: 120)
                 }
 
-                if run.sport == .running, coachPlan != nil, run.status == .complete {
+                if run.sport.isRun, coachPlan != nil, run.status == .complete {
                     Button("Report injury", systemImage: "bandage") {
                         Trace.tap(screen, "Report injury")
                         isReportingInjury = true
@@ -589,7 +589,7 @@ struct RunDetailView: View {
         if syncsWithICloud {
             lines.append("It's also deleted from iCloud and your other devices.")
         }
-        if run.sport == .running, coachPlan != nil {
+        if run.sport.isRun, coachPlan != nil {
             lines.append("Your coach will plan as if you hadn't run it.")
         }
         if run.healthWorkoutID != nil, !canDeleteFromHealth {

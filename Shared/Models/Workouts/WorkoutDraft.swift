@@ -117,6 +117,19 @@ struct WorkoutDraft: Equatable {
     }
 
     var hasPinnedPhase: Bool { !waypointPoints.isEmpty }
+    /// Whether any part ends at a waypoint, pinned yet or not, or the workout follows waypoint legs. A treadmill
+    /// workout can't: waypoints need GPS.
+    var usesWaypoints: Bool {
+        func isWaypoint(_ goal: IntervalGoal?) -> Bool {
+            if case .waypoint = goal { return true }
+            return false
+        }
+        if waypointRoute != nil || isWaypoint(warmup) || isWaypoint(cooldown) { return true }
+        switch main {
+        case .waypoint, .waypointIntervals: return true
+        default: return false
+        }
+    }
     var waypointRoute: WaypointWorkout?
     var suggestedName: String { "My New \(sport.noun.capitalized)" }
 

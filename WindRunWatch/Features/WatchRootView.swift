@@ -109,6 +109,11 @@ struct WatchRootView: View {
                     }
                     .accessibilityHint("Starts a free run immediately")
 
+                    Button { startRun(sport: .treadmill) } label: {
+                        WatchWorkoutLabel(title: WorkoutChoice.treadmill.name, symbol: WorkoutChoice.treadmill.systemImage, actionSymbol: "play.fill")
+                    }
+                    .accessibilityHint("Starts a treadmill run immediately. Distance comes from your steps.")
+
                     Button { startRun(sport: .cycling) } label: {
                         WatchWorkoutLabel(title: WorkoutChoice.cycling.name, symbol: WorkoutChoice.cycling.systemImage, actionSymbol: "play.fill")
                     }

@@ -198,7 +198,7 @@ final class IntervalWorkoutTests {
     @Test func catalogContainsRenderableSymbolsAndLegacyEmojiRevertToAutomatic() {
         let ids = WorkoutSymbolGroup.all.flatMap(\.symbols)
         #expect(ids.count == Set(ids).count)
-        #expect(ids.count == 608)
+        #expect(ids.count == 603)
         #expect(!ids.contains("bicycle.circle.fill"))
         #expect(WorkoutIcon.supported("bicycle.circle.fill") == "bicycle.circle.fill")
         for name in ["Fast", "FAST!", "Fast Run", "cheta"] {

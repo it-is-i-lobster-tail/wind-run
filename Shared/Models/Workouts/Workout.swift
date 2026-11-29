@@ -39,7 +39,7 @@ enum WorkoutType: String, Codable, CaseIterable, Identifiable {
         case .time: "Timed \(sport.noun)"
         case .intervals: "Intervals"
         case .waypoint: "Waypoint"
-        case .free: "Open \(sport.noun)"
+        case .free: sport == .treadmill ? "Treadmill run" : "Open \(sport.noun)"
         }
     }
 

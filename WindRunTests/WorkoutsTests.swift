@@ -13,8 +13,8 @@ import Testing
 @MainActor
 struct WorkoutsTests {
     @Test func theBuiltInWorkoutsAreDistanceTimeThenFree() {
-        #expect(WorkoutChoice.builtIn.map(\.name) == ["Distance Run", "Timed Run", "Free Run", "Cycling", "Hike"])
-        #expect(WorkoutChoice.builtIn.map(\.type) == [.distance, .time, .free, .free, .free])
+        #expect(WorkoutChoice.builtIn.map(\.name) == ["Distance Run", "Timed Run", "Free Run", "Treadmill", "Cycling", "Hike"])
+        #expect(WorkoutChoice.builtIn.map(\.type) == [.distance, .time, .free, .free, .free, .free])
     }
 
     @Test func hikeHasATrailDisplayAndKeepsCustomDisplayChoices() {

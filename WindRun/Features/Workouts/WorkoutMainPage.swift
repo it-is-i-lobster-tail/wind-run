@@ -113,7 +113,8 @@ struct WorkoutMainPage: View {
                         Text("Free").tag(WorkoutType.free)
                         Text("Intervals").tag(WorkoutType.intervals)
                         Text("Time").tag(WorkoutType.time)
-                        Text("Waypoint").tag(WorkoutType.waypoint)
+                        // Waypoints need GPS, which a treadmill run doesn't use.
+                        if sport.usesGPS { Text("Waypoint").tag(WorkoutType.waypoint) }
                     }
                     .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)
@@ -152,7 +153,7 @@ struct WorkoutMainPage: View {
                         Picker("Intervals by", selection: $intervals.kind.traced("Main workout", "Intervals by") { $0.rawValue }) {
                             Text("Time").tag(IntervalSetEntry.Kind.time)
                             Text("Distance").tag(IntervalSetEntry.Kind.distance)
-                            Text("Waypoint").tag(IntervalSetEntry.Kind.waypoint)
+                            if sport.usesGPS { Text("Waypoint").tag(IntervalSetEntry.Kind.waypoint) }
                         }
                         .pickerStyle(.segmented)
                         .listRowBackground(Color.clear)

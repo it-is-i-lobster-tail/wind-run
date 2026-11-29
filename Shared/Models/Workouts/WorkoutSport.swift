@@ -5,6 +5,8 @@ nonisolated enum WorkoutSport: String, CaseIterable, Identifiable, Codable {
     case running
     case cycling
     case hiking
+    /// A run on a treadmill: running indoors, with no GPS. Distance comes from footsteps.
+    case treadmill
 
     var id: Self { self }
 
@@ -17,6 +19,7 @@ nonisolated enum WorkoutSport: String, CaseIterable, Identifiable, Codable {
         case .running: "Running"
         case .cycling: "Cycling"
         case .hiking: "Hiking"
+        case .treadmill: "Treadmill"
         }
     }
 
@@ -25,6 +28,7 @@ nonisolated enum WorkoutSport: String, CaseIterable, Identifiable, Codable {
         case .running: "run"
         case .cycling: "ride"
         case .hiking: "hike"
+        case .treadmill: "run"
         }
     }
 
@@ -33,6 +37,7 @@ nonisolated enum WorkoutSport: String, CaseIterable, Identifiable, Codable {
         case .running: .free
         case .cycling: .cycling
         case .hiking: .hike
+        case .treadmill: .treadmill
         }
     }
 
@@ -45,6 +50,24 @@ nonisolated enum WorkoutSport: String, CaseIterable, Identifiable, Codable {
         case .running: "figure.run"
         case .cycling: "figure.outdoor.cycle"
         case .hiking: "figure.hiking"
+        case .treadmill: Self.treadmillSymbol
         }
     }
+
+    /// The treadmill's own symbol. Only treadmill workouts show it: the icon picker and the automatic match
+    /// from a workout's name leave out every treadmill symbol, so it always means a treadmill run.
+    static let treadmillSymbol = "figure.run.treadmill"
+
+    /// Every treadmill symbol, kept out of the icon picker and the name match.
+    static let treadmillSymbols: Set<String> = [
+        "figure.run.treadmill", "figure.run.treadmill.circle", "figure.run.treadmill.circle.fill",
+        "figure.walk.treadmill", "figure.walk.treadmill.circle", "figure.walk.treadmill.circle.fill",
+    ]
+
+    /// Whether the run follows GPS. A treadmill run stays in one place, so it measures its distance from
+    /// footsteps and has no route, map or climb.
+    var usesGPS: Bool { self != .treadmill }
+
+    /// Whether this is running, outdoors or on a treadmill: what the coach counts, and what reads as a run.
+    var isRun: Bool { self == .running || self == .treadmill }
 }

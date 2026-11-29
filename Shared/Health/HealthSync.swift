@@ -316,7 +316,7 @@ final class HealthSync {
         }
     }
 
-    /// Writes one outdoor workout with its distance, pauses and route. Returns the workout's ID.
+    /// Writes one workout with its distance, pauses and route. Returns the workout's ID.
     private func save(_ workout: HealthWorkout) async throws -> UUID {
         let configuration = workout.sport.healthConfiguration
         let distanceType = workout.sport.healthDistanceType
@@ -362,7 +362,7 @@ final class HealthSync {
             try await builder.addWorkoutEvents(events)
         }
 
-        var metadata: [String: Any] = [HKMetadataKeyIndoorWorkout: false]
+        var metadata: [String: Any] = [HKMetadataKeyIndoorWorkout: !workout.sport.usesGPS]
         // Health shows the start in the zone it ran in, as it does for Apple's own workouts.
         if let timeZone = workout.timeZone { metadata[HKMetadataKeyTimeZone] = timeZone.identifier }
         try await builder.addMetadata(metadata)
@@ -400,9 +400,21 @@ extension WorkoutSport {
         case .running: .running
         case .cycling: .cycling
         case .hiking: .hiking
+        case .treadmill: .running
         }
-        configuration.locationType = .outdoor
+        // A treadmill run is an indoor run to Health: it measures distance from the runner's motion, not GPS.
+        configuration.locationType = usesGPS ? .outdoor : .indoor
         return configuration
+    }
+
+    /// The sport a workout session's configuration stands for.
+    init(_ configuration: HKWorkoutConfiguration) {
+        self = switch configuration.activityType {
+        case .cycling: .cycling
+        case .hiking: .hiking
+        case .running where configuration.locationType == .indoor: .treadmill
+        default: .running
+        }
     }
 
     var healthDistanceType: HKQuantityType {

@@ -27,6 +27,8 @@ nonisolated struct DistanceEstimator {
     static let appleMethod = "apple-workout"
     /// Apple's workout distance until GPS found its first fix, then this estimator from there.
     static let appleThenTrackMethod = "apple-then-smoothed-track-v1"
+    /// A treadmill run: the pedometer's distance for the steps taken while running, with no GPS.
+    static let stepsMethod = "pedometer-steps-v1"
     /// The earlier way: each fix's reported speed times the seconds since the last. It read short, so runs
     /// measured this way are measured again (`DistanceRemeasure`).
     static let speedMethod = "speed-v1"

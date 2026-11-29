@@ -53,6 +53,7 @@ nonisolated struct DisplayLibrary: Equatable, Sendable {
         case .running: nil
         case .cycling: .cycling
         case .hiking: .hike
+        case .treadmill: .treadmill
         }
     }
 
@@ -216,6 +217,7 @@ nonisolated enum DisplayRunKind: String, CaseIterable, Identifiable, Sendable {
     case free
     case cycling
     case hike
+    case treadmill
     case distance
     case timed
     case coach
@@ -227,6 +229,7 @@ nonisolated enum DisplayRunKind: String, CaseIterable, Identifiable, Sendable {
         case .free: "Free Run"
         case .cycling: "Cycling"
         case .hike: "Hike"
+        case .treadmill: "Treadmill"
         case .distance: "Distance Run"
         case .timed: "Timed Run"
         case .coach: "Coach's Workout"
@@ -239,6 +242,7 @@ nonisolated enum DisplayRunKind: String, CaseIterable, Identifiable, Sendable {
         case .free: "displayScreenFree"
         case .cycling: "displayScreenCycling"
         case .hike: "displayScreenHike"
+        case .treadmill: "displayScreenTreadmill"
         case .distance: "displayScreenDistance"
         case .timed: "displayScreenTimed"
         case .coach: "displayScreenCoach"

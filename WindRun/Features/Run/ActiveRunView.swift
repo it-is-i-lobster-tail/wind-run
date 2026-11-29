@@ -200,6 +200,7 @@ struct ActiveRunView: View {
             locationApproximate: recorder.locationApproximate,
             status: run.status,
             gps: recorder.gpsSignal(at: date),
+            noStepDistance: recorder.hasNoStepDistance,
             heartRateStopped: recorder.heartRateStopped,
             heartRateBlocked: recorder.heartRateBlocked,
             heartRateSilent: recorder.heartRateSilent(at: date),
@@ -221,6 +222,7 @@ struct ActiveRunView: View {
         locationApproximate: Bool,
         status: RunStatus,
         gps: @autoclosure () -> GPSSignal,
+        noStepDistance: Bool = false,
         heartRateStopped: Bool,
         heartRateBlocked: HeartRateBlock? = nil,
         heartRateSilent: Bool = false,
@@ -237,6 +239,9 @@ struct ActiveRunView: View {
             case .weak: notices.append(.weakGPS)
             case .good: break
             }
+        }
+        if noStepDistance {
+            notices.append(.noStepCounter)
         }
         if heartRateStopped {
             notices.append(.heartRateStopped)
@@ -403,6 +408,7 @@ enum RunNotice: String, Identifiable, Equatable {
     case heartRateHealthOff
     case heartRateCouldNotStart
     case noHeartRate
+    case noStepCounter
     case goalReached
 
     var id: Self { self }
@@ -417,6 +423,7 @@ enum RunNotice: String, Identifiable, Equatable {
         case .heartRateHealthOff: "No heart rate: Health doesn't let Wind Run record workouts. Allow it in the Health app, in its settings for Wind Run."
         case .heartRateCouldNotStart: "Heart rate couldn't start for this run."
         case .noHeartRate: "No heart rate coming in. Check your AirPods are in, or your watch or strap is on."
+        case .noStepCounter: "Motion & Fitness is off, so this treadmill run can't count steps for distance."
         case .goalReached: "Goal reached. Finish when you're ready."
         }
     }
@@ -426,6 +433,7 @@ enum RunNotice: String, Identifiable, Equatable {
         case .locationOff, .preciseLocationOff: "location.slash.fill"
         case .findingGPS, .weakGPS: "location"
         case .heartRateStopped, .heartRateHealthOff, .heartRateCouldNotStart, .noHeartRate: "heart.slash"
+        case .noStepCounter: "shoeprints.fill"
         case .goalReached: "checkmark.circle.fill"
         }
     }
@@ -437,7 +445,7 @@ enum RunNotice: String, Identifiable, Equatable {
 
     /// Distance can't be measured at all this run until it's fixed in Settings.
     var meansNoDistance: Bool {
-        self == .locationOff || self == .preciseLocationOff
+        self == .locationOff || self == .preciseLocationOff || self == .noStepCounter
     }
 }
 
