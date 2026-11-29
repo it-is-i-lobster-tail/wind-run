@@ -89,7 +89,7 @@ struct AgeCheckView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: Self.spacing) {
-                Image(systemName: "person.crop.circle.badge.checkmark")
+                Image(systemName: Self.isClosed(gate) ? "lock.fill" : "person.crop.circle.badge.checkmark")
                     .font(Self.iconFont)
                     .foregroundStyle(.tint)
                     .accessibilityHidden(true)
@@ -154,6 +154,11 @@ struct AgeCheckView: View {
         #else
         "Open Wind Run on your iPhone to confirm you're 18 or older."
         #endif
+    }
+
+    /// Under 18 or not shared: a lock rather than a tick.
+    private static func isClosed(_ gate: AgeCheck.Gate) -> Bool {
+        gate == .minor || gate == .notShared
     }
 
     #if os(iOS)
