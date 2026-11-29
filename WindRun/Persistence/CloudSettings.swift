@@ -65,6 +65,7 @@ final class CloudSettings {
         DisplayScreen.storageKey,
         DisplayLibrary.screensKey,
         DisplayLibrary.defaultKey,
+        TreadmillDistanceCheck.storageKey,
     ] + DisplayRunKind.storageKeys + PaceCalloutSettings.syncedKeys + ExportPrivacy.syncedKeys + RunWeatherFetcher.syncedKeys
     /// Settings sit under their own prefix in iCloud, so nothing else there is taken for one.
     static let cloudPrefix = "settings."

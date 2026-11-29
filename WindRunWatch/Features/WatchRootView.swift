@@ -38,6 +38,10 @@ struct WatchRootView: View {
     @State private var powerJackRuns: [PowerJackRun] = []
 
     @State private var recorder: RunRecorder?
+    /// A treadmill run just finished, waiting for the run screen to close before its distance is asked for.
+    @State private var finishedTreadmillRun: Run?
+    /// The treadmill run whose distance is being asked for.
+    @State private var treadmillRun: Run?
     @State private var path: [WatchRoute] = []
     /// True at launch while a run the app was closed in waits to carry on with its workout session.
     @State private var isPickingUpRun = RunRecovery.recordingRunID() != nil
@@ -192,10 +196,19 @@ struct WatchRootView: View {
             }
         }
         .disabled(isPickingUpRun || isAskingHealth)
-        .fullScreenCover(isPresented: isRecording, onDismiss: { path.removeAll() }) {
+        .fullScreenCover(isPresented: isRecording, onDismiss: {
+            path.removeAll()
+            treadmillRun = finishedTreadmillRun
+            finishedTreadmillRun = nil
+        }) {
             if let recorder {
-                WatchActiveRunView(recorder: recorder)
+                WatchActiveRunView(recorder: recorder) { finishedTreadmillRun = $0 }
             }
+        }
+        // A treadmill run just finished: its distance is checked against the treadmill's, then it goes to the iPhone.
+        .sheet(item: $treadmillRun) { run in
+            WatchTreadmillDistanceView(run: run, unit: unit)
+                .interactiveDismissDisabled()
         }
         // First open: ask about settings that stay off until the runner says yes, like heart rate.
         .presentsPrompts()

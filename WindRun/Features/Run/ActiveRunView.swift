@@ -20,6 +20,9 @@ struct ActiveRunView: View {
     @State private var isConfirming = false
     /// Set on Finish: the run's summary takes over this screen until Done.
     @State private var isShowingSummary = false
+    /// Read once as the run finishes: a treadmill run asks for the treadmill's distance until three runs in a
+    /// row are close (`TreadmillDistanceCheck`).
+    @State private var asksTreadmillDistance = false
     /// The heart rate notice tapped, which opens Check Sensors over the run without stopping it.
     @State private var checkedNotice: RunNotice?
 
@@ -28,7 +31,7 @@ struct ActiveRunView: View {
             // Finished from the watch: the summary shows, as after Finish here.
             .onChange(of: recorder.run?.status) { _, status in
                 if status == .complete, !isShowingSummary {
-                    withAnimation(.snappy) { isShowingSummary = true }
+                    showSummary()
                 }
             }
     }
@@ -39,7 +42,7 @@ struct ActiveRunView: View {
                 RunDetailView(run: run, done: { dismiss() }, closeAfterDeletion: {
                     recorder.releaseCompletedRun()
                     dismiss()
-                })
+                }, asksTreadmillDistance: asksTreadmillDistance)
             }
             .transition(reduceMotion ? .opacity : .move(edge: .bottom))
         } else if let run = recorder.run {
@@ -359,6 +362,11 @@ struct ActiveRunView: View {
 
     private func finish() {
         recorder.finish()
+        showSummary()
+    }
+
+    private func showSummary() {
+        asksTreadmillDistance = recorder.run?.sport == .treadmill && TreadmillDistanceCheck.asks()
         withAnimation(.snappy) { isShowingSummary = true }
     }
 

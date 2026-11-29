@@ -67,6 +67,9 @@ struct WatchRunRecord: Codable, Hashable {
     var timeZone: String? = nil
     /// The PowerJack Run the watch run was started from. Nil from a watch app that didn't send it.
     var powerJackRunID: UUID? = nil
+    /// A treadmill run's distance from steps, when the runner typed in the treadmill's. Nil otherwise, and from
+    /// a watch app that didn't send it.
+    var stepMeters: Double? = nil
 }
 
 extension WatchRunRecord {
@@ -111,7 +114,8 @@ extension WatchRunRecord {
             healthWorkoutID: run.healthWorkoutID,
             sensorReport: run.sensorReportDataValue,
             timeZone: run.timeZoneIdentifierValue,
-            powerJackRunID: run.powerJackRunIDValue
+            powerJackRunID: run.powerJackRunIDValue,
+            stepMeters: run.stepDistanceMetersValue
         )
     }
 
@@ -149,6 +153,7 @@ extension WatchRunRecord {
         run.distanceMethodValue = distanceMethod
         run.gpsTrackMetersValue = gpsTrackMeters
         run.appleDistanceMetersValue = appleMeters
+        run.stepDistanceMetersValue = stepMeters
         run.goalMetersValue = goalMeters
         run.goalSecondsValue = goalSeconds
         run.healthWorkoutIDValue = healthWorkoutID

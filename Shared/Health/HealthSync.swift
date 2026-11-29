@@ -289,10 +289,12 @@ final class HealthSync {
 
     /// Deletes a workout Wind Run saved, with its distance and route. Health only lets an app delete what it
     /// saved itself, and only while writing workouts is allowed, so otherwise the workout stays there.
-    func deleteWorkout(_ id: UUID) async {
+    /// Returns whether it's gone.
+    @discardableResult
+    func deleteWorkout(_ id: UUID) async -> Bool {
         guard access == .allowed else {
             Logger.health.info("Writing to Health isn't allowed, so the run's workout stays there.")
-            return
+            return false
         }
         do {
             let descriptor = HKSampleQueryDescriptor(
@@ -302,7 +304,7 @@ final class HealthSync {
             // An app can always read back what it saved, even without permission to read.
             guard let workout = try await descriptor.result(for: store).first else {
                 Logger.health.info("The run's workout was already gone from Health.")
-                return
+                return true
             }
             // Deleting a workout leaves the samples saved with it, so they go first.
             let savedWithWorkout = HKQuery.predicateForObjects(from: workout)
@@ -311,8 +313,43 @@ final class HealthSync {
             }
             try await store.delete(workout)
             Logger.health.debug("Deleted the run's workout from Health")
+            return true
         } catch {
             Logger.health.error("Couldn't delete the run's workout from Health: \(error)")
+            return false
+        }
+    }
+
+    /// Waits, up to half a minute, for a save of this run that's under way.
+    func waitForSave(of run: Run) async {
+        let runID = run.runIDValue
+        for _ in 0..<60 {
+            guard saving.contains(runID) else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
+    /// Saves a run again after its distance changed, such as a treadmill run given the treadmill's distance:
+    /// the workout saved before is deleted, then the run is saved as it is now. Waits for a save still under
+    /// way first. When the old workout can't be deleted, such as one the watch saved, it stays as it was
+    /// rather than leaving two. Returns the work under way, so the watch can wait for it.
+    @discardableResult
+    func replaceWorkout(of run: Run, in context: ModelContext, defaults: UserDefaults = .standard) -> Task<Void, Never> {
+        return Task {
+            // The save from the finish is usually a moment from done.
+            await waitForSave(of: run)
+            // With saving to Health off since, what's there stays as it was.
+            guard !run.isGone, Self.isEnabled(in: defaults) else { return }
+            if let old = run.healthWorkoutID {
+                guard await deleteWorkout(old) else {
+                    Trace.log(.health, "Kept the old Health workout: couldn't delete it")
+                    return
+                }
+                run.healthWorkoutIDValue = nil
+                context.saveQuietly()
+                Trace.log(.health, "Replacing the Health workout")
+            }
+            await saveIfEnabled(run, in: context, defaults: defaults)?.value
         }
     }
 

@@ -55,6 +55,9 @@ final class Run {
     /// The distance Apple's workout session worked out for the run, in meters. Nil when no session ran
     /// (heart rate off, or Health not allowed) or it gave no distance.
     var appleDistanceMetersValue: Double?
+    /// A treadmill run's distance from steps, kept once the runner has typed in the treadmill's own distance,
+    /// which `distanceMetersValue` then holds. Nil for every other run, and until the distance is changed.
+    var stepDistanceMetersValue: Double?
     /// The devices that recorded the run and measured its heart rate, with their versions, as JSON
     /// (`RunDevices`). Nil for runs recorded before it was kept.
     var devicesDataValue: Data?
@@ -531,6 +534,23 @@ extension Run {
         guard !isFinished, meters.isFinite, meters >= 0 else { return }
         distanceMetersValue = max(distanceMetersValue, meters)
         distanceMethodValue = DistanceEstimator.stepsMethod
+    }
+
+    /// A treadmill run's distance from steps: what it measured, whatever the runner typed in since.
+    var treadmillEstimate: Double { stepDistanceMetersValue ?? distanceMetersValue }
+
+    /// Sets a finished treadmill run's distance to what the treadmill said. The distance from steps is kept
+    /// beside it, so the change can be compared and undone.
+    func setTreadmillDistance(_ meters: Double) {
+        guard status == .complete, !sport.usesGPS, meters.isFinite, meters >= 0 else { return }
+        let estimate = treadmillEstimate
+        if stepDistanceMetersValue == nil { stepDistanceMetersValue = distanceMetersValue }
+        distanceMetersValue = meters
+        if meters != estimate {
+            distanceMethodValue = DistanceEstimator.treadmillEnteredMethod
+        } else if distanceMethodValue == DistanceEstimator.treadmillEnteredMethod {
+            distanceMethodValue = DistanceEstimator.stepsMethod
+        }
     }
 
     /// True while there's no GPS fix yet, and the distance is Apple's.

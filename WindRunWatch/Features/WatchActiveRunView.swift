@@ -14,6 +14,9 @@ struct WatchActiveRunView: View {
     @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
 
     let recorder: RunRecorder
+    /// Asks for the treadmill's distance once the run screen has closed. It sends the run on to the iPhone
+    /// itself, after the answer.
+    var asksTreadmillDistance: ((Run) -> Void)?
     @State private var confirmsDiscard = false
 
     var body: some View {
@@ -87,11 +90,16 @@ struct WatchActiveRunView: View {
                     Button("Finish", systemImage: "flag.checkered") {
                         recorder.finish()
                         WKInterfaceDevice.current().play(.success)
-                        // Sent once Health has saved it, so the iPhone's copy knows its Health workout.
-                        let healthSave = recorder.healthSave
-                        Task {
-                            await healthSave?.value
-                            SettingsSync.shared.sendRun(run)
+                        if run.sport == .treadmill, TreadmillDistanceCheck.asks(), let asksTreadmillDistance {
+                            // Sent once the runner has answered, with the distance they gave.
+                            asksTreadmillDistance(run)
+                        } else {
+                            // Sent once Health has saved it, so the iPhone's copy knows its Health workout.
+                            let healthSave = recorder.healthSave
+                            Task {
+                                await healthSave?.value
+                                SettingsSync.shared.sendRun(run)
+                            }
                         }
                         dismiss()
                     }
