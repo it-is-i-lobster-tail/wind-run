@@ -16,7 +16,7 @@ nonisolated enum WorkoutSport: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .running: "Running"
         case .cycling: "Cycling"
-        case .hiking: "Hike"
+        case .hiking: "Hiking"
         }
     }
 

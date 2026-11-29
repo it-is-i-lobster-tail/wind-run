@@ -162,11 +162,14 @@ struct AppleWeatherCredit: View {
 /// Offers Weather for Runs once, on a finished run's page, until the runner answers.
 struct RunWeatherOffer: View {
     let screen: String
+    /// The run already has its weather, such as one from a device with Weather for Runs on, so the offer would
+    /// sit under the weather it offers.
+    var hasWeather = false
     @AppStorage(RunWeatherFetcher.enabledKey) private var isEnabled = false
     @AppStorage(RunWeatherFetcher.offerAnsweredKey) private var isAnswered = false
 
     var body: some View {
-        if !isEnabled && !isAnswered {
+        if !isEnabled && !isAnswered && !hasWeather {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Add Weather to Runs?", systemImage: "cloud.sun")
                     .font(.headline)

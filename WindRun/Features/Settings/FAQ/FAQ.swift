@@ -331,7 +331,7 @@ extension FAQ {
                 question: "How do I move to a new iPhone?",
                 answer: [
                     "Turn on iCloud Sync in Settings › Your Data. Your runs, routes, plans and settings are kept in your own private iCloud, so a new iPhone picks up where you left off. Only your Apple Account can read that copy.",
-                    "Turning iCloud Sync off deletes that copy. Your runs stay on your iPhone.",
+                    "Turning iCloud Sync off asks whether to delete that copy or keep it. Your runs stay on your iPhone.",
                 ]
             ),
             Entry(
