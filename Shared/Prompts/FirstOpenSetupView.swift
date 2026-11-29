@@ -4,9 +4,6 @@
 //
 
 import SwiftUI
-#if os(iOS)
-import DeclaredAgeRange
-#endif
 
 /// The first-open setup page: every first-open choice on one screen, with Continue and Not Now.
 struct FirstOpenSetupView: View {
@@ -16,12 +13,6 @@ struct FirstOpenSetupView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     #if os(iOS)
     @FocusState private var isTypingWeight: Bool
-    @Environment(\.requestAgeRange) private var requestAgeRange
-    /// Apple's age sheet, asked before Continue or Not Now goes on.
-    @State private var ageAsk = AgeAsk()
-    /// Whether Apple says an age law applies here, so the age line shows. Hidden until Apple answers, since most
-    /// places have none.
-    @State private var showsAge = false
     #endif
 
     var body: some View {
@@ -47,28 +38,6 @@ struct FirstOpenSetupView: View {
             }
 
             #if os(iOS)
-            // Continue and Not Now both check first, so nobody under 18 gets past this page where a law applies.
-            if showsAge {
-            Section {
-                HStack(alignment: .top, spacing: 12) {
-                    icon("person.crop.circle.badge.checkmark", color: .accentColor)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("18 and older")
-                        Text(AgeCheckView.askMessage)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                Text("Age")
-            } footer: {
-                if let text = ageAsk.problemText {
-                    Text(text)
-                        .foregroundStyle(.red)
-                }
-            }
-            }
-
             Section("Units") {
                 Picker("Units", selection: $setup.unit) {
                     ForEach(DistanceUnit.allCases) { unit in
@@ -182,21 +151,18 @@ struct FirstOpenSetupView: View {
             }
         }
         #endif
-        .disabled(queue.isAccepting || isCheckingAge)
-        #if os(iOS)
-        .task { showsAge = AgeCheck.mustAsk(lawApplies: await AgeCheck.lawApplies()) }
-        #endif
+        .disabled(queue.isAccepting)
     }
 
     private var buttons: some View {
         VStack(spacing: Self.buttonSpacing) {
-            PromptAcceptButton(title: "Continue", isAccepting: queue.isAccepting || isCheckingAge) {
-                Task { await afterConfirmingAge { await queue.accept(FirstOpenSetup.id) } }
+            PromptAcceptButton(title: "Continue", isAccepting: queue.isAccepting) {
+                Task { await queue.accept(FirstOpenSetup.id) }
             }
             .disabled(!setup.canContinue)
 
             Button {
-                Task { await afterConfirmingAge { queue.decline(FirstOpenSetup.id) } }
+                queue.decline(FirstOpenSetup.id)
             } label: {
                 Text("Not Now")
                     .frame(maxWidth: .infinity)
@@ -206,15 +172,6 @@ struct FirstOpenSetupView: View {
             .controlSize(.large)
             #endif
         }
-    }
-
-    /// Asks Apple whether the person is 18 or older, unless this iPhone already knows, then does `next`. Under 18,
-    /// the app closes behind this page and the age page takes its place. Where no law applies, nothing is asked.
-    private func afterConfirmingAge(_ next: @escaping @MainActor () async -> Void) async {
-        #if os(iOS)
-        guard await ageAsk.confirm(requestAgeRange) else { return }
-        #endif
-        await next()
     }
 
     /// A switch with a line saying what it does. At the accessibility text sizes the switch goes under the words
@@ -260,14 +217,6 @@ struct FirstOpenSetupView: View {
     }
 
     private static let weightRow = "weight"
-
-    private var isCheckingAge: Bool {
-        #if os(iOS)
-        ageAsk.isChecking
-        #else
-        false
-        #endif
-    }
 
     #if os(watchOS)
     private static let titleFont = Font.headline

@@ -8,7 +8,7 @@ import Foundation
 import Testing
 @testable import WindRun
 
-/// Wind Run asks Apple whether the person is 18 or older and keeps only the yes or no.
+/// Wind Run's age check: asked only where Apple says a law needs the age range, and the age only ever from Apple.
 @MainActor
 final class AgeCheckTests {
     private let suiteName = "AgeCheckTests-\(UUID().uuidString)"
@@ -22,80 +22,67 @@ final class AgeCheckTests {
         UserDefaults().removePersistentDomain(forName: suiteName)
     }
 
-    @Test("Asked about 18, Apple's two ranges are a yes and a no")
+    @Test("Asked only when Apple says both: eligible, and the age range is required")
+    func asksOnlyWhenBothSayYes() {
+        #expect(AgeCheck.lawApplies(eligible: true, requiresAgeRange: true))
+        #expect(!AgeCheck.lawApplies(eligible: true, requiresAgeRange: false))
+        #expect(!AgeCheck.lawApplies(eligible: false, requiresAgeRange: true))
+        #expect(!AgeCheck.lawApplies(eligible: false, requiresAgeRange: false))
+
+        #expect(AgeCheck.mustAsk(lawApplies: true))
+        #expect(!AgeCheck.mustAsk(lawApplies: false))
+        // An error or no answer in time lets the person in, checked again next launch.
+        #expect(!AgeCheck.mustAsk(lawApplies: nil))
+    }
+
+    @Test("Asked about 18, Apple's two ranges are a pass and under 18")
     func rangesAroundEighteen() {
         #expect(AgeCheck.answer(lowerBound: 18, upperBound: nil) == .adult)
         #expect(AgeCheck.answer(lowerBound: 21, upperBound: 25) == .adult)
         #expect(AgeCheck.answer(lowerBound: nil, upperBound: 17) == .minor)
         #expect(AgeCheck.answer(lowerBound: 13, upperBound: 17) == .minor)
-        #expect(AgeCheck.answer(lowerBound: nil, upperBound: nil) == .unavailable)
-        // A range that straddles 18 doesn't confirm an adult.
-        #expect(AgeCheck.answer(lowerBound: 16, upperBound: 20) == .unavailable)
-    }
-
-    @Test("Declining and Apple's errors aren't a yes")
-    func declinedAndErrors() {
+        // A range that doesn't say which side of 18 isn't a pass.
+        #expect(AgeCheck.answer(lowerBound: nil, upperBound: nil) == .failed)
+        #expect(AgeCheck.answer(lowerBound: 16, upperBound: 20) == .failed)
         #expect(AgeCheck.answer(for: AgeRangeService.Response.declinedSharing) == .declined)
-        #expect(AgeCheck.answer(for: AgeRangeService.Error.declinedOnboarding) == .declined)
-        #expect(AgeCheck.answer(for: AgeRangeService.Error.notAvailable) == .unavailable)
-        #expect(AgeCheck.answer(for: AgeRangeService.Error.invalidAccount) == .unavailable)
-        #expect(AgeCheck.answer(for: AgeRangeService.Error.network) == .failed)
-        #expect(AgeCheck.answer(for: AgeRangeService.Error.invalidRequest) == .failed)
-        #expect(AgeCheck.answer(for: CancellationError()) == .failed)
     }
 
-    @Test("Only a yes or a no is kept, and a later yes replaces a no")
-    func keepsYesOrNo() {
+    @Test("Under 18 has no way on; declining or an error has Try Again")
+    func gatesAfterAsking() {
+        #expect(AgeCheck.gate(after: .adult) == .open)
+        #expect(AgeCheck.gate(after: .minor) == .minor)
+        #expect(AgeCheck.gate(after: .declined) == .notShared)
+        #expect(AgeCheck.gate(after: .failed) == .notShared)
+    }
+
+    @Test("Only a pass is kept for good; under 18 and declining aren't kept, so the next launch asks again")
+    func keepsOnlyAPass() {
         #expect(AgeCheck.status(in: defaults) == nil)
-        #expect(AgeCheck.record(.declined, in: defaults) == nil)
-        #expect(AgeCheck.record(.failed, in: defaults) == nil)
+        AgeCheck.record(.minor, in: defaults)
+        AgeCheck.record(.declined, in: defaults)
+        AgeCheck.record(.failed, in: defaults)
         #expect(defaults.object(forKey: AgeCheck.storageKey) == nil)
 
-        AgeCheck.record(.minor, in: defaults)
-        #expect(AgeCheck.status(in: defaults) == .minor)
-        // Someone who turns 18 checks again.
         AgeCheck.record(.adult, in: defaults)
         #expect(AgeCheck.status(in: defaults) == .adult)
         // Only the word is stored, never an age.
         #expect(defaults.string(forKey: AgeCheck.storageKey) == "adult")
     }
 
-    @Test("Under 18 locks the app, and first open asks on the setup page")
-    func gates() {
-        #expect(AgeCheck.gate(for: .adult, setupPending: false) == .open)
-        #expect(AgeCheck.gate(for: .notRequired, setupPending: false) == .open)
-        #expect(AgeCheck.gate(for: .minor, setupPending: false) == .locked)
-        #expect(AgeCheck.gate(for: .minor, setupPending: true) == .locked)
-        #expect(AgeCheck.gate(for: nil, setupPending: true) == .open)
-        // Set up before the age check existed: the age page shows once.
-        #expect(AgeCheck.gate(for: nil, setupPending: false) == .ask)
-    }
-
-    @Test("Apple is asked unless it says no age law applies")
-    func asksWhereALawApplies() {
-        #expect(AgeCheck.mustAsk(lawApplies: true))
-        #expect(!AgeCheck.mustAsk(lawApplies: false))
-        // Apple couldn't say: asked, to be safe.
-        #expect(AgeCheck.mustAsk(lawApplies: nil))
-
+    @Test("\"Not needed\" opens the watch, goes once a law applies, and never replaces a pass")
+    func notRequired() {
         AgeCheck.markNotRequired(in: defaults)
         #expect(AgeCheck.status(in: defaults) == .notRequired)
-        #expect(AgeCheck.status(in: defaults)?.isAdult == true)
-        // Asked later, Apple's answer replaces it.
-        AgeCheck.record(.minor, in: defaults)
-        #expect(AgeCheck.status(in: defaults) == .minor)
+        AgeCheck.clearNotRequired(in: defaults)
+        #expect(AgeCheck.status(in: defaults) == nil)
+
+        AgeCheck.record(.adult, in: defaults)
+        AgeCheck.markNotRequired(in: defaults)
+        AgeCheck.clearNotRequired(in: defaults)
+        #expect(AgeCheck.status(in: defaults) == .adult)
     }
 
-    @Test("Setup is still to come until it, or one of the questions it replaced, is answered")
-    func setupPending() {
-        #expect(FirstOpenSetup.isPending(in: defaults))
-        defaults.set(["units"], forKey: PromptQueue.answeredKey)
-        #expect(!FirstOpenSetup.isPending(in: defaults))
-        defaults.set([FirstOpenSetup.id], forKey: PromptQueue.answeredKey)
-        #expect(!FirstOpenSetup.isPending(in: defaults))
-    }
-
-    @Test("The watch gets the answer with the synced settings, and iCloud doesn't")
+    @Test("The watch gets the outcome with the synced settings, and iCloud doesn't")
     func syncsToWatchOnly() {
         #expect(SettingsSync.keys.contains(AgeCheck.storageKey))
         #expect(!CloudSettings.keys.contains(AgeCheck.storageKey))

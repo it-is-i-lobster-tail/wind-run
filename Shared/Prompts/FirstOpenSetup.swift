@@ -82,11 +82,6 @@ final class FirstOpenSetup {
         PromptQueue.answeredIDs(in: defaults).isDisjoint(with: Self.replacedIDs)
     }
 
-    /// Whether the setup page is still to come on this device: not answered, and not set up before it existed.
-    static func isPending(in defaults: UserDefaults = .standard) -> Bool {
-        PromptQueue.answeredIDs(in: defaults).isDisjoint(with: replacedIDs.union([id]))
-    }
-
     /// Whether either Health switch is on, so the weight can come from Health.
     var usesHealth: Bool {
         offersHealth && (heartRate || saveRuns)
