@@ -114,6 +114,9 @@ enum WindRunSeed {
 
         context.insert(IntervalPlan.classicFiveByThree())
         intervalRun(in: context, start: Date.now.addingTimeInterval(-3_600))
+        #if DEBUG
+        if RunDetailDemo.showsTreadmillRun { treadmillRun(in: context, start: Date.now.addingTimeInterval(-1_800)) }
+        #endif
         // Workouts of the runner's own on the Workout page, one of each kind of main part.
         WorkoutDraft(name: "4 × 5 minutes", warmup: .time(10 * 60), main: .starter, cooldown: .time(10 * 60), displayScreenID: displays ? SampleDisplays.intervals.id : nil)
             .save(replacing: nil, in: context)
@@ -125,6 +128,27 @@ enum WindRunSeed {
             .save(replacing: nil, in: context)
         context.saveQuietly()
     }
+
+    #if DEBUG
+    /// A finished treadmill run of 8.05 km from steps in 42:30, with heart rate, for `-runDetailDemo treadmill`.
+    @discardableResult
+    static func treadmillRun(in context: ModelContext, start: Date) -> Run {
+        let run = Run(sport: .treadmill, startDate: start)
+        context.insert(run)
+        let duration: TimeInterval = 42 * 60 + 30
+        let samples = 40
+        for sample in 0...samples {
+            let fraction = Double(sample) / Double(samples)
+            run.record(HeartRateSample(
+                timestamp: start.addingTimeInterval(duration * fraction),
+                beatsPerMinute: 132 + 24 * fraction + 4 * sin(fraction * .pi * 5)
+            ))
+        }
+        run.recordStepDistance(8_050)
+        run.finish(at: start.addingTimeInterval(duration))
+        return run
+    }
+    #endif
 
     /// A finished interval run: open warm up, 4 × (4 min work, 1:30 recover), open cool down,
     /// around a hilly park loop, with heart rate that climbs in each rep and settles in each recovery,

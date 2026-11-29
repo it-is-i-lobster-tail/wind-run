@@ -16,7 +16,7 @@ Wind Run uses your location while you record a run, including with the screen lo
 
 ## Motion & Fitness
 
-If you allow Motion & Fitness, Wind Run counts your steps for cadence, notices when you stop for auto-pause, and reads the barometer to measure hills for climb and calories. These readings are kept with your runs on your device.
+If you allow Motion & Fitness, Wind Run counts your steps for cadence and, on a treadmill run, for distance, notices when you stop for auto-pause, and reads the barometer to measure hills for climb and calories. These readings are kept with your runs on your device.
 
 ## Apple Health
 

@@ -70,7 +70,6 @@ nonisolated struct WorkoutSymbolEntry: Identifiable {
         "figure.outdoor.cycle": ["cycling", "bike ride", "road bike", "mountain biking", "mountain bike", "biking", "bike", "ride"],
         "bicycle": ["bicycle"],
         "figure.indoor.cycle": ["indoor cycling", "stationary bike", "spin class", "spinning", "indoor bike"],
-        "figure.run.treadmill": ["treadmill run", "treadmill"],
         "figure.track.and.field": ["track and field", "track meet", "oval", "bell lap", "final lap", "back straight", "last lap", "laps", "track ladder", "relay", "xc", "spikes", "spike tune up", "track", "track lights", "200s", "600s", "800s", "1000s", "1200s", "1600s", "dual meet", "steeplechase", "michigan workout"],
         "figure.highintensity.intervaltraining": ["HIIT", "high intensity interval training", "high intensity intervals"],
         "figure.strengthtraining.functional": ["functional strength", "functional training"],
@@ -128,7 +127,7 @@ nonisolated struct WorkoutSymbolEntry: Identifiable {
         "figure.play": "Play", "cup.and.saucer": "Coffee", "fork.knife": "Food",
         "moon.stars": "Night sky", "sun.max": "Sunshine", "cloud.rain": "Rain",
         "shoeprints": "Footprints", "mountain.2": "Mountains", "road.lanes": "Open road",
-        "water.waves": "Water", "flag.pattern.checkered": "Finish line", "figure.run.treadmill": "Treadmill",
+        "water.waves": "Water", "flag.pattern.checkered": "Finish line",
         "figure.highintensity.intervaltraining": "HIIT", "waterbottle": "Water bottle",
     ]
 
@@ -212,7 +211,7 @@ nonisolated struct WorkoutSymbolEntry: Identifiable {
     // Names often mix a workout type with how it feels and where it happens ("Easy hill run").
     // Among matches of the same length, the workout type wins, then effort, then everything else.
     private static let workoutTypes: Set<String> = [
-        "flame.fill", "bolt.fill", "repeat", "mountain.2.fill", "figure.track.and.field", "figure.run.treadmill",
+        "flame.fill", "bolt.fill", "repeat", "mountain.2.fill", "figure.track.and.field",
         "forward.fill", "burst.fill", "target", "metronome", "stopwatch", "flag.pattern.checkered", "medal",
         "dumbbell", "waveform.path.ecg", "heart.badge.bolt", "speedometer", "bicycle",
         "figure.hiking", "figure.climbing", "figure.outdoor.cycle", "figure.indoor.cycle",

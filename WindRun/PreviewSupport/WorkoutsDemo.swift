@@ -7,7 +7,7 @@
 import Foundation
 
 /// Opens the Workout page on one of its pages, with the sample runs, for simulator screenshots, which can't
-/// tap. Launch with `-workoutsDemo PAGE`, where PAGE is list, distance, time, ready, timed-ready, free-ready,
+/// tap. Launch with `-workoutsDemo PAGE`, where PAGE is list, distance, time, ready, timed-ready, free-ready, treadmill-ready,
 /// saved-ready, coach-ready, new (New Workout), edit (Edit Workout on the first saved workout), or
 /// edit-warmup, edit-main or edit-cooldown for that part's page pushed in Edit Workout, or edit-pace for the
 /// Target Pace page on the first workout with a pace, edit-bottom for Edit Workout scrolled to its Display row,
@@ -62,6 +62,7 @@ enum WorkoutsDemo {
         case "ready": [.distance(.distanceRun), .ready(.distance(name: "Distance Run", meters: 10_000))]
         case "timed-ready": [.time(.timedRun), .ready(.time(name: "Timed Run", seconds: 45 * 60))]
         case "free-ready": [.ready(.free(name: "Free Run"))]
+        case "treadmill-ready": [.ready(.free(name: "Treadmill", sport: .treadmill))]
         case "saved-ready": plan.map { [.ready(.saved($0))] } ?? []
         case "coach-ready": coach.map { [.ready(.coach($0))] } ?? []
         case "displays": [.displays]
