@@ -63,11 +63,32 @@ final class AgeCheckTests {
     @Test("Under 18 locks the app, and first open asks on the setup page")
     func gates() {
         #expect(AgeCheck.gate(for: .adult, setupPending: false) == .open)
+        #expect(AgeCheck.gate(for: .selfConfirmed, setupPending: false) == .open)
         #expect(AgeCheck.gate(for: .minor, setupPending: false) == .locked)
         #expect(AgeCheck.gate(for: .minor, setupPending: true) == .locked)
         #expect(AgeCheck.gate(for: nil, setupPending: true) == .open)
         // Set up before the age check existed: the age page shows once.
         #expect(AgeCheck.gate(for: nil, setupPending: false) == .ask)
+    }
+
+    @Test("Confirming yourself is offered only after not sharing, where no law asks Apple to share")
+    func selfConfirm() {
+        #expect(AgeCheck.offersSelfConfirm(after: .declined, lawApplies: false))
+        #expect(AgeCheck.offersSelfConfirm(after: .unavailable, lawApplies: false))
+        // Apple couldn't say whether a law applies: not taken as one.
+        #expect(AgeCheck.offersSelfConfirm(after: .declined, lawApplies: nil))
+        #expect(!AgeCheck.offersSelfConfirm(after: .declined, lawApplies: true))
+        #expect(!AgeCheck.offersSelfConfirm(after: .unavailable, lawApplies: true))
+        // Under 18 and a failed ask never offer it.
+        #expect(!AgeCheck.offersSelfConfirm(after: .minor, lawApplies: false))
+        #expect(!AgeCheck.offersSelfConfirm(after: .failed, lawApplies: false))
+
+        AgeCheck.confirmBySelf(in: defaults)
+        #expect(AgeCheck.status(in: defaults) == .selfConfirmed)
+        #expect(AgeCheck.status(in: defaults)?.isAdult == true)
+        // Sharing later replaces it with Apple's answer.
+        AgeCheck.record(.minor, in: defaults)
+        #expect(AgeCheck.status(in: defaults) == .minor)
     }
 
     @Test("Setup is still to come until it, or one of the questions it replaced, is answered")

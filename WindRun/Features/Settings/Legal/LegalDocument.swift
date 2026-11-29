@@ -83,7 +83,7 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Age and Children",
-                body: "Wind Run is intended only for adults 18 and older. On iPhone it asks Apple, through Declared Age Range, whether you are 18 or older. Apple shows its own sheet, and you choose whether to share. Wind Run only learns whether you are 18 or older, never your birthday or exact age, and keeps that one answer on your iPhone and your paired Apple Watch. It is never sent to the developer, to iCloud or to anyone else, and it isn't written to trace logs. If Apple says you are under 18, Wind Run can't be used."
+                body: "Wind Run is intended only for adults 18 and older. On iPhone it asks Apple, through Declared Age Range, whether you are 18 or older. Apple shows its own sheet, and you choose whether to share. Wind Run only learns whether you are 18 or older, never your birthday or exact age, and keeps that one answer on your iPhone and your paired Apple Watch. It is never sent to the developer, to iCloud or to anyone else, and it isn't written to trace logs. If Apple says you are under 18, Wind Run can't be used. Where a law asks Apple to share your age range, Wind Run can't be used until you share it. Elsewhere, if you choose not to share, you can confirm that you are 18 or older yourself, and Wind Run checks at each launch whether such a law now applies to you. Apple works that out from where you are and your Apple Account; Wind Run only learns the yes or no."
             ),
             Section(
                 heading: "Public Source Code",
@@ -106,7 +106,7 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Adults Only",
-                body: "Wind Run is only for people 18 and older. By using it, you confirm that you are at least 18. Wind Run checks this with Apple's Declared Age Range on iPhone, and can't be used by anyone Apple says is under 18."
+                body: "Wind Run is only for people 18 and older. By using it, you confirm that you are at least 18. Wind Run checks this with Apple's Declared Age Range on iPhone, and can't be used by anyone Apple says is under 18. Where you confirm your age yourself instead, you are responsible for that confirmation being true."
             ),
             Section(
                 heading: "Not Medical Advice",

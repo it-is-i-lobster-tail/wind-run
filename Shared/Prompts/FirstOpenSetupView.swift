@@ -17,10 +17,10 @@ struct FirstOpenSetupView: View {
     #if os(iOS)
     @FocusState private var isTypingWeight: Bool
     @Environment(\.requestAgeRange) private var requestAgeRange
-    /// True while Apple's age sheet is up, before Continue or Not Now goes on.
-    @State private var isCheckingAge = false
-    /// Apple's answer when it was neither a yes nor a no, said under the age line.
-    @State private var ageProblem: AgeCheck.Answer?
+    /// Apple's age sheet, asked before Continue or Not Now goes on.
+    @State private var ageAsk = AgeAsk()
+    /// Continue or Not Now, waiting on the age, so "I'm 18 or Older" can carry on with it.
+    @State private var afterAge: (@MainActor () async -> Void)?
     #endif
 
     var body: some View {
@@ -60,9 +60,10 @@ struct FirstOpenSetupView: View {
             } header: {
                 Text("Age")
             } footer: {
-                if let ageProblem, let text = AgeCheckView.problemText(ageProblem) {
-                    Text(text)
-                        .foregroundStyle(.red)
+                AgeAskFooter(ask: ageAsk) {
+                    guard let afterAge else { return }
+                    self.afterAge = nil
+                    Task { await afterAge() }
                 }
             }
 
@@ -179,28 +180,18 @@ struct FirstOpenSetupView: View {
             }
         }
         #endif
-        #if os(iOS)
         .disabled(queue.isAccepting || isCheckingAge)
-        #else
-        .disabled(queue.isAccepting)
-        #endif
     }
 
     private var buttons: some View {
         VStack(spacing: Self.buttonSpacing) {
             PromptAcceptButton(title: "Continue", isAccepting: queue.isAccepting || isCheckingAge) {
-                Task {
-                    guard await confirmAge() else { return }
-                    await queue.accept(FirstOpenSetup.id)
-                }
+                Task { await afterConfirmingAge { await queue.accept(FirstOpenSetup.id) } }
             }
             .disabled(!setup.canContinue)
 
             Button {
-                Task {
-                    guard await confirmAge() else { return }
-                    queue.decline(FirstOpenSetup.id)
-                }
+                Task { await afterConfirmingAge { queue.decline(FirstOpenSetup.id) } }
             } label: {
                 Text("Not Now")
                     .frame(maxWidth: .infinity)
@@ -212,23 +203,19 @@ struct FirstOpenSetupView: View {
         }
     }
 
-    #if os(iOS)
-    /// Asks Apple whether the person is 18 or older, unless this iPhone already knows. Under 18, the app closes
-    /// behind this page and the age page takes its place.
-    private func confirmAge() async -> Bool {
-        if AgeCheck.status() == .adult { return true }
-        guard !isCheckingAge else { return false }
-        isCheckingAge = true
-        ageProblem = nil
-        let answer = await AgeCheck.run(requestAgeRange)
-        isCheckingAge = false
-        if answer != .adult && answer != .minor { ageProblem = answer }
-        return answer == .adult
+    /// Asks Apple whether the person is 18 or older, unless this iPhone already knows, then does `next`. Under 18,
+    /// the app closes behind this page and the age page takes its place. Not shared, `next` waits for
+    /// "I'm 18 or Older" where that's offered.
+    private func afterConfirmingAge(_ next: @escaping @MainActor () async -> Void) async {
+        #if os(iOS)
+        afterAge = nil
+        guard await ageAsk.confirm(requestAgeRange) else {
+            afterAge = next
+            return
+        }
+        #endif
+        await next()
     }
-    #else
-    /// The watch can't ask Apple: its app waits for the iPhone's answer.
-    private func confirmAge() async -> Bool { true }
-    #endif
 
     /// A switch with a line saying what it does. At the accessibility text sizes the switch goes under the words
     /// and the icon goes, so the words get the whole width.
@@ -273,6 +260,14 @@ struct FirstOpenSetupView: View {
     }
 
     private static let weightRow = "weight"
+
+    private var isCheckingAge: Bool {
+        #if os(iOS)
+        ageAsk.isChecking
+        #else
+        false
+        #endif
+    }
 
     #if os(watchOS)
     private static let titleFont = Font.headline

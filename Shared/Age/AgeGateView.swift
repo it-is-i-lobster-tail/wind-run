@@ -3,6 +3,7 @@
 //  Wind Run
 //
 
+import Observation
 import SwiftUI
 #if os(iOS)
 import DeclaredAgeRange
@@ -19,6 +20,7 @@ extension View {
 private struct AgeGate: ViewModifier {
     /// Read so the gate follows a new answer, including one the watch gets from the iPhone.
     @AppStorage(AgeCheck.storageKey) private var stored: String?
+    @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
         let status = AgeCheck.status()
@@ -27,20 +29,111 @@ private struct AgeGate: ViewModifier {
         #else
         // The watch can't ask Apple, so it waits for the iPhone's answer.
         let gate: AgeCheck.Gate = switch status {
-        case .adult: .open
+        case .adult, .selfConfirmed: .open
         case .minor: .locked
         case nil: .ask
         }
         #endif
-        switch gate {
-        case .open:
-            content
-        case .ask, .locked:
-            AgeCheckView(isLocked: gate == .locked)
-                .traceScreen(gate == .locked ? "Age: under 18" : "Age: ask")
+        Group {
+            switch gate {
+            case .open:
+                content
+            case .ask, .locked:
+                AgeCheckView(isLocked: gate == .locked)
+                    .traceScreen(gate == .locked ? "Age: under 18" : "Age: ask")
+            }
+        }
+        #if os(iOS)
+        // Someone who confirmed their age themselves is asked Apple once a law applies where they are.
+        .task(id: scenePhase == .active) {
+            guard scenePhase == .active else { return }
+            await AgeCheck.recheckSelfConfirmed()
+        }
+        #endif
+    }
+}
+
+#if os(iOS)
+/// One ask of Apple, from the age page or the setup page, and what to say when it isn't a yes or a no.
+@MainActor
+@Observable
+final class AgeAsk {
+    private(set) var isChecking = false
+    /// Apple's answer when it was neither a yes nor a no.
+    private(set) var problem: AgeCheck.Answer?
+    /// Whether "I'm 18 or Older" shows, because no law where the person is asks Apple to share.
+    private(set) var offersSelfConfirm = false
+
+    /// Asks Apple, unless this iPhone already knows. True when the person can go on.
+    func confirm(_ request: DeclaredAgeRangeAction) async -> Bool {
+        if AgeCheck.status()?.isAdult == true { return true }
+        guard !isChecking else { return false }
+        isChecking = true
+        problem = nil
+        offersSelfConfirm = false
+        let answer = await AgeCheck.run(request)
+        if answer != .adult && answer != .minor {
+            problem = answer
+            if answer == .declined || answer == .unavailable {
+                offersSelfConfirm = AgeCheck.offersSelfConfirm(after: answer, lawApplies: await AgeCheck.lawApplies())
+            }
+        }
+        isChecking = false
+        return answer == .adult
+    }
+
+    func confirmBySelf() {
+        AgeCheck.confirmBySelf()
+        problem = nil
+        offersSelfConfirm = false
+    }
+
+    /// What to say under the age text, if anything.
+    var problemText: LocalizedStringKey? {
+        switch problem {
+        case nil, .adult, .minor: nil
+        case .declined:
+            offersSelfConfirm
+                ? "You chose not to share your age range. You can confirm you're 18 or older yourself instead."
+                : "Where you are, Apple has to share your age range before you can use Wind Run. Try again and choose to share."
+        case .unavailable:
+            offersSelfConfirm
+                ? "Apple can't share your age range on this iPhone. You can confirm you're 18 or older yourself instead."
+                : "Apple can't share your age range on this iPhone. Check that you're signed in to your Apple Account in Settings, then try again."
+        case .failed: "Couldn't reach Apple. Check your connection and try again."
         }
     }
 }
+
+/// The age text, problem and "I'm 18 or Older" button, shared by the age page and the setup page.
+struct AgeAskFooter: View {
+    let ask: AgeAsk
+    /// What tapping "I'm 18 or Older" goes on to do, such as the setup page's Continue.
+    var then: () -> Void = {}
+
+    var body: some View {
+        if let text = ask.problemText {
+            VStack(spacing: 10) {
+                Text(text)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                if ask.offersSelfConfirm {
+                    Button {
+                        Trace.tap("Age", "I'm 18 or Older")
+                        ask.confirmBySelf()
+                        then()
+                    } label: {
+                        Text("I'm 18 or Older")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                }
+            }
+        }
+    }
+}
+#endif
 
 /// The page shown instead of the app: asking Apple for the first time, or under 18.
 struct AgeCheckView: View {
@@ -48,8 +141,7 @@ struct AgeCheckView: View {
 
     #if os(iOS)
     @Environment(\.requestAgeRange) private var requestAgeRange
-    @State private var isChecking = false
-    @State private var problem: AgeCheck.Answer?
+    @State private var ask = AgeAsk()
     #endif
 
     var body: some View {
@@ -70,19 +162,16 @@ struct AgeCheckView: View {
                     .multilineTextAlignment(.center)
 
                 #if os(iOS)
-                if let problem, let text = AgeCheckView.problemText(problem) {
-                    Text(text)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .multilineTextAlignment(.center)
-                }
-
-                PromptAcceptButton(title: isLocked ? "Check Again" : "Continue", isAccepting: isChecking) {
+                PromptAcceptButton(title: isLocked ? "Check Again" : "Continue", isAccepting: ask.isChecking) {
                     Trace.tap("Age", isLocked ? "Check Again" : "Continue")
-                    Task { await check() }
+                    // A yes or a no changes the gate. Anything else stays on this page and says why.
+                    Task { _ = await ask.confirm(requestAgeRange) }
                 }
-                .disabled(isChecking)
+                .disabled(ask.isChecking)
                 .padding(.top, Self.spacing)
+
+                AgeAskFooter(ask: ask)
+                    .multilineTextAlignment(.center)
                 #endif
             }
             .padding(Self.padding)
@@ -109,26 +198,6 @@ struct AgeCheckView: View {
     #if os(iOS)
     /// Also the age line on the first-open setup page.
     static let askMessage: LocalizedStringKey = "Wind Run is only for people 18 and older. Apple asks whether to share your age range. Wind Run only learns whether you're 18 or older, and keeps that on this iPhone."
-
-    private func check() async {
-        isChecking = true
-        problem = nil
-        let answer = await AgeCheck.run(requestAgeRange)
-        isChecking = false
-        // A yes or a no changes the gate. Anything else stays on this page and says why.
-        if answer != .adult && answer != .minor { problem = answer }
-    }
-
-    /// What to say when Apple's answer was neither a yes nor a no.
-    static func problemText(_ answer: AgeCheck.Answer) -> LocalizedStringKey? {
-        switch answer {
-        case .adult, .minor: nil
-        // Placeholder until the owner picks what declining does (2026-11-29 decision card).
-        case .declined: "Wind Run needs to know you're 18 or older before you can use it."
-        case .unavailable: "Apple can't share your age range on this iPhone. Check that you're signed in to your Apple Account in Settings."
-        case .failed: "Couldn't reach Apple. Check your connection and try again."
-        }
-    }
     #endif
 
     #if os(watchOS)

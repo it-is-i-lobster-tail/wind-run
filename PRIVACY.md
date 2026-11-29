@@ -60,7 +60,7 @@ You can delete any run in the app. Turning iCloud Sync off can delete the copy i
 
 ## Age and Children
 
-Wind Run is intended only for adults 18 and older. On iPhone it asks Apple, through Declared Age Range, whether you are 18 or older. Apple shows its own sheet, and you choose whether to share. Wind Run only learns whether you are 18 or older, never your birthday or exact age, and keeps that one answer on your iPhone and your paired Apple Watch. It is never sent to the developer, to iCloud or to anyone else, and it isn't written to trace logs. If Apple says you are under 18, Wind Run can't be used.
+Wind Run is intended only for adults 18 and older. On iPhone it asks Apple, through Declared Age Range, whether you are 18 or older. Apple shows its own sheet, and you choose whether to share. Wind Run only learns whether you are 18 or older, never your birthday or exact age, and keeps that one answer on your iPhone and your paired Apple Watch. It is never sent to the developer, to iCloud or to anyone else, and it isn't written to trace logs. If Apple says you are under 18, Wind Run can't be used. Where a law asks Apple to share your age range, Wind Run can't be used until you share it. Elsewhere, if you choose not to share, you can confirm that you are 18 or older yourself, and Wind Run checks at each launch whether such a law now applies to you. Apple works that out from where you are and your Apple Account; Wind Run only learns the yes or no.
 
 ## Public Source Code
 
