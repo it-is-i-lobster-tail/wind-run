@@ -57,6 +57,8 @@ final class SensorCheck {
     private(set) var finishedAt: Date?
 
     var isRunning: Bool { startedAt != nil }
+    /// False before a run without GPS, a treadmill run: the check leaves location alone.
+    @ObservationIgnored var usesGPS = true
     var duration: TimeInterval { mode.duration }
 
     @ObservationIgnored private let reads: () -> SensorSetup
@@ -101,8 +103,8 @@ final class SensorCheck {
         SensorRules.chips(setup, live, elapsed: elapsed(at: date))
     }
 
-    func readyProblem(at date: Date = .now) -> SensorRow? {
-        SensorRules.readyProblem(setup, live, elapsed: elapsed(at: date))
+    func readyProblem(at date: Date = .now, includingGPS: Bool = true) -> SensorRow? {
+        SensorRules.readyProblem(setup, live, elapsed: elapsed(at: date), includingGPS: includingGPS)
     }
 
     /// Seconds into the running test, or how far the last one got.
@@ -143,7 +145,7 @@ final class SensorCheck {
         startedAt = started
         Self.running[ObjectIdentifier(self)] = self
         startHeartRate(at: started)
-        startLocation(asking: mode == .test)
+        if usesGPS { startLocation(asking: mode == .test) }
         if mode == .test || setup.stepsOn {
             startSteps(from: started)
         }

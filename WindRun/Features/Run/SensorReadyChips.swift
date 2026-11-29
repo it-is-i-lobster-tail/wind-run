@@ -12,13 +12,15 @@ import SwiftUI
 /// battery; tapping a chip checks again. With everything fine they stay small and quiet.
 struct SensorReadyChips: View {
     let check: SensorCheck
+    /// False for a run without GPS, a treadmill run: its chips and problem line leave GPS out.
+    var usesGPS = true
     /// Opens Check Sensors.
     let openCheck: () -> Void
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let chips = check.chips(at: context.date)
-            let problem = check.readyProblem(at: context.date)
+            let chips = check.chips(at: context.date).filter { usesGPS || $0.id != .gps }
+            let problem = check.readyProblem(at: context.date, includingGPS: usesGPS)
             VStack(spacing: LayoutMetrics.compactSpacing) {
                 HStack(spacing: 6) {
                     ForEach(chips) { chip in
@@ -98,6 +100,8 @@ struct SensorCheckRoute: Hashable {}
 /// workout's ready page or a coach session. The check runs only while the chips are on screen, the app is open
 /// and no run is going, as on the Run tab, and Check Sensors opens on this page's own stack.
 struct LiveSensorReadyChips: View {
+    /// False for a run without GPS, a treadmill run: no GPS chip, and the check leaves location alone.
+    var usesGPS = true
     @Environment(\.scenePhase) private var scenePhase
     @State private var check = SensorCheck()
     @State private var isShowing = false
@@ -105,7 +109,7 @@ struct LiveSensorReadyChips: View {
     private let host = ActiveRunHost.shared
 
     var body: some View {
-        SensorReadyChips(check: check) { opensCheck = true }
+        SensorReadyChips(check: check, usesGPS: usesGPS) { opensCheck = true }
             .onAppear {
                 isShowing = true
                 startIfShown()
@@ -132,6 +136,7 @@ struct LiveSensorReadyChips: View {
 
     private func startIfShown() {
         guard isShowing, !host.isBusy, scenePhase == .active, !check.isRunning else { return }
+        check.usesGPS = usesGPS
         check.start(.ready)
     }
 }
