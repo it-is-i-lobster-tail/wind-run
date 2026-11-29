@@ -525,6 +525,14 @@ extension Run {
         }
     }
 
+    /// A treadmill run's distance so far, from the pedometer's meters for the steps taken while running.
+    /// It takes over from Apple's distance, which stands in until the pedometer has said.
+    func recordStepDistance(_ meters: Double) {
+        guard !isFinished, meters.isFinite, meters >= 0 else { return }
+        distanceMetersValue = max(distanceMetersValue, meters)
+        distanceMethodValue = DistanceEstimator.stepsMethod
+    }
+
     /// True while there's no GPS fix yet, and the distance is Apple's.
     private var usesAppleDistance: Bool {
         guard lastSample == nil, routeSamplesValue?.isEmpty ?? true else { return false }

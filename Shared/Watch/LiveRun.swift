@@ -312,11 +312,7 @@ final class LiveRunLink {
     private func startCompanionSession(_ configuration: HKWorkoutConfiguration) {
         guard companionSession == nil, recorder == nil else { return }
         let monitor = HeartRateMonitor()
-        let sport: WorkoutSport = switch configuration.activityType {
-        case .cycling: .cycling
-        case .hiking: .hiking
-        default: .running
-        }
+        let sport = WorkoutSport(configuration)
         if monitor.start(at: .now, readsHeartRate: false, sport: sport) {
             companionSession = monitor
         }

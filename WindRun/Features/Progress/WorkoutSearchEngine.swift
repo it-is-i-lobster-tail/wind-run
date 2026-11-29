@@ -170,10 +170,15 @@ enum WorkoutSearchFilter: Hashable, Codable {
         }
     }
 
+    /// Whether a workout of `recorded` sport is one of `wanted`: a treadmill run is a run too.
+    static func sportMatches(_ recorded: String, isA wanted: String) -> Bool {
+        recorded == wanted || (wanted == WorkoutSport.running.rawValue && recorded == WorkoutSport.treadmill.rawValue)
+    }
+
     func matches(_ record: WorkoutSearchRecord) -> Bool {
         switch self {
-        case .sport(let x): record.sport == x
-        case .excludingSport(let x): record.sport != x
+        case .sport(let x): Self.sportMatches(record.sport, isA: x)
+        case .excludingSport(let x): !Self.sportMatches(record.sport, isA: x)
         case .type(let x): x == record.type || (x == "coached" && record.isCoached)
         case .excludingType(let x): x != record.type && !(x == "coached" && record.isCoached)
         case .place(let x): record.place?.matchesName(x) == true
@@ -499,7 +504,7 @@ private struct SearchParser {
     private static let notePhrase = regex(#"\b(?:wrote|mentioned|noted)\s+([^|?!.,]+?)\s+in\s+(?:(?:the|my|its|their)\s+)?notes?\b"#)
     private static let writtenNote = regex(#"(?:\b(?:wrote|recorded|logged|noted|mentioned)\s+)?[\"“]([^\"”]+)[\"”]\s+(?:in|within)\s+(?:(?:the|my|its|their)\s+)?notes?\b"#)
     private static let quote = regex(#"\b(notes?\s+(?:mention(?:s|ing|ed)?|contain(?:s|ing)?|say(?:s)?|about)|mentioned|(?:titled|named|called)|(?:the\s+)?title(?:\s+(?:contains?|includes?))?)\s+[\"“]([^\"”]+)[\"”]"#)
-    private static let sportType = regex(#"\b(?:(skip(?:ping)?|exclud(?:e|ing)|except(?: for)?|without|besides|other than|apart from|leav(?:e|ing) out|no|not|non|(?:is|was|were|are)n['’]t)[\s-]+(?:(?:any|my|a|an|the)\s+)?)?(running|runner|runs?|ran|jogs?|jogging|cycling|cycles?|bicycles?|biking|bikes?|rides?|rode|hiking|hikes?|hiked|intervals?(?:\s+training)?|coached|coach|free|timed|distance\s+(?:runs?|workouts?)|time\s+(?:runs?|workouts?))\b"#)
+    private static let sportType = regex(#"\b(?:(skip(?:ping)?|exclud(?:e|ing)|except(?: for)?|without|besides|other than|apart from|leav(?:e|ing) out|no|not|non|(?:is|was|were|are)n['’]t)[\s-]+(?:(?:any|my|a|an|the)\s+)?)?(running|runner|runs?|ran|jogs?|jogging|cycling|cycles?|bicycles?|biking|bikes?|rides?|rode|hiking|hikes?|hiked|treadmills?|intervals?(?:\s+training)?|coached|coach|free|timed|distance\s+(?:runs?|workouts?)|time\s+(?:runs?|workouts?))\b"#)
     // Remove speech framing only in a request or next to the field it describes.
     // An unrecognized word remains a text constraint.
     private static let requestIntro = regex(#"(?:^|[|;?!])[,\s]*(?:please\s+)?(?:I\s+(?:mean|meant)|pull\s+up|look\s+(?:up|for|through)|search\s+(?:through|for)|retrieve|rank|I\s+(?:want|would like)(?:\s+to\s+(?:see|find))?|are there|were there)\b"#)
@@ -823,6 +828,7 @@ private struct SearchParser {
             case "running", "runner", "run", "runs", "ran", "jog", "jogs", "jogging": sport = "running"
             case "cycling", "cycle", "cycles", "bicycle", "bicycles", "biking", "bike", "bikes", "ride", "rides", "rode": sport = "cycling"
             case "hiking", "hike", "hikes", "hiked": sport = "hiking"
+            case "treadmill", "treadmills": sport = WorkoutSport.treadmill.rawValue
             default: sport = nil
             }
             if let sport { intent.append(excluded ? .excludingSport(sport) : .sport(sport)) }

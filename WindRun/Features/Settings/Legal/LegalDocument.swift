@@ -39,7 +39,7 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Motion & Fitness",
-                body: "If you allow Motion & Fitness, Wind Run counts your steps for cadence, notices when you stop for auto-pause, and reads the barometer to measure hills for climb and calories. These readings are kept with your runs on your device."
+                body: "If you allow Motion & Fitness, Wind Run counts your steps for cadence and, on a treadmill run, for distance, notices when you stop for auto-pause, and reads the barometer to measure hills for climb and calories. These readings are kept with your runs on your device."
             ),
             Section(
                 heading: "Apple Health",
