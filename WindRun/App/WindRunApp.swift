@@ -123,6 +123,8 @@ struct WindRunAppContent: View {
                     // Content fades softly under the bars instead of stopping at a hard line. Sheets don't
                     // inherit this, so each one with a navigation bar or a scroll view sets it too.
                     .scrollEdgeEffectStyle(.soft, for: .all)
+                    // Wind Run is for adults: Apple is asked before anything else, on the setup page at first open.
+                    .gatedByAge()
             }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
