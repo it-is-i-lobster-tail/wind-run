@@ -42,8 +42,7 @@ struct BuildWorkoutDetailView: View {
                 }
 
                 if workout.isDone {
-                    Label("Done", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.tint)
+                    DoneRunCard(workout: workout, run: CoachDoneRun.run(for: workout, in: modelContext), unit: unit)
                 } else if !BuildRunStart.canStart(workout) {
                     Text("Long runs finish at least eight days before your event.")
                 } else {
@@ -57,6 +56,8 @@ struct BuildWorkoutDetailView: View {
                             .padding(.vertical, LayoutMetrics.compactSpacing)
                     }
                     .prominentAccentButton()
+                    LiveSensorReadyChips()
+                        .frame(maxWidth: .infinity)
                     CoachWorkoutChanges(workout: workout)
                 }
             }
@@ -125,6 +126,37 @@ struct CoachWorkoutChanges: View {
                     service.perform(on: plan) { state, runs, now, calendar in
                         BuildEngine.setLighter(!lighter, sessionID: id, state: state, runs: runs, now: now, calendar: calendar)
                     }
+                }
+            }
+        }
+    }
+}
+
+/// A done session: the run that counted, which opens it, and how far it went against the plan when it came up
+/// short.
+private struct DoneRunCard: View {
+    let workout: CoachWorkout
+    let run: Run?
+    let unit: DistanceUnit
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            let short = CoachDoneRun.isShort(run?.distanceMeters, of: workout)
+            Label(short ? "Done with a shorter run" : "Done", systemImage: short ? "circle.lefthalf.filled" : "checkmark.circle.fill")
+                .font(.headline)
+                .foregroundStyle(.tint)
+            if let run {
+                NavigationLink {
+                    RunDetailView(run: run)
+                } label: {
+                    RunRow(run: run, unit: unit, city: WorkoutSearchIndex.shared.city(for: run.runID))
+                }
+                .buttonStyle(.plain)
+                if short, let target = workout.targetMeters {
+                    let left = max(0, target - run.distanceMeters)
+                    Text("\(RunFormat.distance(run.distanceMeters, unit: unit)) of \(RunFormat.plannedDistance(target, unit: unit)). The other \(RunFormat.distance(left, unit: unit)) is shared over the rest of the week's runs, since only the week's total counts.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
             }
         }

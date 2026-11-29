@@ -13,7 +13,7 @@ struct CoachHomeView: View {
     @Query private var plans: [CoachPlan]
 
     @State private var termsAccepted = TermsAcceptance.isCurrent()
-    /// Opens setup again after an unreadable plan is stopped.
+    /// Opens setup: after the terms are accepted, or again after an unreadable plan is stopped.
     @State private var setUpAgain = false
     @State private var confirmsSetUpAgain = false
 
@@ -34,6 +34,9 @@ struct CoachHomeView: View {
                     TermsView {
                         TermsAcceptance.accept()
                         termsAccepted = true
+                        // Running Coach is the only kind of plan, so accepting goes straight on to setting one up
+                        // rather than to a page with one choice on it.
+                        if currentPlan == nil { setUpAgain = true }
                     }
                 } else if let currentPlan {
                     switch BuildService(context: modelContext).problem(with: currentPlan) {

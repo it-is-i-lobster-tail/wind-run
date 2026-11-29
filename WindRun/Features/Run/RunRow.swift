@@ -16,7 +16,7 @@ struct RunRow: View {
         let pace = run.pace()
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(run.sport != .running ? "\(run.sport.name) · \(Self.when(run.startDate, zone: run.recordedTimeZone))" : Self.when(run.startDate, zone: run.recordedTimeZone))
+                Text(Self.caption(name: Self.name(of: run), sport: run.sport, when: Self.when(run.startDate, zone: run.recordedTimeZone)))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Text(RunFormat.distance(run.distanceMeters, unit: unit))
@@ -37,8 +37,19 @@ struct RunRow: View {
         .windRunGlassCard(interactive: true)
         // Read as words: "32:10" could be a time of day, and "/km" a fraction.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Self.spoken(date: run.startDate, meters: run.distanceMeters, seconds: active, pace: pace, unit: unit, sport: run.sport))
+        .accessibilityLabel(Self.spoken(date: run.startDate, meters: run.distanceMeters, seconds: active, pace: pace, unit: unit, sport: run.sport, name: Self.name(of: run)))
         .accessibilityValue(city ?? "")
+    }
+
+    /// The saved workout or coach session the run was, so a "4 × 4 min" stands out from a free run.
+    static func name(of run: Run) -> String? {
+        let name = run.intervalPlan?.name ?? run.coachWorkout?.title
+        return name?.isEmpty == false ? name : nil
+    }
+
+    /// "4 × 4 min · Today, 7:04 AM", "Cycling · Tuesday, 7:04 AM", or just the day and time for a free run.
+    static func caption(name: String?, sport: WorkoutSport, when: String) -> String {
+        [sport != .running ? sport.name : nil, name, when].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// "Today, 7:04 AM", "Tuesday, 7:04 AM" within the week, then "Tue, Oct 12, 7:04 AM", with the year
@@ -56,9 +67,10 @@ struct RunRow: View {
     }
 
     /// "Tuesday, 7:04 AM. 5.02 kilometers in 32 minutes 10 seconds, 6 minutes 24 seconds per kilometer."
-    static func spoken(date: Date, meters: Double, seconds: TimeInterval, pace: TimeInterval?, unit: DistanceUnit, sport: WorkoutSport = .running) -> String {
+    static func spoken(date: Date, meters: Double, seconds: TimeInterval, pace: TimeInterval?, unit: DistanceUnit, sport: WorkoutSport = .running, name: String? = nil) -> String {
         let distance = "\(RunFormat.distance(meters, unit: unit, withUnit: false)) \(unit.pluralName)"
         var text = "\(when(date)). \(distance) in \(SpokenFormat.duration(seconds))"
+        if let name { text = "\(name). " + text }
         if sport != .running { text = "\(sport.name). " + text }
         if let pace = sport == .cycling ? SpokenFormat.speed(pace, unit: unit) : SpokenFormat.pace(pace, unit: unit) {
             text += ", \(pace)"
