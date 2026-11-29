@@ -30,6 +30,8 @@ struct WatchRootView: View {
     @AppStorage(SettingsSync.savedWorkoutsKey) private var savedWorkouts: Data?
     /// The PowerJack Runs waiting on the iPhone, as it last sent them.
     @AppStorage(SettingsSync.powerJackRunsKey) private var powerJackRunsData: Data?
+    /// The same, as iCloud has them, when the iPhone syncs them there.
+    @AppStorage(WatchPowerJackRuns.iCloudKey) private var iCloudPowerJackRunsData: Data?
     /// The lists above, read once each time the iPhone sends them rather than on every redraw.
     @State private var sessions: [WatchCoachSession] = []
     @State private var workouts: [WatchSavedWorkout] = []
@@ -214,7 +216,10 @@ struct WatchRootView: View {
         }
         .onChange(of: coachToday, initial: true) { sessions = WatchCoachSession.decode(coachToday) }
         .onChange(of: savedWorkouts, initial: true) { workouts = WatchSavedWorkout.decode(savedWorkouts) }
-        .onChange(of: powerJackRunsData, initial: true) { powerJackRuns = PowerJackRunList.decode(powerJackRunsData) }
+        .onChange(of: [powerJackRunsData, iCloudPowerJackRunsData], initial: true) {
+            powerJackRuns = PowerJackRunList.merged(fromIPhone: powerJackRunsData, fromICloud: iCloudPowerJackRunsData)
+            WatchPowerJackRuns.start()
+        }
     }
 
     /// The iPhone's waiting PowerJack Runs, less the ones already run on this watch and on their way to it.
