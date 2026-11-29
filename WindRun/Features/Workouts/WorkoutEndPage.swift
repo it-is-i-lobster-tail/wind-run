@@ -10,15 +10,18 @@ import SwiftUI
 struct WorkoutEndPage: View {
     let part: WorkoutPart
     let unit: DistanceUnit
+    /// A treadmill workout has no GPS, so its parts can't end at a waypoint.
+    var sport: WorkoutSport = .running
     /// Applies a valid ending to the phase.
     let apply: (IntervalGoal) -> Void
 
     @State private var goal: IntervalGoal?
     @State private var ending: WorkoutEnding
 
-    init(part: WorkoutPart, goal: IntervalGoal, unit: DistanceUnit, apply: @escaping (IntervalGoal) -> Void) {
+    init(part: WorkoutPart, goal: IntervalGoal, unit: DistanceUnit, sport: WorkoutSport = .running, apply: @escaping (IntervalGoal) -> Void) {
         self.part = part
         self.unit = unit
+        self.sport = sport
         self.apply = apply
         _goal = State(initialValue: goal)
         _ending = State(initialValue: WorkoutEnding(goal))
@@ -32,6 +35,7 @@ struct WorkoutEndPage: View {
                 goal: $goal,
                 ending: $ending,
                 unit: unit,
+                endings: sport.usesGPS ? WorkoutEnding.allCases : WorkoutEnding.allCases.filter { $0 != .waypoint },
                 question: "How does it end?",
                 defaultSeconds: 5 * 60,
                 waypointName: part == .warmup ? "Warm-Up End" : "Cooldown End",

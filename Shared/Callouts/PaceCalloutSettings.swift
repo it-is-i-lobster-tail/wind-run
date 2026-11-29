@@ -99,7 +99,7 @@ struct PaceCalloutSettings: Equatable {
 
     static func defaultPaceKinds(for sport: WorkoutSport) -> [PaceKind] {
         switch sport {
-        case .running, .hiking: defaultPaceKinds
+        case .running, .hiking, .treadmill: defaultPaceKinds
         case .cycling: [.speed]
         }
     }

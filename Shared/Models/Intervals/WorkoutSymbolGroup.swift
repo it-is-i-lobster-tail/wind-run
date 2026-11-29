@@ -23,7 +23,7 @@ nonisolated struct WorkoutSymbolGroup: Identifiable {
     static let all = [
         Self("Run, Ride & Hike", """
             figure.run figure.walk figure.hiking figure.climbing figure.track.and.field
-            figure.run.treadmill bicycle figure.outdoor.cycle figure.indoor.cycle
+            bicycle figure.outdoor.cycle figure.indoor.cycle
             mountain.2.fill road.lanes shoeprints.fill workout.stroller workout.train
             """),
         Self("Training & Recovery", """

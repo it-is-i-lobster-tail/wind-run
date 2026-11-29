@@ -10,7 +10,9 @@ import Foundation
 /// `-seedSampleRuns -runDetailDemo` for the interval run, add a chart's name (pace, elevation, cadence or
 /// heart rate, as one word: `heartrate`) to open it full screen, and `-landscape` to turn the screen
 /// sideways, and `-chartZoom 3` to open it zoomed in. `-runDetailDemo recording` scrolls Recording details to
-/// the foot of the screen and opens it. Debug builds only.
+/// the foot of the screen and opens it. `-runDetailDemo treadmill` adds a finished treadmill run and opens it
+/// with Treadmill Distance asked over the summary, as at the end of a run; `-runDetailDemo treadmilledit`
+/// opens the same run without asking, for its ⋯ menu's Edit Distance. Debug builds only.
 enum RunDetailDemo {
     static var isRequested: Bool {
         ProcessInfo.processInfo.arguments.contains("-runDetailDemo")
@@ -33,6 +35,16 @@ enum RunDetailDemo {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-chartZoom"), arguments.indices.contains(index + 1) else { return nil }
         return Double(arguments[index + 1])
+    }
+
+    /// True for `-runDetailDemo treadmill` and `treadmilledit`, which add and open a treadmill run.
+    static var showsTreadmillRun: Bool {
+        chart == "treadmill" || chart == "treadmilledit"
+    }
+
+    /// True for `-runDetailDemo treadmill`, which asks for the treadmill's distance as the run opens.
+    static var asksTreadmillDistance: Bool {
+        chart == "treadmill"
     }
 
     /// Turns the screen sideways once a page that may turn is showing.

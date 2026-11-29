@@ -278,7 +278,11 @@ struct WorkoutsHomeView: View {
         case .time:
             lastPicked(choice) ?? "Pick how long"
         case .intervals, .waypoint, .free:
-            choice.sport != .running ? "Open \(choice.sport.noun)" : "Just run"
+            switch choice.sport {
+            case .running: "Just run"
+            case .treadmill: "Distance from your steps"
+            default: "Open \(choice.sport.noun)"
+            }
         }
     }
 

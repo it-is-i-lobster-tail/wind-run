@@ -19,7 +19,9 @@ nonisolated struct WorkoutSymbol: Identifiable, Sendable {
 /// Matching is plain lookup, so the same name always gets the same icon on every device.
 nonisolated enum WorkoutIconMatcher {
     static func symbol(for name: String, sport: WorkoutSport = .running) -> String {
-        match(name, fallback: sport.systemImage)
+        // A treadmill workout always shows the treadmill, whatever it's called; nothing else ever does.
+        guard sport != .treadmill else { return WorkoutSport.treadmillSymbol }
+        return match(name, fallback: sport.systemImage)
     }
 
     static func match(_ name: String, fallback: String = WorkoutIcon.fallback) -> String {

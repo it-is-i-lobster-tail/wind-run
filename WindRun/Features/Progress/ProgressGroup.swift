@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 enum ProgressGroup: Hashable {
-    case goal(RunGoal), plan(IntervalPlan), free, cycling, hiking
+    case goal(RunGoal), plan(IntervalPlan), free, cycling, hiking, treadmill
 
     init?(_ run: Run) {
         if let plan = run.intervalPlan { self = .plan(plan) }
@@ -15,16 +15,18 @@ enum ProgressGroup: Hashable {
         switch sport {
         case .cycling: .cycling
         case .hiking: .hiking
+        case .treadmill: .treadmill
         case .running: .free
         }
     }
 
-    var isOpen: Bool { self == .free || self == .cycling || self == .hiking }
+    var isOpen: Bool { self == .free || self == .cycling || self == .hiking || self == .treadmill }
 
     var sport: WorkoutSport {
         switch self {
         case .cycling: .cycling
         case .hiking: .hiking
+        case .treadmill: .treadmill
         case .plan(let plan): plan.sport
         default: .running
         }
@@ -38,6 +40,7 @@ enum ProgressGroup: Hashable {
         case .free: "Free runs"
         case .cycling: "Cycling"
         case .hiking: "Hikes"
+        case .treadmill: "Treadmill runs"
         }
     }
 
@@ -46,7 +49,7 @@ enum ProgressGroup: Hashable {
         case .goal(.distance): .distance
         case .goal(.time): .time
         case .plan(let plan): WorkoutDraft(plan).main.type
-        case .free, .cycling, .hiking: .free
+        case .free, .cycling, .hiking, .treadmill: .free
         }
     }
 
@@ -59,14 +62,14 @@ enum ProgressGroup: Hashable {
             if !work.isEmpty, work.allSatisfy({ if case .distance = $0.goal { true } else { false } }) { return "Fastest completed work" }
             if !work.isEmpty, work.allSatisfy({ if case .time = $0.goal { true } else { false } }) { return "Farthest completed work" }
             return nil
-        case .free, .cycling, .hiking: return nil
+        case .free, .cycling, .hiking, .treadmill: return nil
         }
     }
 
     /// Smaller ranks first. A run can carry on beyond its goal, so measure at the crossing.
     func rank(_ run: Run) -> Double? {
         switch self {
-        case .free, .cycling, .hiking: return nil
+        case .free, .cycling, .hiking, .treadmill: return nil
         case .goal(let goal):
             // Walking the route is the slow part of ranking a whole group, so each run's rank is kept.
             return RunDerivedCache.shared.value("rank \(goal)", for: run) { Self.rank(run, reaching: goal) }

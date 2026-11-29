@@ -29,7 +29,6 @@ nonisolated enum WorkoutNickname {
                        "in it for the long haul"],
         "figure.track.and.field": ["track night", "400s", "yasso 800s", "ladder session",
                                    "12 × 200", "oval office", "yasso", "yassos"],
-        "figure.run.treadmill": ["dreadmill", "indoor miles", "treadmill pyramid", "hotel gym run"],
         "flag.pattern.checkered": ["race day", "parkrun", "turkey trot", "5k pb attempt", "bib day"],
         "figure.run": ["run commute", "streak saver", "couch to 5k"],
         "figure.hiking": ["hit the trail", "leg stretcher", "trail time", "ridgeline ramble"],
