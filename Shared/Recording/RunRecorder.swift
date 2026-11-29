@@ -48,6 +48,8 @@ final class RunRecorder {
     /// Why heart rate, turned on for this run, never started: the run screen says so instead of leaving the
     /// heart rate field blank.
     private(set) var heartRateBlocked: HeartRateBlock?
+    /// Heart rate was turned off when this run started, so the screens say Off instead of a dash.
+    private(set) var heartRateOff = false
     /// When the heart rate on the run screen last had a reason to come in: the start, or the end of a pause.
     private var heartRateExpectedSince: Date?
     /// With heart rate on and no reading for this long while running, the run screen says none is coming in.
@@ -265,6 +267,7 @@ final class RunRecorder {
         heartRateBlocked = nil
         latestHeartRate = nil
         heartRateExpectedSince = run.startDate
+        heartRateOff = !measuresHeartRate
         if measuresHeartRate {
             startHeartRate(at: run.startDate)
         }
@@ -410,6 +413,7 @@ final class RunRecorder {
             }
         }
         snapshot.heartRateMax = heartRateMax
+        snapshot.heartRateOff = heartRateOff
         if heartRateTotal.count > 0 {
             snapshot.averageHeartRate = heartRateTotal.sum / Double(heartRateTotal.count)
         }
@@ -549,6 +553,7 @@ final class RunRecorder {
         heartRateBlocked = nil
         latestHeartRate = nil
         heartRateExpectedSince = .now
+        heartRateOff = !measuresHeartRate
         if let fix = run.route.first { firstLocation = CLLocation(latitude: fix.latitudeValue, longitude: fix.longitudeValue) }
         if let timeline = run.intervalPlanValue?.timeline, !timeline.isEmpty {
             steps = StepTracker(timeline: timeline, resumingFrom: run.stepLog)

@@ -90,13 +90,6 @@ struct ActiveRunView: View {
             }
         }
         #endif
-        .confirmationDialog(confirmation.title(for: run.sport), isPresented: $isConfirming, titleVisibility: .visible) {
-            confirmationActions(for: run)
-        } message: {
-            if let message = confirmation.message(for: run, unit: unit) {
-                Text(message)
-            }
-        }
     }
 
     /// The mute button on the left and a "…" menu on the right, as ordinary navigation bar buttons, so they
@@ -299,6 +292,15 @@ struct ActiveRunView: View {
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: steps != nil)
         .animation(.snappy, value: run.status)
+        // On the buttons, so the question opens beside Finish or Discard, where the runner's thumb already
+        // is, rather than at the top of the screen over the Paused pill and any notice.
+        .confirmationDialog(confirmation.title(for: run.sport), isPresented: $isConfirming, titleVisibility: .visible) {
+            confirmationActions(for: run)
+        } message: {
+            if let message = confirmation.message(for: run, unit: unit) {
+                Text(message)
+            }
+        }
         .frame(maxWidth: .infinity)
         .padding(.horizontal)
         .padding(.top, LayoutMetrics.compactSpacing)
@@ -446,6 +448,7 @@ private struct NoticeRow: View {
     var openCheck: (() -> Void)?
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         if let openCheck {
@@ -459,15 +462,23 @@ private struct NoticeRow: View {
 
     private var row: some View {
         HStack(spacing: 12) {
-            Image(systemName: notice.symbol)
-                .font(.headline)
-                .foregroundStyle(tint)
-                .symbolEffect(.pulse, options: .repeating, isActive: notice == .findingGPS)
-                .accessibilityHidden(true)
+            // At the accessibility text sizes the words get the whole width.
+            if !dynamicTypeSize.isAccessibilitySize {
+                Image(systemName: notice.symbol)
+                    .font(.headline)
+                    .foregroundStyle(tint)
+                    .symbolEffect(.pulse, options: .repeating, isActive: notice == .findingGPS)
+                    .accessibilityHidden(true)
+            }
             Text(notice.text)
                 .font(notice.meansNoDistance ? .subheadline.weight(.semibold) : .subheadline)
+                // The time and distance matter more mid-run, so a notice never takes over the screen at the
+                // largest text sizes: it stops growing at the first accessibility size and keeps to a few
+                // lines. VoiceOver still reads all of it, and the heart rate ones open Check Sensors.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : nil)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
+                .fixedSize(horizontal: false, vertical: !dynamicTypeSize.isAccessibilitySize)
             if notice.meansNoDistance, let settings = URL(string: UIApplication.openSettingsURLString) {
                 Button("Turn On") {
                     Trace.tap("Active run", "Turn On location", ["notice": notice.rawValue])

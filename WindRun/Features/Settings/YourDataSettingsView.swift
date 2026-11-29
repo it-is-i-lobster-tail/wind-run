@@ -32,7 +32,7 @@ struct YourDataSettingsView: View {
                 Toggle(isOn: iCloudSync) {
                     SettingsRowLabel(
                         title: "iCloud Sync",
-                        detail: "Keeps your runs, routes, plans and settings in your private iCloud, so a new iPhone picks up right where you left off. Turning it off deletes that copy."
+                        detail: "Keeps your runs, routes, plans and settings in your private iCloud, so a new iPhone picks up right where you left off. Turning it off asks whether to delete that copy."
                     ) {
                         if isSwitchingICloudSync {
                             ProgressView()
@@ -124,11 +124,15 @@ struct YourDataSettingsView: View {
                 Trace.tap("Settings", "Turn Off iCloud Sync: Turn Off and Delete")
                 turnOffICloudSync()
             }
+            Button("Turn Off, Keep iCloud Copy") {
+                Trace.tap("Settings", "Turn Off iCloud Sync: Keep Copy")
+                store.turnOffICloudSyncKeepingCopy()
+            }
             Button("Cancel", role: .cancel) {
                 Trace.tap("Settings", "Turn Off iCloud Sync: Cancel")
             }
         } message: {
-            Text("Your runs and settings stay on this iPhone, but the copy in iCloud will be deleted. A new iPhone won't get them back.")
+            Text("Your runs and settings stay on this iPhone. Delete the copy in iCloud, or keep it there so a new iPhone, or turning sync back on, picks it up again.")
         }
         .alert(Self.cantTurnOn(account).title, isPresented: $showsSignInNeeded) {
             Button("OK", role: .cancel) { Trace.tap("Settings", "Can't turn on iCloud Sync: OK", ["account": account.rawValue]) }

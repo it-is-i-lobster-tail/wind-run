@@ -85,6 +85,8 @@ struct DeveloperToolView: View {
                     Text(exportError ?? "Puts every trace file in one zip, to share or save in Files.")
                 }
             }
+
+            SearchFeedbackSection()
         }
         .navigationTitle(Self.screen)
         .navigationBarTitleDisplayMode(.inline)
@@ -252,5 +254,39 @@ struct ShareSheet: UIViewControllerRepresentable {
 #Preview("Developer Tool") {
     NavigationStack {
         DeveloperToolView()
+    }
+}
+
+/// Beta search feedback, for testers: labelling searches that found nothing, and deleting those labels.
+private struct SearchFeedbackSection: View {
+    @AppStorage(WorkoutSearchFeedback.enabledKey) private var feedbackEnabled = false
+    @State private var savedCount = 0
+    @State private var confirmClear = false
+    @State private var clearFailed = false
+
+    var body: some View {
+        Section {
+            Toggle("Label empty searches", isOn: $feedbackEnabled)
+            Button("Delete Saved Search Feedback", role: .destructive) { confirmClear = true }
+                .disabled(savedCount == 0)
+                .confirmationDialog("Delete saved search feedback?", isPresented: $confirmClear) {
+                    Button("Delete Feedback", role: .destructive) {
+                        do { try WorkoutSearchFeedback.clear() } catch { clearFailed = true }
+                        refresh()
+                    }
+                }
+                .alert("Couldn't Delete Feedback", isPresented: $clearFailed) { Button("OK") {} }
+        } header: {
+            Text("Beta Search Feedback")
+        } footer: {
+            Text(savedCount == 0
+                ? "When you label a search, its wording, date and your answer are saved on this device. Open Search history to compare the results."
+                : "\(savedCount == 1 ? "1 labelled search" : "\(savedCount) labelled searches") saved on this device. Open Search history to compare the results.")
+        }
+        .onAppear { refresh() }
+    }
+
+    private func refresh() {
+        savedCount = (try? WorkoutSearchFeedback.load().count) ?? 0
     }
 }
