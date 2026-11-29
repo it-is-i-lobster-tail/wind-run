@@ -23,7 +23,7 @@ struct LegalDocument: Hashable {
 extension LegalDocument {
     static let privacyPolicy = LegalDocument(
         title: "Privacy Policy",
-        lastUpdated: "November 28, 2026",
+        lastUpdated: "November 29, 2026",
         sections: [
             Section(
                 heading: "The Short Version",
@@ -82,8 +82,8 @@ extension LegalDocument {
                 body: "You can delete any run in the app. Turning iCloud Sync off can delete the copy in iCloud, and does unless you choose to keep it. Deleting Wind Run from a device deletes everything it kept on that device. Runs saved to Apple Health stay in Health until you delete them there."
             ),
             Section(
-                heading: "Children",
-                body: "Wind Run is intended only for adults 18 and older."
+                heading: "Age and Children",
+                body: "Wind Run is intended only for adults 18 and older. Where Apple says an age law applies to you, Wind Run asks Apple on iPhone, through Declared Age Range, whether you are 18 or older. Apple works out whether a law applies from where you are and your Apple Account; Wind Run only learns the yes or no, never where you are. Apple shows its own sheet, and you choose whether to share. Wind Run only learns whether you are 18 or older, never your birthday or exact age, and keeps only that you passed, or that no check was needed, on your iPhone and your paired Apple Watch. It never keeps an age. It is never sent to the developer, to iCloud or to anyone else, and it isn't written to trace logs. If Apple says you are under 18, Wind Run can't be used, and where a law applies it can't be used until you share your age range. Where no law applies, or Apple can't say, Wind Run doesn't ask, and it checks again each time it opens. Once you pass, you aren't asked again on that iPhone."
             ),
             Section(
                 heading: "Public Source Code",
@@ -98,7 +98,7 @@ extension LegalDocument {
 
     static let termsAndConditions = LegalDocument(
         title: "Terms and Conditions",
-        lastUpdated: "November 17, 2026",
+        lastUpdated: "November 29, 2026",
         sections: [
             Section(
                 heading: "Agreement",
@@ -106,7 +106,7 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Adults Only",
-                body: "Wind Run is only for people 18 and older. By using it, you confirm that you are at least 18."
+                body: "Wind Run is only for people 18 and older. By using it, you confirm that you are at least 18. Where Apple says an age law applies to you, Wind Run checks this with Apple's Declared Age Range on iPhone, and can't be used by anyone Apple says is under 18 or by anyone who chooses not to share their age range."
             ),
             Section(
                 heading: "Not Medical Advice",
