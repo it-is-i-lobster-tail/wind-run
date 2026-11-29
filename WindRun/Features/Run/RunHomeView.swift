@@ -105,9 +105,11 @@ struct RunHomeView: View {
                 if arguments.contains("-activeRunPaused") { host.recorder?.pause() }
                 if arguments.contains("-voiceMuted") { host.recorder?.setVoiceMuted(true) }
             }
-            // The interval run, which has every chart.
+            // The interval run, which has every chart, or the treadmill run.
             if RunDetailDemo.isRequested, path.isEmpty,
-               let run = finishedRuns.first(where: { $0.kind == .intervals }) ?? finishedRuns.first {
+               let run = RunDetailDemo.showsTreadmillRun
+                   ? finishedRuns.first(where: { $0.sport == .treadmill })
+                   : finishedRuns.first(where: { $0.kind == .intervals }) ?? finishedRuns.first {
                 path.append(run)
             }
         }
