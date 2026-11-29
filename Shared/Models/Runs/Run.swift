@@ -17,7 +17,7 @@ enum RunKind: String, Codable, CaseIterable {
 
     var name: String {
         switch self {
-        case .free: "Run"
+        case .free: "Free run"
         case .intervals: "Workout"
         case .coached: "Coach"
         }
@@ -89,6 +89,10 @@ final class Run {
     /// reads the same wherever the runner is later. Nil for runs recorded before it was kept: those read the
     /// device's current time zone.
     var timeZoneIdentifierValue: String?
+    /// The PowerJack Run this run was started from (`PowerJackRun`), so saving it marks that step done in
+    /// PowerJack. Nil for every other run. New on the Run iCloud record: deploy the CloudKit schema to
+    /// production before shipping a build with it.
+    var powerJackRunIDValue: UUID?
 
     /// The finished run's whole route packed into one piece of data (`PackedRoute`), so it's read and synced
     /// in one go rather than fix by fix. Nil while the run is going, and for a run not packed yet: those read

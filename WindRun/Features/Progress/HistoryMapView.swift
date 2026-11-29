@@ -4,6 +4,7 @@ import SwiftData
 import SwiftUI
 
 struct HistoryMapView: View {
+    /// Opens Search history over the tabs.
     let openSearch: () -> Void
     @Query(sort: \Run.startDateValue, order: .reverse) private var history: [Run]
 
@@ -12,7 +13,10 @@ struct HistoryMapView: View {
         NavigationStack {
             WorkoutStartMap(starts: completed.compactMap { HistoryMapStart($0) })
                 .safeAreaInset(edge: .bottom) {
-                    Button(action: openSearch) {
+                    Button {
+                        Trace.tap("Map", "History")
+                        openSearch()
+                    } label: {
                         HStack {
                             Image(systemName: "list.bullet")
                             VStack(alignment: .leading) {

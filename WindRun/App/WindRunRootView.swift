@@ -12,12 +12,12 @@ private enum AppTab: String, Hashable {
     case workout = "Workout"
     case coach = "Coach"
     case history = "Map"
-    case search = "Search"
     case settings = "Settings"
 
     static var initial: Self {
         #if DEBUG
-        if ProgressDemo.isRequested { return ProgressDemo.testsSearch ? .search : .history }
+        // The search UI tests open search over the Run tab, so the map and its pins aren't behind it.
+        if ProgressDemo.isRequested { return ProgressDemo.testsSearch ? .run : .history }
         if SettingsDemo.page != nil { return .settings }
         if WorkoutsDemo.page != nil { return .workout }
         #endif
@@ -30,6 +30,9 @@ struct WindRunRootView: View {
     @Environment(\.modelContext) private var modelContext
 
     @State private var selection = AppTab.initial
+    /// Search history, over every tab, as Apple Maps opens its search. It opens from the Map's History card. It
+    /// used to be a tab of its own that took the Settings tab's place.
+    @State private var isSearching = false
     @State private var isTabBarMinimized = false
 
     private var containerID: ObjectIdentifier {
@@ -47,7 +50,7 @@ struct WindRunRootView: View {
         _ title: LocalizedStringKey, systemImage: String, value: AppTab, role: TabRole? = nil,
         @ViewBuilder content: () -> Content
     ) -> some TabContent<AppTab> {
-        let symbol = isTabBarMinimized && role == nil && value != .settings && value != .search ? "figure.run" : systemImage
+        let symbol = isTabBarMinimized && role == nil && value != .settings ? "figure.run" : systemImage
         return Tab(title, systemImage: symbol, value: value, role: role) {
             content()
                 .background {
@@ -73,22 +76,25 @@ struct WindRunRootView: View {
                     .id(containerID)
             }
             appTab("Map", systemImage: "map", value: AppTab.history) {
-                HistoryMapView { selection = .search }
+                HistoryMapView { isSearching = true }
                     .id(containerID)
             }
-            if selection == .history || selection == .search {
-                appTab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: settingsRole) {
-                    HistorySearchView { selection = .history }
-                        .id(containerID)
-                        .toolbar(.hidden, for: .tabBar)
-                }
-            } else {
-                appTab("Settings", systemImage: "gearshape", value: AppTab.settings, role: settingsRole) {
-                    SettingsView()
-                }
+            // Settings stays in the same place on every tab. Search opens from the Map's History card.
+            appTab("Settings", systemImage: "gearshape", value: AppTab.settings, role: settingsRole) {
+                SettingsView()
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .fullScreenCover(isPresented: $isSearching) {
+            HistorySearchView { isSearching = false }
+                .id(containerID)
+        }
+        // The search UI tests start in search, opened once the window is up so its field can take the keyboard.
+        .task {
+            guard Self.opensSearchFirst else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            isSearching = true
+        }
         // A run started on the watch shows here live, with its controls.
         .showsLiveRunFromOtherDevice()
         // A run started here, from any page, shows over everything until it closes.
@@ -115,9 +121,26 @@ struct WindRunRootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
             HealthSync.shared.retryPending(in: modelContext)
+            // Cardio steps PowerJack handed over, or skipped, while Wind Run was away.
+            PowerJackRunLink.shared.refresh()
+        }
+        // PowerJack reached a cardio step: its run's "When you're ready" page.
+        .onOpenURL { url in
+            if PowerJackRunLink.shared.open(url) { selection = .workout }
         }
         // Runs from before heart rate zones: their highest heart rate, once.
         .task { HeartRateMax.backfill(in: modelContext) }
+    }
+}
+
+extension WindRunRootView {
+    /// The search UI tests start in search.
+    static var opensSearchFirst: Bool {
+        #if DEBUG
+        ProgressDemo.isRequested && ProgressDemo.testsSearch
+        #else
+        false
+        #endif
     }
 }
 

@@ -52,28 +52,41 @@ struct DistanceGoalView: View {
         .traceScreen("Distance goal")
     }
 
-    /// 5K, 10K, Half and Marathon, the one picked filled in.
+    /// 5K, 10K, Half and Marathon, the one picked filled in. In a row when each fits whole, else two rows of two,
+    /// so "Marathon" is never cut to "Marat…".
     private var raceChips: some View {
-        HStack(spacing: LayoutMetrics.compactSpacing) {
-            ForEach(DistanceGoalOptions.races, id: \.self) { race in
-                let isPicked = DistanceGoalOptions.race(at: meters) == race
-                Button {
-                    Trace.tap("Distance goal", race.name)
-                    meters = race.meters
-                } label: {
-                    Text(race.name)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity)
+        let races = DistanceGoalOptions.races
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: LayoutMetrics.compactSpacing) {
+                ForEach(races, id: \.self) { raceChip($0) }
+            }
+            VStack(spacing: LayoutMetrics.compactSpacing) {
+                HStack(spacing: LayoutMetrics.compactSpacing) {
+                    ForEach(races.prefix(2), id: \.self) { raceChip($0) }
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(isPicked ? .accentColor : .secondary)
-                .accessibilityAddTraits(isPicked ? .isSelected : [])
-                .accessibilityLabel(race.spokenName)
+                HStack(spacing: LayoutMetrics.compactSpacing) {
+                    ForEach(races.dropFirst(2), id: \.self) { raceChip($0) }
+                }
             }
         }
+    }
+
+    private func raceChip(_ race: DistanceGoalOptions.Race) -> some View {
+        let isPicked = DistanceGoalOptions.race(at: meters) == race
+        return Button {
+            Trace.tap("Distance goal", race.name)
+            meters = race.meters
+        } label: {
+            Text(race.name)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .tint(isPicked ? .accentColor : .secondary)
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
+        .accessibilityLabel(race.spokenName)
     }
 }
 

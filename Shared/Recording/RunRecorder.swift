@@ -48,6 +48,8 @@ final class RunRecorder {
     /// Why heart rate, turned on for this run, never started: the run screen says so instead of leaving the
     /// heart rate field blank.
     private(set) var heartRateBlocked: HeartRateBlock?
+    /// Heart rate was turned off when this run started, so the screens say Off instead of a dash.
+    private(set) var heartRateOff = false
     /// When the heart rate on the run screen last had a reason to come in: the start, or the end of a pause.
     private var heartRateExpectedSince: Date?
     /// With heart rate on and no reading for this long while running, the run screen says none is coming in.
@@ -194,6 +196,7 @@ final class RunRecorder {
         intervalPlan: IntervalPlan? = nil,
         coachWorkout: CoachWorkout? = nil,
         goal: RunGoal? = nil,
+        powerJackRunID: UUID? = nil,
         measuresHeartRate: Bool = false,
         countsSteps: Bool = UserDefaults.standard.bool(forKey: MotionMonitor.stepsKey),
         autoPauses: Bool = UserDefaults.standard.bool(forKey: AutoPause.storageKey)
@@ -219,6 +222,7 @@ final class RunRecorder {
         ])
         run.intervalPlanValue = intervalPlan ?? coachWorkout?.intervalPlan
         run.coachWorkoutValue = coachWorkout
+        run.powerJackRunIDValue = powerJackRunID
         // A coach session brings its own target.
         run.goal = coachWorkout == nil ? goal : nil
         goalReached = false
@@ -265,6 +269,7 @@ final class RunRecorder {
         heartRateBlocked = nil
         latestHeartRate = nil
         heartRateExpectedSince = run.startDate
+        heartRateOff = !measuresHeartRate
         if measuresHeartRate {
             startHeartRate(at: run.startDate)
         }
@@ -410,6 +415,7 @@ final class RunRecorder {
             }
         }
         snapshot.heartRateMax = heartRateMax
+        snapshot.heartRateOff = heartRateOff
         if heartRateTotal.count > 0 {
             snapshot.averageHeartRate = heartRateTotal.sum / Double(heartRateTotal.count)
         }
@@ -486,6 +492,13 @@ final class RunRecorder {
         run.settleCalories(bodyMass: BodyWeight.kilograms())
         modelContext.saveQuietly()
         LiveRunLink.shared.ended(self)
+        #if os(iOS)
+        // A run started from PowerJack marks its step done. On the watch, the run takes its entry to the iPhone,
+        // and through iCloud when the run came that way.
+        PowerJackRunLink.shared.runSaved(run)
+        #elseif os(watchOS)
+        WatchPowerJackRuns.runSaved(run)
+        #endif
         Trace.log(.run, "Finished", runTotals)
         healthSave = HealthSync.shared.saveIfEnabled(run, in: modelContext)
     }
@@ -549,6 +562,7 @@ final class RunRecorder {
         heartRateBlocked = nil
         latestHeartRate = nil
         heartRateExpectedSince = .now
+        heartRateOff = !measuresHeartRate
         if let fix = run.route.first { firstLocation = CLLocation(latitude: fix.latitudeValue, longitude: fix.longitudeValue) }
         if let timeline = run.intervalPlanValue?.timeline, !timeline.isEmpty {
             steps = StepTracker(timeline: timeline, resumingFrom: run.stepLog)

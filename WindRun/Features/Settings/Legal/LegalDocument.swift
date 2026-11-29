@@ -23,7 +23,7 @@ struct LegalDocument: Hashable {
 extension LegalDocument {
     static let privacyPolicy = LegalDocument(
         title: "Privacy Policy",
-        lastUpdated: "November 27, 2026",
+        lastUpdated: "November 28, 2026",
         sections: [
             Section(
                 heading: "The Short Version",
@@ -51,7 +51,7 @@ extension LegalDocument {
             ),
             Section(
                 heading: "iCloud Sync",
-                body: "iCloud Sync is off until you turn it on. With it on, Wind Run keeps a copy of your runs, routes, plans and settings, including your weight, heart rate settings and Starting Point pins, in your own private iCloud database, so a new iPhone can pick up where you left off. Only your Apple Account can read that copy, and Apple handles it under Apple's Privacy Policy. Turning iCloud Sync off deletes the iCloud copy."
+                body: "iCloud Sync is off until you turn it on. With it on, Wind Run keeps a copy of your runs, routes, plans and settings, including your weight, heart rate settings and Starting Point pins, in your own private iCloud database, so a new iPhone can pick up where you left off. Only your Apple Account can read that copy, and Apple handles it under Apple's Privacy Policy. When you turn iCloud Sync off, you choose whether to delete the iCloud copy or keep it there."
             ),
             Section(
                 heading: "Apple Watch",
@@ -79,7 +79,7 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Deleting Your Data",
-                body: "You can delete any run in the app. Turning iCloud Sync off deletes the copy in iCloud. Deleting Wind Run from a device deletes everything it kept on that device. Runs saved to Apple Health stay in Health until you delete them there."
+                body: "You can delete any run in the app. Turning iCloud Sync off can delete the copy in iCloud, and does unless you choose to keep it. Deleting Wind Run from a device deletes everything it kept on that device. Runs saved to Apple Health stay in Health until you delete them there."
             ),
             Section(
                 heading: "Children",

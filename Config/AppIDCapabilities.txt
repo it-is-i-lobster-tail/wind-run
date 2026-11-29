@@ -19,6 +19,10 @@ WindRun/WindRun.entitlements com.apple.developer.icloud-container-identifiers
 WindRun/WindRun.entitlements com.apple.developer.icloud-services
 WindRun/WindRun.entitlements com.apple.developer.ubiquity-kvstore-identifier
 WindRun/WindRun.entitlements com.apple.developer.weatherkit
+WindRun/WindRun.entitlements com.apple.security.application-groups
 
+WindRunWatch/WindRunWatch.entitlements aps-environment
 WindRunWatch/WindRunWatch.entitlements com.apple.developer.healthkit
 WindRunWatch/WindRunWatch.entitlements com.apple.developer.healthkit.access
+WindRunWatch/WindRunWatch.entitlements com.apple.developer.icloud-container-identifiers
+WindRunWatch/WindRunWatch.entitlements com.apple.developer.icloud-services
