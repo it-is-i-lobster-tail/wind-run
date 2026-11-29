@@ -24,6 +24,8 @@ struct WatchSavedWorkout: Codable, Hashable, Identifiable {
     /// send one.
     var displayScreenID: String? = nil
     var waypointRouteData: Data? = nil
+    /// The workout's lasting id, which a PowerJack Run names it by. Nil from an iPhone app that doesn't send one.
+    var planID: UUID? = nil
 
     var sport: WorkoutSport {
         if WorkoutSport.isHikeName(name), createdDate <= WorkoutMigration.hikeUpgradeDate() { return .hiking }
@@ -53,7 +55,8 @@ extension WatchSavedWorkout {
             targetPaceSlow: plan.targetPace?.upperBound,
             distanceUnit: plan.distanceUnitValue ?? WorkoutDraft(plan, preferred: preferred).unit.rawValue,
             displayScreenID: plan.displayScreenIDValue,
-            waypointRouteData: plan.waypointRouteData
+            waypointRouteData: plan.waypointRouteData,
+            planID: plan.planIDValue
         )
     }
 

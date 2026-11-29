@@ -57,7 +57,10 @@ struct WindRunApp: App {
             }
             // An isolated context keeps a failed import from becoming an unsaved run on screen.
             do {
-                _ = try record.save(into: ModelContext(store.container))
+                // A watch run started from a PowerJack Run marks its step done, as one saved here does.
+                if let run = try record.save(into: ModelContext(store.container)) {
+                    PowerJackRunLink.shared.runSaved(run)
+                }
                 return record.runID
             } catch {
                 Trace.error("Couldn't save a run from the watch", error)
@@ -74,7 +77,12 @@ struct WindRunApp: App {
         // Over the real store only: on the empty fallback after a failed open they'd clear the recording mark
         // and mark migrations done with nothing done. Try Again runs them once the store opens.
         Self.store.whenOpened = { context in
-            RunRecovery.finishLeftoverRuns(in: context)
+            // A cut-off run is saved, so one started from a PowerJack Run marks its step done.
+            for run in RunRecovery.finishLeftoverRuns(in: context) {
+                PowerJackRunLink.shared.runSaved(run)
+            }
+            // Every saved workout gets the id PowerJack names it by.
+            IntervalPlan.fillPlanIDs(in: context)
             // Workouts made before they were a warm-up, a main part and a cooldown go, once per device. Not
             // over the sample data, which is made fresh for screenshots.
             #if DEBUG
