@@ -9,10 +9,14 @@ on:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Let an in-flight Development import finish when another commit lands.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
+  # The Plan job reads the pull request's files and earlier CI runs.
+  actions: read
+  pull-requests: read
 
 jobs:
   version-check:
@@ -26,10 +30,64 @@ jobs:
       - name: Check the version setup
         run: scripts/release/check-version.sh
 
+      - name: Check entitlements against the App ID capabilities
+        run: scripts/ci/check-entitlements.sh
+
+  plan:
+    # Decides on a cheap Linux runner whether the macOS job has anything new to
+    # test. A skipped "Build and test" still counts as passing for the rulesets.
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    outputs:
+      full: ${{ steps.plan.outputs.full }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      - name: Decide what to build
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/ci/plan.sh
+
+  release-build:
+    # Xcode Cloud archives in Release, where debug-only demo code doesn't
+    # exist. "Build and test" builds Debug only, so this catches Release-only
+    # compile errors before merge (Xcode Cloud builds 72-76 broke this way).
+    name: Release build
+    needs: [version-check, plan]
+    if: ${{ !cancelled() && needs.version-check.result == 'success' && needs.plan.outputs.full != 'false' }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Download the offline area pack
+        run: scripts/offline_areas/fetch.sh
+
+      - name: Build the iPhone app (and the watch app) for Release
+        run: |
+          xcodebuild -project WindRun.xcodeproj -scheme WindRun \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO -quiet build
+
   build-and-test:
     # The staging and prod rulesets require this check by name.
     name: Build and test
-    runs-on: macos-26
+    needs: [version-check, plan]
+    # Runs unless Plan said "false", so a broken Plan job still builds and tests.
+    if: ${{ !cancelled() && needs.version-check.result == 'success' && needs.plan.outputs.full != 'false' }}
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -38,35 +96,128 @@ jobs:
         with:
           xcode-version: latest-stable
 
-      - name: Pick an iPhone simulator
+      - name: Pick an iPhone simulator and start it booting
         id: simulator
         run: |
           xcodebuild -version
           udid=$(xcrun simctl list devices available --json | jq -r '
             [.devices | to_entries | sort_by(.key) | .[]
               | select(.key | test("SimRuntime\\.iOS-"))
-              | .value[] | select(.name | startswith("iPhone"))]
-            | last | .udid // empty')
+              | select((.key | split("iOS-")[1] | split("-")[0] | tonumber) >= 27)
+              | .value[] | select(.name | startswith("iPhone"))] | reverse
+            | (map(select(.name == "iPhone 17e"))[0]
+               // map(select(.name | endswith(" Pro")))[0] // .[0]) | .udid // empty')
           if [ -z "$udid" ]; then
             echo "::error::No iPhone simulator on this runner."
             xcrun simctl list devices available
             exit 1
           fi
           xcrun simctl list devices available | grep "$udid"
+          # Boot while the app builds; "Wait for the simulator" checks it later.
+          xcrun simctl boot "$udid" || echo "The simulator was already booting or booted."
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
 
-      - name: Test the iPhone app (builds the watch app too)
+      - name: Download the offline area pack
+        run: scripts/offline_areas/fetch.sh
+
+      # Xcode's compilation cache is keyed by file contents, not timestamps, so a
+      # fresh checkout can reuse it. Pull requests read main's latest cache;
+      # only pushes to main save one.
+      - name: Name the compilation cache
+        id: cas
+        run: |
+          # Read the build number from the plist: xcodebuild -version can stall
+          # for minutes while the simulator boots.
+          build=$(/usr/libexec/PlistBuddy -c 'Print :ProductBuildVersion' "$(xcode-select -p)/../version.plist")
+          echo "prefix=xcode-cas-v1-${build}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the compilation cache
+        uses: actions/cache/restore@v4
+        with:
+          path: build/DerivedData/CompilationCache.noindex
+          key: ${{ steps.cas.outputs.prefix }}-${{ github.sha }}
+          restore-keys: ${{ steps.cas.outputs.prefix }}-
+
+      - name: Trim an oversized compilation cache
+        if: github.ref == 'refs/heads/main'
+        run: |
+          # Old entries pile up across main builds. Past 4 GB, start a fresh one.
+          cache=build/DerivedData/CompilationCache.noindex
+          if [ -d "$cache" ] && [ "$(du -sm "$cache" | cut -f1)" -gt 4096 ]; then
+            rm -rf "$cache"
+            echo "The compilation cache passed 4 GB, so this main build starts a fresh one." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build the iPhone app and its tests (builds the watch app too)
         run: |
           xcodebuild -project WindRun.xcodeproj -scheme WindRun \
             -destination "id=${{ steps.simulator.outputs.udid }}" \
-            -resultBundlePath build/WindRunTests.xcresult \
-            -quiet test
+            -derivedDataPath build/DerivedData \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            COMPILATION_CACHE_CAS_PATH="$PWD/build/DerivedData/CompilationCache.noindex" \
+            -quiet build-for-testing
+          du -sh build/DerivedData/CompilationCache.noindex 2>/dev/null || echo "No compilation cache was written."
 
-      - name: Build the watch app on its own
+      - name: Upload the compilation cache
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: build/DerivedData/CompilationCache.noindex
+          key: ${{ steps.cas.outputs.prefix }}-${{ github.sha }}
+
+      - name: Wait for the simulator
         run: |
-          xcodebuild -project WindRun.xcodeproj -scheme WindRunWatch \
-            -destination 'generic/platform=watchOS Simulator' \
-            -quiet build
+          udid="${{ steps.simulator.outputs.udid }}"
+          boot_log="$RUNNER_TEMP/search-simulator-boot.log"
+          xcrun simctl bootstatus "$udid" -b | tee "$boot_log"
+          if grep -q 'Data Migration Failed' "$boot_log"; then
+            xcrun simctl shutdown "$udid"
+            xcrun simctl bootstatus "$udid" -b | tee "$boot_log"
+            if grep -q 'Data Migration Failed' "$boot_log"; then
+              echo "::error::Simulator data migration failed again after restart."
+              exit 1
+            fi
+          fi
+
+      - name: Test the iPhone app
+        run: |
+          xcodebuild -project WindRun.xcodeproj -scheme WindRun \
+            -destination "id=${{ steps.simulator.outputs.udid }}" \
+            -derivedDataPath build/DerivedData \
+            -parallel-testing-enabled NO \
+            -resultBundlePath build/WindRunTests.xcresult \
+            -quiet test-without-building
+
+      - name: Evaluate deterministic search on synthetic development cases
+        run: |
+          python3 -B -m unittest discover -s scripts/search-evaluation -p 'test_*.py'
+          python3 scripts/search-evaluation/corpus.py verify
+          python3 scripts/search-evaluation/corpus.py export --split development --output build/search-input/corpus.json
+          python3 scripts/search-evaluation/run.py --input build/search-input/corpus.json \
+            --output build/search-evaluation --derived-data build/DerivedData --reuse-ci-build \
+            --destination "${{ steps.simulator.outputs.udid }}" --lanes legacy,rules
+          python3 scripts/search-evaluation/score.py --input build/search-input/corpus.json --run build/search-evaluation
+
+      - name: Check workout recovery regressions
+        run: |
+          python3 scripts/search-evaluation/corpus.py export --split validation --output build/search-recovery-input/corpus.json
+          python3 -B scripts/search-evaluation/followup.py replay --input build/search-recovery-input/corpus.json \
+            --output build/search-recovery --derived-data build/DerivedData --existing-build --role revised --lanes rules \
+            --destination "${{ steps.simulator.outputs.udid }}"
+          python3 -B scripts/search-evaluation/check_recovery.py --input build/search-recovery-input/corpus.json --run build/search-recovery
+
+      - name: Keep public search measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SearchDevelopment-${{ github.run_number }}
+          path: |
+            build/search-evaluation/manifest.json
+            build/search-evaluation/summary.json
+            build/search-evaluation/observations.json
+            build/search-evaluation/diagnostics.jsonl
+          if-no-files-found: ignore
+          retention-days: 14
 
       # -quiet hides why tests failed; the result bundle has it.
       - name: Show why the tests failed
@@ -103,3 +254,78 @@ jobs:
           name: WindRunTests-${{ github.run_number }}.xcresult
           path: build/WindRunTests.xcresult
           retention-days: 14
+
+      - name: Prepare CloudKit Development and check Production
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          CLOUDKIT_MANAGEMENT_TOKEN: ${{ secrets.CLOUDKIT_API_TOKEN }}
+          CKTOOL_NO_PROMPT: '1'
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is on main. Skipped this CloudKit update." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [[ -z "$CLOUDKIT_MANAGEMENT_TOKEN" ]]; then
+            echo "::error::Set CLOUDKIT_API_TOKEN to a CloudKit Management Token."
+            exit 1
+          fi
+
+          work=$(mktemp -d "$RUNNER_TEMP/cloudkit.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          development="$work/development.ckdb"
+          updated="$work/updated.ckdb"
+          production="$work/production.ckdb"
+          container=(--team-id KWZTWNA57G --container-id iCloud.com.stanleycloud.WindRun)
+
+          # Command errors can contain live schema definitions. Report only the failed operation.
+          schema_command() {
+            local error_message="$1"
+            shift
+            if ! "$@" >/dev/null 2>&1; then
+              echo "::error::$error_message"
+              exit 1
+            fi
+          }
+
+          attachments="$work/attachments"
+          xcrun xcresulttool export attachments --path build/WindRunTests.xcresult \
+            --test-id 'CloudKitSchemaTests/testExportCloudKitFields()' --output-path "$attachments"
+          filename=$(jq -er '[.[].attachments[] | select(.suggestedHumanReadableName | startswith("WindRunCloudKitFields")) | .exportedFileName] | if length == 1 then .[0] else error("Expected one CloudKit model attachment") end' "$attachments/manifest.json")
+          fields="$attachments/$filename"
+
+          schema_command "Could not export the CloudKit Development schema." \
+            xcrun cktool export-schema "${container[@]}" --environment development --output-file "$development"
+          schema_command "Could not reconcile the WindRun models with CloudKit Development. Check the schema in CloudKit Console." \
+            python3 scripts/release/merge-cloudkit-schema.py "$development" "$fields" "$updated"
+
+          if ! cmp -s "$development" "$updated"; then
+            git fetch --no-tags --depth=1 origin main
+            if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
+              echo "A newer commit is on main. Skipped this CloudKit import." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            schema_command "Could not validate or import the schema into CloudKit Development." \
+              xcrun cktool import-schema "${container[@]}" --environment development --validate --file "$updated"
+            rm "$development"
+            schema_command "Could not verify the updated CloudKit Development schema." \
+              xcrun cktool export-schema "${container[@]}" --environment development --output-file "$development"
+            schema_command "The updated CloudKit Development schema conflicts with the WindRun models." \
+              python3 scripts/release/merge-cloudkit-schema.py "$development" "$fields" "$updated"
+            if ! cmp -s "$development" "$updated"; then
+              echo "::error::CloudKit Development is still missing fields required by the tested models."
+              exit 1
+            fi
+            echo "Added fields from the tested WindRun models to CloudKit Development." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          schema_command "Could not export the CloudKit Production schema." \
+            xcrun cktool export-schema "${container[@]}" --environment production --output-file "$production"
+          test -s "$production"
+          if cmp -s "$development" "$production"; then
+            echo "The CloudKit Development and Production schemas match." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "CloudKit Development and Production differ. Review **Deploy Schema Changes** in [CloudKit Console](https://icloud.developer.apple.com/) before merging main into staging." >> "$GITHUB_STEP_SUMMARY"
+          fi

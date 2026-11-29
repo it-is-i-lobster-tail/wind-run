@@ -6,8 +6,8 @@
 import SwiftData
 import SwiftUI
 
-/// What the builder sheet is working on: a new workout, or one of the runner's saved ones to change.
-enum WorkoutEditing: Identifiable {
+/// What the builder is working on: a new workout, or one of the runner's saved ones to change.
+enum WorkoutEditing: Identifiable, Hashable {
     case new
     case saved(IntervalPlan)
 
@@ -31,6 +31,13 @@ extension [IntervalPlan] {
             .map { (plan: $0, lastUsed: $0.lastUsed) }
             .sorted { $0.lastUsed > $1.lastUsed }
             .map(\.plan)
+    }
+
+    /// The built-in Hike adopts one saved plan, preferring the last one used.
+    var workoutPagePlans: (hike: IntervalPlan?, custom: [IntervalPlan]) {
+        let saved = savedWorkouts
+        let hike = saved.first { $0.sport == .hiking && WorkoutSport.isHikeName($0.name) }
+        return (hike, saved.filter { $0 != hike })
     }
 }
 
@@ -73,18 +80,20 @@ enum WorkoutSummary {
         }
         var main: String
         switch draft.main {
-        case .time(let seconds): main = "\(WorkoutDistance.text(of: .time(seconds), unit: unit)) run"
-        case .distance(let meters): main = "\(WorkoutDistance.text(meters, in: unit)) run"
-        case .free: main = "Free run"
-        case .intervals: main = "Intervals"
+        case .time(let seconds): main = "\(WorkoutDistance.text(of: .time(seconds), unit: unit)) \(draft.sport.noun)"
+        case .distance(let meters): main = "\(WorkoutDistance.text(meters, in: unit)) \(draft.sport.noun)"
+        case .waypoint(let end): main = "To \(end.name)"
+        case .free: main = WorkoutType.free.name(for: draft.sport)
+        case .intervals, .waypointIntervals: main = "Intervals"
         }
-        if let pace = draft.targetPace {
+        if draft.sport != .cycling, let pace = draft.targetPace {
             main += " @ \(WorkoutDistance.paceText(pace, unit: unit))"
         }
         parts.append(Part(label: "Main", value: main))
         if let cooldown = draft.cooldown {
             parts.append(Part(label: "Cooldown", value: WorkoutDistance.text(of: cooldown, unit: unit)))
         }
+        if draft.returnToStart && draft.hasPinnedPhase { parts.append(Part(label: "Finish", value: "Return to starting point")) }
         return parts
     }
 

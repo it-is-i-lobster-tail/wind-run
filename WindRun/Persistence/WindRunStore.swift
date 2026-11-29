@@ -85,6 +85,10 @@ final class WindRunStore {
     }
 
     /// Tries the store again after it couldn't be opened at launch.
+    /// Runs once the real store is open: tidying cut-off runs and one-off migrations. Not over the empty
+    /// fallback used when opening failed, which would mark them done with nothing done.
+    @ObservationIgnored var whenOpened: ((ModelContext) -> Void)?
+
     func retryOpening() {
         guard openFailure != nil else { return }
         let opened = Self.open(inMemory: inMemory, syncingWithICloud: defaults.bool(forKey: Self.iCloudSyncKey))
@@ -94,6 +98,9 @@ final class WindRunStore {
         Trace.log(.data, "Store opened again", ["ok": opened.failure == nil])
         if opened.failure == nil, opened.syncs {
             settings.startSyncing()
+        }
+        if opened.failure == nil {
+            whenOpened?(container.mainContext)
         }
     }
 
@@ -180,13 +187,20 @@ final class WindRunStore {
 
     /// iCloud fails quietly, so log every failed sync to make it show up in Console.
     private func logSyncErrors() {
-        Task {
+        Task { [weak self] in
             for await notification in NotificationCenter.default.notifications(named: NSPersistentCloudKitContainer.eventChangedNotification) {
                 guard
                     let event = notification.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey] as? NSPersistentCloudKitContainer.Event,
-                    event.endDate != nil,
-                    let error = event.error
+                    event.endDate != nil
                 else { continue }
+                if event.type == .import, event.succeeded, let self, self.syncsWithICloud {
+                    do {
+                        try WorkoutMigration.migrateHikes(in: self.container.mainContext, defaults: self.defaults)
+                    } catch {
+                        Trace.error("Downloaded hike migration", error)
+                    }
+                }
+                guard let error = event.error else { continue }
                 Logger.persistence.error("iCloud \(Self.name(of: event.type), privacy: .public) failed: \(error, privacy: .public)")
             }
         }

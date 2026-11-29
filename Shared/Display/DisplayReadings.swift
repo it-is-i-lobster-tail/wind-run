@@ -8,6 +8,7 @@ import Foundation
 /// A run's numbers at one moment, everything a display screen can show. The recorder makes these, so
 /// every screen reads the run the same way.
 struct RunSnapshot {
+    var sport: WorkoutSport = .running
     var isPaused = false
     /// Running time, leaving out pauses.
     var elapsed: TimeInterval
@@ -63,6 +64,8 @@ struct RunSnapshot {
     var metersToStart: Double?
     /// Watts, from Apple Watch.
     var runningPower: Double?
+    var cyclingCadence: Double?
+    var cyclingPower: Double?
 
     /// The step under way.
     struct StepReading: Equatable {
@@ -108,7 +111,13 @@ extension DisplayMetric {
         func none(_ label: String, unit: String? = nil, symbol: String? = nil, tint: DisplayReading.Tint? = nil, why: String = "none yet") -> DisplayReading {
             DisplayReading(metric: self, value: "––", unit: unit, label: label, symbol: symbol, tint: tint, spoken: "\(name), \(why)")
         }
+        func speed(_ pace: TimeInterval?, label: String) -> DisplayReading {
+            let value = RunFormat.speedNumber(pace, unit: unit) ?? "––"
+            return DisplayReading(metric: self, value: value, unit: unit == .miles ? "mph" : "km/h", label: label,
+                                  spoken: "\(label), \(SpokenFormat.speed(pace, unit: unit) ?? "none yet")")
+        }
         func pace(_ seconds: TimeInterval?, label: String) -> DisplayReading {
+            if snapshot.sport == .cycling { return speed(seconds, label: label) }
             let value = RunFormat.pace(seconds, unit: unit, withUnit: false)
             return DisplayReading(metric: self, value: value, unit: "/\(unit.symbol)", label: label, spoken: "\(name), \(Self.spokenPace(seconds, unit: unit))")
         }
@@ -131,6 +140,9 @@ extension DisplayMetric {
             return DisplayReading(metric: self, value: value, unit: unit.symbol, label: label, spoken: "Distance, \(value) \(unit.symbol)")
         case .currentPace, .averagePace:
             let pace = self == .currentPace ? (snapshot.isPaused ? nil : snapshot.currentPace) : snapshot.averagePace
+            if snapshot.sport == .cycling {
+                return speed(pace, label: self == .currentPace ? "CURRENT SPEED" : "AVG SPEED")
+            }
             let value = RunFormat.pace(pace, unit: unit, withUnit: false)
             var label = self == .currentPace ? "CURRENT PACE" : "AVG PACE"
             var spoken = "\(name), \(Self.spokenPace(pace, unit: unit))"
@@ -191,6 +203,7 @@ extension DisplayMetric {
         case .rollingPace:
             return pace(snapshot.rollingPace, label: unit == .miles ? "LAST ½ MI" : "LAST 500 M")
         case .gradeAdjustedPace:
+            guard snapshot.sport == .running else { return none("FLAT PACE", why: "available for running") }
             let current = snapshot.isPaused ? nil : snapshot.currentPace
             return pace(current.map { Self.gradeAdjusted($0, grade: snapshot.grade ?? 0) }, label: "FLAT PACE")
 
@@ -208,7 +221,7 @@ extension DisplayMetric {
             case .distance(let meters):
                 let value = Self.shortDistance(meters, unit: unit, rounding: .up)
                 return DisplayReading(metric: self, value: value.number, unit: value.unit, label: label, spoken: "\(step.name), \(value.number) \(value.unit) left")
-            case .open, nil:
+            case .waypoint, .open, nil:
                 let value = RunFormat.duration(step.inStep)
                 return DisplayReading(metric: self, value: value, label: step.name.uppercased(), spoken: "\(step.name), \(value) so far")
             }
@@ -288,6 +301,17 @@ extension DisplayMetric {
             guard let calories = snapshot.calories else { return none("CALORIES", unit: "kcal", why: "add your weight in Settings") }
             let value = Int(calories.rounded()).formatted()
             return DisplayReading(metric: self, value: value, unit: "kcal", label: "CALORIES", spoken: "\(value) calories")
+        case .cyclingCadence, .cyclingPower:
+            let isPower = self == .cyclingPower
+            let label = isPower ? "BIKE POWER" : "PEDAL CADENCE"
+            let sensorUnit = isPower ? "W" : "rpm"
+            guard snapshot.sport == .cycling, !snapshot.isPaused,
+                  let sample = isPower ? snapshot.cyclingPower : snapshot.cyclingCadence else {
+                return none(label, unit: sensorUnit, why: "no cycling sensor reading")
+            }
+            let value = sample.formatted(.number.precision(.fractionLength(0)))
+            return DisplayReading(metric: self, value: value, unit: sensorUnit, label: label,
+                                  spoken: "\(name), \(value) \(isPower ? "watts" : "revolutions per minute")")
         case .runningPower:
             guard let watts = snapshot.runningPower else { return none("POWER", unit: "W", symbol: "bolt.fill", tint: .accent, why: "needs Apple Watch") }
             let value = "\(Int(watts.rounded()))"
@@ -403,7 +427,7 @@ extension DisplayMetric {
 
 extension RunSnapshot {
     /// A run well under way with every number filled in, for showing what a display screen looks like.
-    static func sample(unit: DistanceUnit, date: Date = .now) -> RunSnapshot {
+    static func sample(unit: DistanceUnit, date: Date = .now, sport: WorkoutSport = .running) -> RunSnapshot {
         var snapshot = RunSnapshot(
             elapsed: 2_968,
             meters: 9_412,
@@ -434,6 +458,18 @@ extension RunSnapshot {
         snapshot.sunEvent = SunTimes.Event(isSunset: true, date: date.addingTimeInterval(4_330))
         snapshot.metersToStart = 3_120
         snapshot.runningPower = 248
+        if sport == .cycling {
+            snapshot.sport = .cycling
+            snapshot.meters = 22_260
+            snapshot.currentPace = 120
+            snapshot.averagePace = 133.33
+            snapshot.goalMeters = nil
+            snapshot.paceTarget = nil
+            snapshot.cadence = nil
+            snapshot.runningPower = nil
+            snapshot.cyclingCadence = 88
+            snapshot.cyclingPower = 204
+        }
         return snapshot
     }
 }

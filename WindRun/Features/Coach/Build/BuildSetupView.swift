@@ -33,7 +33,7 @@ struct BuildSetupView: View {
                 timeline
             }
             .scrollDismissesKeyboard(.immediately)
-            .navigationTitle("Build distance")
+            .navigationTitle("Running Coach")
             .navigationBarTitleDisplayMode(.inline)
             .traceScreen("Coach setup")
             // The plan's choices, never the runner's distances, climb or dates.
@@ -124,6 +124,8 @@ struct BuildSetupView: View {
                     DayChip(day: day, on: model.settings.runDays.contains(day), canTurnOff: model.settings.runDays.count > 1) { model.toggle(day) }
                 }
             }
+            LongRunPicker(settings: $model.settings)
+            CoachPaceSettings(settings: $model.settings, unit: unit)
         } header: {
             Text("Run days")
         } footer: {

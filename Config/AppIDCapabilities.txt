@@ -1,0 +1,24 @@
+# Entitlements that are turned on for each App ID in the Apple Developer
+# account (Certificates, IDs & Profiles -> Identifiers). Xcode Cloud signs the
+# App Store export with the App ID's profile, so an entitlement the App ID
+# lacks compiles fine everywhere and then fails only at "Exporting for App
+# Store Distribution" (that is how WeatherKit broke Xcode Cloud builds 77-78).
+#
+# scripts/ci/check-entitlements.sh (the "Version check" CI job) fails a pull
+# request that adds an entitlement missing from this list. To add one:
+#   1. Turn on the matching capability for that App ID at developer.apple.com
+#      (WeatherKit also needs App Services -> WeatherKit).
+#   2. Add a line here: <entitlements file> <entitlement key>.
+#
+# Format: one "<path> <key>" pair per line. Lines starting with # are ignored.
+
+WindRun/WindRun.entitlements aps-environment
+WindRun/WindRun.entitlements com.apple.developer.healthkit
+WindRun/WindRun.entitlements com.apple.developer.healthkit.access
+WindRun/WindRun.entitlements com.apple.developer.icloud-container-identifiers
+WindRun/WindRun.entitlements com.apple.developer.icloud-services
+WindRun/WindRun.entitlements com.apple.developer.ubiquity-kvstore-identifier
+WindRun/WindRun.entitlements com.apple.developer.weatherkit
+
+WindRunWatch/WindRunWatch.entitlements com.apple.developer.healthkit
+WindRunWatch/WindRunWatch.entitlements com.apple.developer.healthkit.access

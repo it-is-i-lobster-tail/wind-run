@@ -29,12 +29,11 @@ final class HealthSync {
     private let store = HKHealthStore()
     private let workoutType = HKObjectType.workoutType()
     private let routeType = HKSeriesType.workoutRoute()
-    private let distanceType = HKQuantityType(.distanceWalkingRunning)
     /// The run's calories, so Fitness credits the Move ring.
     private let energyType = HKQuantityType(.activeEnergyBurned)
 
     private var shareTypes: Set<HKSampleType> {
-        [workoutType, routeType, distanceType, energyType]
+        [workoutType, routeType, HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling), energyType]
     }
 
     /// What a workout session alone needs to share: workouts.
@@ -181,7 +180,9 @@ final class HealthSync {
 
     /// Saves a finished run in the background, if the runner has turned Health on and allowed it. A run
     /// that can't be saved yet is kept to try again with `retryPending`.
-    func saveIfEnabled(_ run: Run, in context: ModelContext, defaults: UserDefaults = .standard) {
+    /// Returns the save under way, so the watch can wait for it before sending the run to the iPhone.
+    @discardableResult
+    func saveIfEnabled(_ run: Run, in context: ModelContext, defaults: UserDefaults = .standard) -> Task<Void, Never>? {
         guard Self.isEnabled(in: defaults), run.healthWorkoutID == nil, let workout = HealthWorkout(run) else {
             // Why a run isn't in Health, the question asked most.
             Trace.log(.health, "Health save skipped", [
@@ -189,7 +190,7 @@ final class HealthSync {
                 "alreadySaved": run.healthWorkoutID != nil,
                 "complete": run.status == .complete,
             ])
-            return
+            return nil
         }
         guard access == .allowed else {
             Logger.health.info("Health is on in Wind Run but writing isn't allowed, so the run wasn't saved there.")
@@ -198,16 +199,28 @@ final class HealthSync {
             if access == .notDetermined {
                 Self.addPending(run.runIDValue, in: defaults)
             }
-            return
+            return nil
         }
         let runID = run.runIDValue
-        guard saving.insert(runID).inserted else { return }
-        Task {
+        guard saving.insert(runID).inserted else { return nil }
+        return Task {
             defer { saving.remove(runID) }
             do {
                 let id = try await save(workout)
+                // The run can be deleted while Health saves it. A deleted run mustn't be touched, and as
+                // it had no Health workout when it was deleted, the one just saved goes too.
+                guard !run.isGone else {
+                    Self.removePending(runID, in: defaults)
+                    Trace.log(.health, "Run deleted while saving to Health")
+                    await deleteWorkout(id)
+                    return
+                }
                 run.markSavedToHealth(as: id)
                 context.saveQuietly()
+                #if os(watchOS)
+                // The run may already be on its way to the iPhone without it.
+                SettingsSync.shared.sendHealthID(id, ofRun: runID)
+                #endif
                 Self.removePending(runID, in: defaults)
                 Logger.health.debug("Saved run to Health")
                 Trace.log(.health, "Saved to Health", [
@@ -291,7 +304,7 @@ final class HealthSync {
             }
             // Deleting a workout leaves the samples saved with it, so they go first.
             let savedWithWorkout = HKQuery.predicateForObjects(from: workout)
-            for type in [distanceType, energyType, routeType] as [HKSampleType] where canWrite(type) {
+            for type in [HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling), energyType, routeType] as [HKSampleType] where canWrite(type) {
                 _ = try await store.deleteObjects(of: type, predicate: savedWithWorkout)
             }
             try await store.delete(workout)
@@ -301,11 +314,10 @@ final class HealthSync {
         }
     }
 
-    /// Writes one outdoor running workout with its distance, pauses and route. Returns the workout's ID.
+    /// Writes one outdoor workout with its distance, pauses and route. Returns the workout's ID.
     private func save(_ workout: HealthWorkout) async throws -> UUID {
-        let configuration = HKWorkoutConfiguration()
-        configuration.activityType = .running
-        configuration.locationType = .outdoor
+        let configuration = workout.sport.healthConfiguration
+        let distanceType = workout.sport.healthDistanceType
 
         let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
         try await builder.beginCollection(at: workout.start)
@@ -348,7 +360,10 @@ final class HealthSync {
             try await builder.addWorkoutEvents(events)
         }
 
-        try await builder.addMetadata([HKMetadataKeyIndoorWorkout: false])
+        var metadata: [String: Any] = [HKMetadataKeyIndoorWorkout: false]
+        // Health shows the start in the zone it ran in, as it does for Apple's own workouts.
+        if let timeZone = workout.timeZone { metadata[HKMetadataKeyTimeZone] = timeZone.identifier }
+        try await builder.addMetadata(metadata)
         try await builder.endCollection(at: workout.end)
         guard let saved = try await builder.finishWorkout() else {
             throw HealthSyncError.workoutNotSaved
@@ -374,4 +389,21 @@ final class HealthSync {
 
 enum HealthSyncError: Error {
     case workoutNotSaved
+}
+
+extension WorkoutSport {
+    var healthConfiguration: HKWorkoutConfiguration {
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = switch self {
+        case .running: .running
+        case .cycling: .cycling
+        case .hiking: .hiking
+        }
+        configuration.locationType = .outdoor
+        return configuration
+    }
+
+    var healthDistanceType: HKQuantityType {
+        HKQuantityType(self == .cycling ? .distanceCycling : .distanceWalkingRunning)
+    }
 }

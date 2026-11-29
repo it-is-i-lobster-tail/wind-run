@@ -3,6 +3,7 @@
 //  Wind Run
 //
 
+import MapKit
 import SwiftData
 import SwiftUI
 
@@ -12,23 +13,59 @@ struct RunDetailView: View {
     @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
     @AppStorage(WindRunStore.iCloudSyncKey) private var syncsWithICloud = false
     @AppStorage(BodyWeight.storageKey) private var bodyWeight: Double = 0
+    @AppStorage(RunWeatherFetcher.enabledKey) private var addsWeather = false
     @Query private var coachPlans: [CoachPlan]
 
     let run: Run
-    /// Set when this is the summary shown straight after finishing: it closes with Done instead of
-    /// offering to delete, since the run screen underneath still holds the run.
+    /// Closes the recording flow after finishing.
     var done: (() -> Void)?
 
+    var closeAfterDeletion: (() -> Void)?
+    /// The newest few finished runs, enough to tell whether there's another to compare with. The whole
+    /// history is only fetched when Compare is tapped, so opening a run doesn't load every run there is.
+    @Query(Self.newestEndedDescriptor) private var newestEnded: [Run]
+    @State private var completedRuns: [Run] = []
+    @State private var comparableRuns: [Run] = []
+    @State private var capture = SummaryImageCapture()
+    @State private var shared: SharedSummaryImage?
+    @State private var shareFailed = false
+    @State private var comparing = false
+    @State private var choosingSessions = false
+    @State private var suggestions: ComparisonSuggestions?
+    @State private var comparisonSeries: [ComparisonSeries] = []
+    @State private var wideToolbar = false
     @State private var isConfirmingDelete = false
     @State private var isReportingInjury = false
     /// Set once the run is deleted, so nothing reads it while the screen closes.
     @State private var isDeleted = false
     /// Worked out once from the route, which can hold thousands of fixes.
     @State private var summary: Summary?
+    @State private var isCheckingSensors = false
+    @State private var findingSimilar = false
+    /// Where the page's visible part ends, above the bottom bar and its fade, and where Recording details
+    /// ends, both in screen points, so opening the details can bring all of it into view.
+    @State private var visibleBottom: CGFloat = .infinity
+    @State private var recordingDetailsBottom: CGFloat = 0
+    /// Moves the page by a measured amount when Recording details opens.
+    @State private var scrollPosition = ScrollPosition()
+    /// How far down the page is scrolled from the top of its content, and how far it can go.
+    @State private var scrollOffset: CGFloat = 0
+    @State private var maxScrollOffset: CGFloat = 0
+    @State private var isShowingWeather = false
 
-    init(run: Run, done: (() -> Void)? = nil) {
+    init(run: Run, done: (() -> Void)? = nil, closeAfterDeletion: (() -> Void)? = nil) {
         self.run = run
         self.done = done
+        self.closeAfterDeletion = closeAfterDeletion
+    }
+
+    private static var newestEndedDescriptor: FetchDescriptor<Run> {
+        var descriptor = FetchDescriptor<Run>(
+            predicate: #Predicate { $0.endDateValue != nil },
+            sortBy: [SortDescriptor(\.startDateValue, order: .reverse)]
+        )
+        descriptor.fetchLimit = 3
+        return descriptor
     }
 
     /// The runner's coach plan, once the terms are accepted.
@@ -38,6 +75,7 @@ struct RunDetailView: View {
 
     /// What the page draws, worked out from the run's route, steps and heart rate.
     private struct Summary {
+        let startLocation: CLLocation?
         let sections: [RunSection]
         let routes: [ColoredRoute]
         let pace: [PacePoint]
@@ -55,7 +93,10 @@ struct RunDetailView: View {
         /// Walks the route once: the map, the pace chart, the climb and the calories all share its fixes
         /// and heights.
         init(_ run: Run) {
-            let fixes = run.activeRoute
+            // Every fix read out of the store once and shared by everything below.
+            let readings = run.routeReadings
+            startLocation = Run.startLocation(in: readings)
+            let fixes = Run.activeRoute(readings, clock: run.pauseClock, usesEstimator: run.distanceMethod != nil, sport: run.sport)
             let track = run.altitudeTrack(for: fixes)
             let buffers = run.chartPauseBuffers
             let cadenceSeries = run.cadenceSeries(buffers: buffers)
@@ -65,7 +106,7 @@ struct RunDetailView: View {
             pace = Run.paceTimeline(fixes, buffers: buffers)
             cadence = cadenceSeries.chart
             elevation = Run.elevation(track)
-            calories = CalorieEstimator.estimate(Run.energyLegs(fixes: fixes, track: track))
+            calories = CalorieEstimator.estimate(Run.energyLegs(fixes: fixes, track: track), sport: run.sport)
             (heartRate, heartRateStats) = run.heartRateChart(buffers: buffers)
             steps = run.stepTotal
             meanCadence = Run.meanCadence(steps: steps, seconds: run.activeDuration())
@@ -77,8 +118,29 @@ struct RunDetailView: View {
             Color.clear
         } else {
             details
-                // Before the first frame, so the map doesn't pop in after the numbers.
-                .onAppear { if summary == nil { buildSummary() } }
+                // The page slides in with its numbers first, and the map and charts fill in right after: from
+                // the cache for a run opened before, or worked out from the route. Drawing a long run's map and
+                // charts takes a few hundred milliseconds, which would otherwise hold up the slide.
+                .task {
+                    guard summary == nil else { return }
+                    // Lets the page's first frame go up first.
+                    try? await Task.sleep(for: .milliseconds(16))
+                    guard summary == nil, !isDeleted else { return }
+                    if let cached: Summary = RunDerivedCache.shared.cached(Self.summaryKind, for: run) {
+                        summary = cached
+                    } else {
+                        buildSummary()
+                    }
+                }
+                // Once the map knows where the run started, and again if Weather for Runs is turned on here.
+                .task(id: "\(summary != nil) \(addsWeather)") {
+                    #if DEBUG
+                    // `-runDetailDemo weather` opens the weather page, for screenshots.
+                    if summary != nil, RunDetailDemo.opens(chart: "weather"), run.weather != nil { isShowingWeather = true }
+                    #endif
+                    guard addsWeather, !isDeleted, let start = summary?.startLocation else { return }
+                    await RunWeatherFetcher.fillIn(run, start: start, context: modelContext)
+                }
         }
     }
 
@@ -88,10 +150,13 @@ struct RunDetailView: View {
         done == nil ? "Run detail" : "Run summary"
     }
 
+    private static let summaryKind = "run summary"
+
     private func buildSummary() {
         let started = ContinuousClock.now
         let built = Summary(run)
-        summary = built
+        RunDerivedCache.shared.store(built, Self.summaryKind, for: run)
+        withAnimation(.easeOut(duration: 0.2)) { summary = built }
         // Counts and time only: no places or heart rates.
         Trace.log(.screen, "Run summary built", [
             "screen": screen,
@@ -108,13 +173,67 @@ struct RunDetailView: View {
         ])
     }
 
+    /// The run's weather over the map's corner, opening the rest of it, once Apple Weather has given it.
+    @ViewBuilder private var weatherPill: some View {
+        if let weather = run.weather {
+            Button {
+                Trace.tap(screen, "Weather")
+                isShowingWeather = true
+            } label: {
+                WeatherPill(weather: weather, unit: unit)
+            }
+            .buttonStyle(.plain)
+            .padding(LayoutMetrics.compactSpacing)
+            .accessibilityLabel("Weather")
+            .accessibilityValue(weather.spoken(unit: unit))
+            .accessibilityHint("Double tap for humidity, cloud cover and gusts.")
+        }
+    }
+
+    /// "Start 52 ft  +120 ft  −118 ft": the height the run started at, then its climb and drop. A run with only
+    /// the barometer's climb doesn't know its height, so it shows just the climb and drop.
+    static func elevationDetail(_ elevation: ElevationSummary, unit: DistanceUnit) -> String {
+        let change = "\(RunFormat.elevation(elevation.gain, unit: unit, sign: .plus))  \(RunFormat.elevation(elevation.loss, unit: unit, sign: .minus))"
+        guard !elevation.isRelative, let start = elevation.profile.first?.meters else { return change }
+        return "Start \(RunFormat.elevation(start, unit: unit))  \(change)"
+    }
+
     /// "Intervals · 4 × 4 min", "Coach · Long run" or "Run".
     private var caption: String {
         let name = run.coachWorkout?.title ?? run.intervalPlan?.name
-        return [run.kind.name, name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        return [run.sport != .running ? run.sport.name : run.kind.name, name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private var demoAnchor: UnitPoint? {
+        #if DEBUG
+        SensorCheckDemo.showsRunSensors ? .bottom : nil
+        #else
+        nil
+        #endif
     }
 
     private var details: some View {
+        scrollingDetails
+    }
+
+    /// Opened at the foot of the page, Recording details would unfold under the bottom bar's fade. Scrolls
+    /// just far enough that all of it, plus a little room, sits above the fade. Left alone when it already
+    /// fits.
+    private func revealRecordingDetails() {
+        Task { @MainActor in
+            // Waits for the opening animation, so the section has its full height.
+            try? await Task.sleep(for: .milliseconds(400))
+            guard let target = RecordingDetailsLayout.scrollTarget(
+                sectionBottom: recordingDetailsBottom, visibleBottom: visibleBottom,
+                offset: scrollOffset, maxOffset: maxScrollOffset
+            ) else { return }
+            withAnimation(.easeInOut(duration: 0.3)) {
+                scrollPosition.scrollTo(y: target)
+            }
+        }
+    }
+
+    private var scrollingDetails: some View {
         ScrollView {
             VStack(spacing: LayoutMetrics.sectionSpacing) {
                 Text(caption)
@@ -124,15 +243,25 @@ struct RunDetailView: View {
 
                 if let routes = summary?.routes, !routes.isEmpty {
                     RouteMapCard(routes: routes, screen: screen)
+                        .overlay(alignment: .topTrailing) { weatherPill }
+
+                    if run.status == .complete, run.startDate >= RunWeather.earliestHistory {
+                        RunWeatherOffer(screen: screen)
+                    }
                 }
 
                 statGrid
 
                 if let summary {
                     charts(summary)
+                } else {
+                    ProgressView("Loading map and charts")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 120)
                 }
 
-                if coachPlan != nil, run.status == .complete {
+                if run.sport == .running, coachPlan != nil, run.status == .complete {
                     Button("Report injury", systemImage: "bandage") {
                         Trace.tap(screen, "Report injury")
                         isReportingInjury = true
@@ -147,11 +276,57 @@ struct RunDetailView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                RecordingDetails(run: run, unit: unit, screen: screen)
+                RecordingDetails(run: run, unit: unit, screen: screen) {
+                    revealRecordingDetails()
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
+                    recordingDetailsBottom = $0
+                }
+
+                if run.status == .complete {
+                    RunSensorsSection(run: run, screen: screen) {
+                        isCheckingSensors = true
+                    }
+                    .id(RunSensorsSection.anchor)
+                }
             }
             .padding()
+            // Extra room at the foot, so the last lines clear the bottom bar's fade.
+            .padding(.bottom, RecordingDetailsLayout.room)
+            .background(SummaryCaptureMarker(capture: capture).allowsHitTesting(false))
         }
-        .navigationTitle(run.startDate.formatted(date: .abbreviated, time: .shortened))
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY - $0.safeAreaInsets.bottom } action: {
+            visibleBottom = $0
+        }
+        .scrollPosition($scrollPosition)
+        .onScrollGeometryChange(for: [CGFloat].self) { geometry in
+            // From the top of the content, as `ScrollPosition` counts, rather than from under the top bar.
+            let insets = geometry.contentInsets
+            let most = geometry.contentSize.height + insets.top + insets.bottom - geometry.containerSize.height
+            return [geometry.contentOffset.y + insets.top, max(most, 0)]
+        } action: { _, values in
+            scrollOffset = values[0]
+            maxScrollOffset = values[1]
+        }
+        #if DEBUG
+        // `-runDetailDemo recording` scrolls Recording details to the foot of the screen, then opens it.
+        .task {
+            guard RunDetailDemo.chart == "recording" else { return }
+            // Counted from when the charts are in, so the page has its full length.
+            while summary == nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+            try? await Task.sleep(for: .seconds(1.5))
+            // Closed, down in the bar's fade just above the bar, as when scrolled down to it by hand.
+            let target = min(scrollOffset + recordingDetailsBottom - visibleBottom - 60, maxScrollOffset)
+            scrollPosition.scrollTo(y: target)
+            try? await Task.sleep(for: .seconds(0.5))
+            NotificationCenter.default.post(name: RecordingDetailsLayout.demoOpen, object: nil)
+        }
+        #endif
+        // `-runDetailDemo sensors` opens at the bottom, on the Sensors section.
+        .defaultScrollAnchor(demoAnchor)
+        .defaultScrollAnchor(demoAnchor, for: .sizeChanges)
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 580 } action: { wideToolbar = $0 }
+        .navigationTitle(RunFormat.startDateAndTime(run.startDate, in: run.recordedTimeZone))
         .navigationBarTitleDisplayMode(.inline)
         .traceScreen(screen)
         // Turned sideways, the charts get the whole width of the screen.
@@ -164,16 +339,65 @@ struct RunDetailView: View {
                         done()
                     }
                 }
-            } else {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Delete Run", systemImage: "trash") {
-                        Trace.tap(screen, "Delete run")
+            }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if wideToolbar && hasOtherSessions { compareButton }
+                Button("Share", systemImage: "square.and.arrow.up") {
+                    if let image = capture.image(title: RunFormat.startDateAndTime(run.startDate, in: run.recordedTimeZone)),
+                       let export = SharedSummaryImage(image) {
+                        shared = export
+                    } else { shareFailed = true }
+                }
+                Menu {
+                    if !wideToolbar && hasOtherSessions { compareButton }
+                    if hasOtherSessions {
+                        Button("Find Similar \(run.sport.noun.capitalized)s", systemImage: "point.bottomleft.forward.to.point.topright.scurvepath") {
+                            Trace.tap(screen, "Find similar")
+                            findingSimilar = true
+                        }
+                    }
+                    if let location = summary?.startLocation {
+                        Button("Open in Maps", systemImage: "map") {
+                            let item = MKMapItem(location: location, address: nil)
+                            item.name = "Workout start"
+                            item.openInMaps()
+                        }
+                    }
+                    Button("Delete \(run.sport.noun.capitalized)", systemImage: "trash", role: .destructive) {
                         isConfirmingDelete = true
                     }
-                }
+                } label: { Label("More actions", systemImage: "ellipsis") }
             }
         }
-        .alert("Delete This Run?", isPresented: $isConfirmingDelete) {
+        .sheet(item: $shared) { ShareSheet(items: [$0.url]) }
+        .sheet(isPresented: $findingSimilar) {
+            // Workouts that went the same way, ranked by how much of the route they share.
+            HistorySearchView(initial: .similar(run.runID, "Like this \(run.sport.noun)")) { findingSimilar = false }
+        }
+        .alert("Couldn’t create the summary image", isPresented: $shareFailed) { Button("OK") {} }
+        .fullScreenCover(isPresented: $choosingSessions) {
+            let completed = completedRuns
+            SessionPicker(runs: completed, unit: unit, role: { suggestions?.role($0) ?? "" },
+                          initial: [run.runID]) { ids in
+                comparisonSeries = ids.compactMap { id in completed.first { $0.runID == id } }.map { ComparisonSeries.cached($0) }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { comparing = true }
+            }
+        }
+        .sheet(isPresented: $isShowingWeather) {
+            if let weather = run.weather {
+                RunWeatherSheet(weather: weather, unit: unit)
+                    .presentationDetents([.medium, .large])
+            }
+        }
+        .navigationDestination(isPresented: $isCheckingSensors) {
+            SensorCheckView()
+        }
+        .navigationDestination(isPresented: $comparing) {
+            ProgressComparison(group: comparisonGroup, runs: comparableRuns, suggestions: suggestions, initialSeries: comparisonSeries)
+        }
+        .alert("Delete This \(run.sport.noun.capitalized)?", isPresented: $isConfirmingDelete) {
             if canDeleteFromHealth {
                 Button("Delete from Wind Run and Health", role: .destructive) {
                     delete(fromHealth: true)
@@ -207,9 +431,9 @@ struct RunDetailView: View {
             [
                 Stat(title: "Distance", value: RunFormat.distance(run.distanceMeters, unit: unit)),
                 Stat(
-                    title: "Avg pace",
-                    value: RunFormat.pace(run.pace(), unit: unit),
-                    spoken: SpokenFormat.pace(run.pace(), unit: unit) ?? "none"
+                    title: run.sport == .cycling ? "Avg speed" : "Avg pace",
+                    value: run.sport == .cycling ? RunFormat.speed(run.pace(), unit: unit) : RunFormat.pace(run.pace(), unit: unit),
+                    spoken: (run.sport == .cycling ? SpokenFormat.speed(run.pace(), unit: unit) : SpokenFormat.pace(run.pace(), unit: unit)) ?? "none"
                 ),
             ],
             [
@@ -256,7 +480,7 @@ struct RunDetailView: View {
                 metric: .elevation, samples: elevation.profile.map(\.meters),
                 // Without a GPS level the barometer only knows the climb, so 0 is the start, not the sea.
                 name: elevation.isRelative ? "Height from start" : "Elevation",
-                detail: "\(RunFormat.elevation(elevation.gain, unit: unit, sign: .plus))  \(RunFormat.elevation(elevation.loss, unit: unit, sign: .minus))",
+                detail: Self.elevationDetail(elevation, unit: unit),
                 legend: workLegend,
                 height: 120
             ) {
@@ -306,6 +530,7 @@ struct RunDetailView: View {
 
     /// The climb, with the drop under it, or a dash when the route has no good altitude.
     private var elevationStat: Stat {
+        if summary == nil { return Stat(title: "Elevation", value: "+000", isLoading: true) }
         guard let elevation = summary?.elevation else { return Stat(title: "Elevation", value: "–") }
         return Stat(
             title: "Elevation",
@@ -317,6 +542,7 @@ struct RunDetailView: View {
     /// Calories with what the hills added or the downhills saved, or a nudge to give a weight. A run that
     /// finished before a weight was given uses the weight given since.
     private var caloriesStat: Stat {
+        if summary == nil, run.activeCalories == nil { return Stat(title: "Calories", value: "000", isLoading: true) }
         let estimate = summary?.calories
         let weight = BodyWeight.range.contains(bodyWeight) ? bodyWeight : nil
         guard let calories = run.activeCalories ?? weight.flatMap({ estimate?.kilocalories(bodyMass: $0) }) else {
@@ -325,11 +551,29 @@ struct RunDetailView: View {
         return Stat(
             title: "Calories",
             value: RunFormat.calories(calories),
-            detail: estimate.flatMap { RunFormat.hillCalories(calories * $0.hillShare) }
+            detail: run.sport == .cycling ? "Estimated from riding speed" : estimate.flatMap { RunFormat.hillCalories(calories * $0.hillShare) }
         )
     }
 
     /// Health lets Wind Run delete the workouts it saved, but only while it may still write workouts.
+    private var comparisonGroup: ProgressGroup {
+        ProgressGroup(run) ?? .open(for: run.sport)
+    }
+
+    private var hasOtherSessions: Bool { newestEnded.contains { $0.status == .complete && $0.runID != run.runID } }
+
+    private var compareButton: some View {
+        Button("Compare", systemImage: "chart.bar.xaxis") {
+            let history = (try? modelContext.fetch(FetchDescriptor<Run>(sortBy: [SortDescriptor(\.startDateValue, order: .reverse)]))) ?? []
+            let group = comparisonGroup
+            completedRuns = history.filter { $0.status == .complete }
+            comparableRuns = completedRuns.filter { $0.sport == run.sport && (ProgressGroup($0) ?? .open(for: $0.sport)) == group }
+            // Ranks come from the cache once a run has been ranked, so only new runs walk their routes.
+            suggestions = ComparisonSuggestions(group: group, runs: comparableRuns, startingRunID: run.runID)
+            choosingSessions = true
+        }
+    }
+
     private var canDeleteFromHealth: Bool {
         run.healthWorkoutID != nil && HealthSync.shared.access == .allowed
     }
@@ -339,7 +583,7 @@ struct RunDetailView: View {
         if syncsWithICloud {
             lines.append("It's also deleted from iCloud and your other devices.")
         }
-        if coachPlan != nil {
+        if run.sport == .running, coachPlan != nil {
             lines.append("Your coach will plan as if you hadn't run it.")
         }
         if run.healthWorkoutID != nil, !canDeleteFromHealth {
@@ -351,7 +595,7 @@ struct RunDetailView: View {
     private func delete(fromHealth: Bool) {
         Trace.tap(screen, "Delete this run?: Delete", ["fromHealth": fromHealth])
         isDeleted = true
-        dismiss()
+        if let closeAfterDeletion { closeAfterDeletion() } else { dismiss() }
         RunDeletion(context: modelContext).delete(run, fromHealth: fromHealth)
     }
 }
@@ -546,6 +790,8 @@ private struct Stat: View {
     /// The value as VoiceOver should say it, where the screen's form reads badly: "32:10" can sound like
     /// a time of day, and "/km" like a fraction.
     var spoken: String? = nil
+    /// Still being worked out from the route: the value is drawn as a placeholder.
+    var isLoading = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -554,6 +800,7 @@ private struct Stat: View {
                 .foregroundStyle(.secondary)
             Text(value)
                 .font(.title3.weight(.semibold).monospacedDigit())
+                .redacted(reason: isLoading ? .placeholder : [])
             if let detail {
                 Text(detail)
                     .font(.footnote.monospacedDigit())
@@ -566,7 +813,7 @@ private struct Stat: View {
         .windRunGlassCard()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue([spoken ?? value, detail].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue(isLoading ? "Loading" : [spoken ?? value, detail].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
@@ -588,6 +835,27 @@ private struct Stat: View {
     .modelContainer(container)
 }
 
+/// Keeps opened Recording details clear of the bottom bar's soft fade.
+enum RecordingDetailsLayout {
+    /// Room left between the section's last line and the bar's fade.
+    static let room: CGFloat = 24
+    #if DEBUG
+    static let demoOpen = Notification.Name("RecordingDetailsDemoOpen")
+    #endif
+
+    /// Whether the section, plus its room, runs past the visible part of the page.
+    static func needsScroll(sectionBottom: CGFloat, visibleBottom: CGFloat) -> Bool {
+        sectionBottom + room > visibleBottom + 0.5
+    }
+
+    /// The scroll offset that brings the section, plus its room, just above the fade, or nil when it already
+    /// fits. Never past the end of the page.
+    static func scrollTarget(sectionBottom: CGFloat, visibleBottom: CGFloat, offset: CGFloat, maxOffset: CGFloat) -> CGFloat? {
+        guard needsScroll(sectionBottom: sectionBottom, visibleBottom: visibleBottom) else { return nil }
+        return min(offset + sectionBottom + room - visibleBottom, max(maxOffset, offset))
+    }
+}
+
 /// Which devices made the run, with their versions, and Apple's own distance when a workout session gave one.
 /// Folded away, since it's mostly for checking a recording rather than the run itself.
 private struct RecordingDetails: View {
@@ -595,6 +863,8 @@ private struct RecordingDetails: View {
     let unit: DistanceUnit
     /// The screen it's on, for the trace: "Run summary" or "Run detail".
     let screen: String
+    /// Called when it opens, so the page can scroll it into view.
+    var opened: () -> Void = {}
 
     @State private var isExpanded = false
 
@@ -630,7 +900,13 @@ private struct RecordingDetails: View {
             }
             .onChange(of: isExpanded) { _, open in
                 Trace.changed(screen, "Recording details", to: open)
+                if open { opened() }
             }
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: RecordingDetailsLayout.demoOpen)) { _ in
+                withAnimation { isExpanded = true }
+            }
+            #endif
         }
     }
 
@@ -639,5 +915,62 @@ private struct RecordingDetails: View {
         let parts = [device.manufacturer, device.model, device.system, device.firmware.map { "firmware \($0)" }, device.app.map { "Wind Run \($0)" }]
             .compactMap { $0 }
         return parts.isEmpty ? device.kind.name : "\(device.kind.name) (\(parts.joined(separator: ", ")))"
+    }
+}
+
+/// What each sensor recorded on the run and, when something's missing, why and what to change for next
+/// time. Older runs, from before the run kept what was set up, only say what they recorded.
+private struct RunSensorsSection: View {
+    static let anchor = "sensors"
+
+    let run: Run
+    /// The screen it's on, for the trace: "Run summary" or "Run detail".
+    let screen: String
+    let openCheck: () -> Void
+
+    @Environment(\.scenePhase) private var scenePhase
+    /// Counts and kinds from the run, read once.
+    @State private var facts: RunSensorFacts?
+    /// Today's switches, so a fix already made isn't offered again.
+    @State private var now = SensorSetup.current()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: LayoutMetrics.compactSpacing) {
+            Text("Sensors")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            if let facts {
+                VStack(spacing: 12) {
+                    ForEach(RunSensorRules.rows(facts, now: now)) { row in
+                        SensorRowView(row: row, screen: screen)
+                    }
+                }
+                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .windRunGlassCard()
+            }
+            Button("Check Sensors Now", systemImage: "stethoscope") {
+                Trace.tap(screen, "Check Sensors Now")
+                openCheck()
+            }
+            .buttonStyle(.glass)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 4)
+        }
+        .sensorFixes { now = .current() }
+        .task {
+            guard facts == nil else { return }
+            let read = run.sensorFacts
+            facts = read
+            // Which rows show and how, never their readings.
+            Trace.log(.screen, "Run sensors", [
+                "screen": screen,
+                "report": read.report != nil,
+                "rows": RunSensorRules.rows(read, now: now).map { "\($0.id.rawValue):\($0.state.rawValue)" }.joined(separator: ","),
+            ])
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { now = .current() }
+        }
     }
 }

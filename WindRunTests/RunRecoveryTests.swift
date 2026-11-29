@@ -75,6 +75,30 @@ struct RunRecoveryTests {
         #expect(run.endDate == start.addingTimeInterval(40))
     }
 
+    @Test func aRunWithOnlyStepsIsFinishedNotDeleted() throws {
+        let run = makeRun()
+        run.saveStepCounts([StepCountSample(start: start, end: start.addingTimeInterval(120), count: 300)])
+
+        recover()
+
+        #expect(try allRuns().count == 1)
+        #expect(run.status == .complete)
+        #expect(run.endDate == start.addingTimeInterval(120))
+    }
+
+    @Test func aRunWithOnlyBarometerHeightsIsFinishedNotDeleted() throws {
+        let run = makeRun()
+        run.saveBarometricAltitude([
+            AltitudeSample(timestamp: start.addingTimeInterval(30), relativeMeters: 0),
+            AltitudeSample(timestamp: start.addingTimeInterval(90), relativeMeters: 2),
+        ])
+
+        recover()
+
+        #expect(try allRuns().count == 1)
+        #expect(run.endDate == start.addingTimeInterval(90))
+    }
+
     @Test func aRunThatRecordedNothingIsDeleted() throws {
         _ = makeRun()
 

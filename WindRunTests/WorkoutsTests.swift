@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HealthKit
 import SwiftData
 import Testing
 @testable import WindRun
@@ -12,14 +13,94 @@ import Testing
 @MainActor
 struct WorkoutsTests {
     @Test func theBuiltInWorkoutsAreDistanceTimeThenFree() {
-        #expect(WorkoutChoice.builtIn.map(\.name) == ["Distance Run", "Timed Run", "Free Run"])
-        #expect(WorkoutChoice.builtIn.map(\.type) == [.distance, .time, .free])
+        #expect(WorkoutChoice.builtIn.map(\.name) == ["Distance Run", "Timed Run", "Free Run", "Cycling", "Hike"])
+        #expect(WorkoutChoice.builtIn.map(\.type) == [.distance, .time, .free, .free, .free])
+    }
+
+    @Test func hikeHasATrailDisplayAndKeepsCustomDisplayChoices() {
+        let library = DisplayLibrary(screens: [.standard])
+        #expect(WorkoutChoice.hike.firstStep == .ready(.free(name: "Hike", sport: .hiking)))
+        #expect(library.screen(id: nil, sport: .hiking).metrics == [.distance, .elevation, .elapsed, .altitude, .averagePace, .daylight])
+        #expect(library.screen(id: UUID(), sport: .hiking) == .hike)
+        #expect(library.screen(id: DisplayScreen.standard.id, sport: .hiking) == .standard)
+        #expect(WorkoutSport.hiking.healthConfiguration.activityType == .hiking)
+    }
+
+    @Test func upgradeAdoptsExistingHikeAndItsHistoryInPlace() throws {
+        let container = WindRunSchema.makeContainer(inMemory: true)
+        let context = container.mainContext
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let displayID = UUID()
+        let draft = WorkoutDraft(name: "hIKe", main: .distance(meters: 5000), unit: .miles, displayScreenID: displayID)
+        let plan = draft.save(replacing: nil, in: context)
+        plan.createdDateValue = .distantPast
+        let run = Run(kind: .intervals)
+        context.insert(run)
+        run.intervalPlanValue = plan
+        let other = WorkoutDraft(name: "Hike training", main: .free).save(replacing: nil, in: context)
+        let timeline = plan.timeline
+        WorkoutMigration.runIfNeeded(in: context, defaults: defaults)
+        WorkoutMigration.runIfNeeded(in: context, defaults: defaults)
+        #expect(try context.fetchCount(FetchDescriptor<IntervalPlan>()) == 2)
+        #expect(plan.isSavedWorkout && plan.sport == .hiking)
+        #expect(plan.timeline == timeline && plan.displayScreenID == displayID && plan.distanceUnit == .miles)
+        #expect(run.intervalPlan == plan && run.sport == .hiking)
+        #expect(other.sport == .running)
+        #expect(WatchSavedWorkout(plan).workoutTypeValue == WorkoutSport.hiking.rawValue)
+    }
+
+    @Test func deploymentMovesTheOnlySavedHikeToTheBuiltInSection() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let schema = WindRunSchema.schema
+        let configuration = ModelConfiguration(schema: schema, url: directory.appending(path: "workouts.store"), cloudKitDatabase: .none)
+        let suite = "HikeUpgradeTests.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        // The shipping app has already completed the previous, unrelated workout migration.
+        defaults.set(true, forKey: WorkoutMigration.doneKey)
+
+        do {
+            let oldApp = try ModelContainer(for: schema, configurations: configuration)
+            let context = oldApp.mainContext
+            context.autosaveEnabled = false
+            let plan = WorkoutDraft(name: "Hike", main: .free).save(replacing: nil, in: context)
+            #expect(plan.sport == .running)
+            #expect([plan].workoutPagePlans.custom == [plan])
+        }
+
+        do {
+            let upgradedApp = try ModelContainer(for: schema, configurations: configuration)
+            let context = upgradedApp.mainContext
+            context.autosaveEnabled = false
+            let descriptor = FetchDescriptor<IntervalPlan>(predicate: IntervalPlan.onIntervalsPage)
+            let before = try #require(context.fetch(descriptor).first)
+            let savedID = before.persistentModelID
+            WorkoutMigration.runIfNeeded(in: context, defaults: defaults)
+            let saved = try context.fetch(descriptor)
+            let sections = saved.workoutPagePlans
+            let hike = try #require(sections.hike)
+            #expect(WorkoutChoice.builtIn.last == .hike)
+            #expect(sections.custom.isEmpty)
+            #expect(hike.persistentModelID == savedID)
+            #expect(hike.sport == .hiking)
+            #expect(hike.timeline.map(\.goal) == [.open])
+            #expect(DisplayLibrary.current(in: defaults).screen(id: hike.displayScreenID, sport: hike.sport) == .hike)
+        }
+
+        let relaunchedApp = try ModelContainer(for: schema, configurations: configuration)
+        let saved = try relaunchedApp.mainContext.fetch(FetchDescriptor<IntervalPlan>())
+        #expect(saved.count == 1)
+        #expect(saved.workoutPagePlans.hike?.sport == .hiking)
+        #expect(saved.workoutPagePlans.custom.isEmpty)
     }
 
     @Test func eachTypeOpensWhatItNeedsFirst() {
         #expect(WorkoutChoice.distanceRun.firstStep == .distance(.distanceRun))
         #expect(WorkoutChoice.timedRun.firstStep == .time(.timedRun))
         // A free run has nothing to pick, so it goes straight to Start.
+        #expect(WorkoutChoice.cycling.firstStep == .ready(.free(name: "Cycling", sport: .cycling)))
         #expect(WorkoutChoice.freeRun.firstStep == .ready(.free(name: "Free Run")))
     }
 
@@ -48,31 +129,31 @@ struct WorkoutsTests {
     }
 
     @Test func theDistanceWheelStartsFromLastTimeInWholeUnits() {
-        #expect(DistanceGoalView.startingAmount(lastMeters: nil, unit: .kilometers) == 5)
-        #expect(DistanceGoalView.startingAmount(lastMeters: nil, unit: .miles) == 3)
-        #expect(DistanceGoalView.startingAmount(lastMeters: 10_000, unit: .kilometers) == 10)
+        #expect(DistanceGoalOptions.startingAmount(lastMeters: nil, unit: .kilometers) == 5)
+        #expect(DistanceGoalOptions.startingAmount(lastMeters: nil, unit: .miles) == 3)
+        #expect(DistanceGoalOptions.startingAmount(lastMeters: 10_000, unit: .kilometers) == 10)
         // Picked in miles, then the runner switched to kilometers.
-        #expect(DistanceGoalView.startingAmount(lastMeters: 5 * 1_609.344, unit: .kilometers) == 8)
-        #expect(DistanceGoalView.startingAmount(lastMeters: 200, unit: .kilometers) == 1)
-        #expect(DistanceGoalView.startingAmount(lastMeters: 500_000, unit: .kilometers) == 100)
+        #expect(DistanceGoalOptions.startingAmount(lastMeters: 5 * 1_609.344, unit: .kilometers) == 8)
+        #expect(DistanceGoalOptions.startingAmount(lastMeters: 200, unit: .kilometers) == 1)
+        #expect(DistanceGoalOptions.startingAmount(lastMeters: 500_000, unit: .kilometers) == 100)
     }
 
     /// A half marathon picked last time opens as a half marathon, in either unit, not rounded to 21 or 13.
     @Test func aRaceDistanceIsKeptToTheMeter() {
-        #expect(DistanceGoalView.startingMeters(lastMeters: 21_097.5, unit: .kilometers) == 21_097.5)
-        #expect(DistanceGoalView.startingMeters(lastMeters: 42_195, unit: .miles) == 42_195)
-        #expect(DistanceGoalView.startingMeters(lastMeters: 8_000, unit: .kilometers) == 8_000)
-        #expect(DistanceGoalView.startingMeters(lastMeters: nil, unit: .miles) == 3 * 1_609.344)
-        #expect(DistanceGoalView.race(at: 21_097.5)?.spokenName == "Half marathon")
+        #expect(DistanceGoalOptions.startingMeters(lastMeters: 21_097.5, unit: .kilometers) == 21_097.5)
+        #expect(DistanceGoalOptions.startingMeters(lastMeters: 42_195, unit: .miles) == 42_195)
+        #expect(DistanceGoalOptions.startingMeters(lastMeters: 8_000, unit: .kilometers) == 8_000)
+        #expect(DistanceGoalOptions.startingMeters(lastMeters: nil, unit: .miles) == 3 * 1_609.344)
+        #expect(DistanceGoalOptions.race(at: 21_097.5)?.spokenName == "Half marathon")
         #expect(WorkoutFormat.distance(21_097.5, unit: .kilometers) == "21.1 km")
         #expect(WorkoutFormat.distance(42_195, unit: .miles) == "26.2 mi")
         #expect(WorkoutFormat.distance(5_000, unit: .miles) == "3.1 mi")
     }
 
     @Test func theTimeWheelsStartFromLastTimeToTheMinute() {
-        #expect(TimeGoalView.startingSeconds(last: nil) == 30 * 60)
-        #expect(TimeGoalView.startingSeconds(last: 45 * 60 + 20) == 45 * 60)
-        #expect(TimeGoalView.startingSeconds(last: 10) == 60)
+        #expect(TimeGoalOptions.startingSeconds(last: nil) == 30 * 60)
+        #expect(TimeGoalOptions.startingSeconds(last: 45 * 60 + 20) == 45 * 60)
+        #expect(TimeGoalOptions.startingSeconds(last: 10) == 60)
     }
 
     @Test func goalsAreWrittenShort() {

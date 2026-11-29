@@ -11,46 +11,46 @@ struct ProgressHomeView: View {
     private var runs: [Run] { history.filter { $0.status == .complete } }
 
     var body: some View {
-        NavigationStack {
-            List {
-                if runs.isEmpty {
-                    ContentUnavailableView("No runs yet", systemImage: "chart.bar.xaxis", description: Text("Completed runs will appear here."))
-                } else {
-                    weeklyHistory
-                    let groups = Dictionary(grouping: runs.filter { ProgressGroup($0) != nil }, by: { ProgressGroup($0)! })
-                    Section("Repeat workouts") {
-                        let keys = groups.keys.filter { $0 != .free && (groups[$0]?.count ?? 0) >= 2 }
-                            .sorted { groups[$0]![0].startDate > groups[$1]![0].startDate }
-                        if keys.isEmpty { Text("Complete the same workout twice to compare it.").foregroundStyle(.secondary) }
-                        ForEach(keys, id: \.self) { group in
-                            let attempts = groups[group]!
-                            NavigationLink {
-                                ProgressComparison(group: group, runs: attempts)
-                            } label: {
-                                Label {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(group.title(unit))
-                                        Text("\(attempts.count) sessions · Last \(attempts[0].startDate.formatted(.dateTime.month().day()))")
-                                            .font(.subheadline).foregroundStyle(.secondary)
-                                    }
-                                } icon: { Image(systemName: group.type.systemImage) }
-                            }
+        List {
+            if runs.isEmpty {
+                ContentUnavailableView("No runs yet", systemImage: "chart.bar.xaxis", description: Text("Completed runs will appear here."))
+            } else {
+                weeklyHistory
+                let groups = Dictionary(grouping: runs.filter { ProgressGroup($0) != nil }, by: { ProgressGroup($0)! })
+                Section("Repeat workouts") {
+                    let keys = groups.keys.filter { !$0.isOpen && (groups[$0]?.count ?? 0) >= 2 }
+                        .sorted { groups[$0]![0].startDate > groups[$1]![0].startDate }
+                    if keys.isEmpty { Text("Complete the same workout twice to compare it.").foregroundStyle(.secondary) }
+                    ForEach(keys, id: \.self) { group in
+                        let attempts = groups[group]!
+                        NavigationLink {
+                            ProgressComparison(group: group, runs: attempts)
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(group.title(unit))
+                                    Text("\(attempts.count) sessions · Last \(attempts[0].startDate.formatted(.dateTime.month().day()))")
+                                        .font(.subheadline).foregroundStyle(.secondary)
+                                }
+                            } icon: { Image(systemName: group.sport != .running ? group.sport.systemImage : group.type.systemImage) }
                         }
                     }
-                    if let free = groups[.free] {
-                        Section("Free runs") {
+                }
+                ForEach([ProgressGroup.free, .cycling, .hiking], id: \.self) { group in
+                    if let sessions = groups[group] {
+                        Section(group.title(unit)) {
                             NavigationLink {
-                                ProgressComparison(group: .free, runs: free)
+                                ProgressComparison(group: group, runs: sessions)
                             } label: {
-                                Label("Compare free runs", systemImage: "figure.run")
+                                Label(group == .free ? "Compare free runs" : "Compare \(group.sport.noun)s", systemImage: group.sport.systemImage)
                             }
-                            Text("\(free.count) individual runs").font(.footnote).foregroundStyle(.secondary)
+                            Text("\(sessions.count) sessions").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                 }
             }
-            .navigationTitle("Progress")
         }
+        .navigationTitle("Workout trends")
         .allowsLandscape()
     }
 
@@ -78,7 +78,7 @@ struct ProgressHomeView: View {
                         weeklyPanel(weeks: weeks, current: current, expanded: true)
                     }
                 }
-            NavigationLink("\(week.runs.count) runs this week") {
+            NavigationLink("\(week.runs.count) workouts this week") {
                 List(week.runs) { run in
                     NavigationLink { RunDetailView(run: run) } label: {
                         LabeledContent(run.startDate.formatted(.dateTime.weekday().month().day()), value: RunFormat.distance(run.distanceMeters, unit: unit))

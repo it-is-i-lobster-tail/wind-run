@@ -11,7 +11,21 @@ import SwiftData
 final class IntervalPlan {
     static let nameLimit = 40
 
+    /// Older stores have no sport and describe running workouts.
+    var workoutTypeValue: String?
+    var sport: WorkoutSport { WorkoutSport(stored: workoutTypeValue) }
+
+    var skippedPhasesData: Data?
+    var waypointRouteData: Data?
+    @MainActor var waypointRoute: WaypointWorkout? {
+        get { waypointRouteData.flatMap { try? JSONDecoder().decode(WaypointWorkout.self, from: $0) } }
+        set { waypointRouteData = newValue.flatMap { try? JSONEncoder().encode($0) } }
+    }
+
     var nameValue: String = ""
+    var iconValue: String?
+    var workoutSymbol: String? { WorkoutIcon.supported(iconValue) }
+    var iconIsManualValue: Bool?
     var createdDateValue: Date = Date.now
     /// True for a workout the runner built on the Workout page; false once they deleted or edited it
     /// but a run still uses it; nil for the coach's session steps. Optional so older stores still load.

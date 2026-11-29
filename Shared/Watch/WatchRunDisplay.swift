@@ -67,6 +67,9 @@ struct WatchRunDisplay: Equatable {
         var steps: StepTracker?
         /// The coach session being run, if it is one.
         var coach: CoachWorkoutTarget?
+        /// The target picked for a standalone distance or timed run.
+        var goal: RunGoal? = nil
+        var goalReached = false
         /// How GPS is doing, and whether location is off for the app altogether.
         var gps: GPSSignal = .good
         var locationOff = false
@@ -100,14 +103,22 @@ struct WatchRunDisplay: Equatable {
                 return "\(name) · \(RunFormat.duration(seconds.rounded(.up)))"
             case .distance(let meters):
                 return "\(name) · \(RunFormat.goal(.distance(meters: meters), unit: input.unit, rounding: .up))"
-            case .open, nil:
+            case .waypoint, .open, nil:
                 return "\(name) · \(steps.index + 1)/\(steps.timeline.count)"
             }
         }
         if let title = coach?.title, !title.isEmpty {
             return title.uppercased()
         }
-        return "FREE RUN"
+        if input.goal != nil, input.goalReached {
+            return "GOAL REACHED"
+        }
+        let choice: WorkoutChoice = switch input.goal {
+        case .distance: .distanceRun
+        case .time: .timedRun
+        case nil: .freeRun
+        }
+        return choice.name.uppercased()
     }
 
     /// The step after the one waiting for the tap: "Work · 3:00", "Cool down · 1.00 km", or "Walk".
@@ -120,6 +131,7 @@ struct WatchRunDisplay: Equatable {
         let value = switch next.goal {
         case .time(let seconds): "\(next.name) · \(RunFormat.duration(seconds))"
         case .distance: "\(next.name) · \(RunFormat.goal(next.goal, unit: unit))"
+        case .waypoint(let end): end.name
         case .open: next.name
         }
         return Line(caption: "NEXT", value: value)

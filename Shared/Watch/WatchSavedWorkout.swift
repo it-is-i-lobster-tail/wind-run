@@ -10,6 +10,8 @@ import SwiftData
 /// Workouts are built and changed on the iPhone; the watch keeps the last list it was sent.
 struct WatchSavedWorkout: Codable, Hashable, Identifiable {
     var name: String
+    var workoutTypeValue: String?
+    var icon: String?
     var createdDate: Date
     var blocks: [WatchCoachSession.Block]
     /// The main part's target pace, seconds per kilometer. Optional, so the watch still reads a workout from an
@@ -21,6 +23,12 @@ struct WatchSavedWorkout: Codable, Hashable, Identifiable {
     /// The id of the saved display its runs show, or nil for the default, or from an iPhone app that doesn't
     /// send one.
     var displayScreenID: String? = nil
+    var waypointRouteData: Data? = nil
+
+    var sport: WorkoutSport {
+        if WorkoutSport.isHikeName(name), createdDate <= WorkoutMigration.hikeUpgradeDate() { return .hiking }
+        return WorkoutSport(stored: workoutTypeValue)
+    }
 
     var id: String { "\(createdDate.timeIntervalSinceReferenceDate)-\(name)" }
 
@@ -37,24 +45,30 @@ extension WatchSavedWorkout {
     init(_ plan: IntervalPlan, preferred: DistanceUnit = .kilometers) {
         self.init(
             name: plan.name,
+            workoutTypeValue: plan.workoutTypeValue,
+            icon: plan.workoutSymbol,
             createdDate: plan.createdDateValue,
             blocks: plan.blocks.map { WatchCoachSession.Block($0) },
             targetPaceFast: plan.targetPace?.lowerBound,
             targetPaceSlow: plan.targetPace?.upperBound,
             distanceUnit: plan.distanceUnitValue ?? WorkoutDraft(plan, preferred: preferred).unit.rawValue,
-            displayScreenID: plan.displayScreenIDValue
+            displayScreenID: plan.displayScreenIDValue,
+            waypointRouteData: plan.waypointRouteData
         )
     }
 
     /// The watch's own copy of the workout to run, inserted into `context`. The run keeps it, so its steps
     /// read the same later. It isn't a saved workout on the watch: the list stays the iPhone's.
     func makePlan(in context: ModelContext) -> IntervalPlan {
-        let plan = IntervalPlan(name: name, isCustom: false)
+        let plan = IntervalPlan(name: name, createdDate: createdDate, isCustom: false)
         plan.targetPaceFastValue = targetPaceFast
         plan.targetPaceSlowValue = targetPaceSlow
         plan.distanceUnitValue = distanceUnit
         plan.displayScreenIDValue = displayScreenID
+        plan.workoutTypeValue = sport.rawValue
+        plan.waypointRouteData = waypointRouteData
         plan.addBlocks(blocks)
+        plan.iconValue = WorkoutIcon.supported(icon)
         context.insert(plan)
         return plan
     }

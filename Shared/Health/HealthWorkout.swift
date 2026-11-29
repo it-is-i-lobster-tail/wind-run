@@ -23,11 +23,14 @@ struct HealthWorkout {
 
     let start: Date
     let end: Date
+    let sport: WorkoutSport
     let pauses: [DateInterval]
     let distance: [DistanceSegment]
     let route: [CLLocation]
     /// The run's calories, in kilocalories, or nil when it has none (no weight was given).
     let activeCalories: Double?
+    /// The time zone the run started in, for Health's time zone metadata. Nil for a run recorded before it was kept.
+    let timeZone: TimeZone?
 
     /// Nil unless the run is complete.
     init?(_ run: Run) {
@@ -39,11 +42,13 @@ struct HealthWorkout {
         // A first fix can be cached from before the start; Health wants everything inside the workout.
         let route = run.route.filter { $0.timestamp >= start && $0.timestamp <= end }
 
+        self.sport = run.sport
         self.start = start
         self.end = end
         self.pauses = pauses
         self.route = route.map(\.location)
         self.activeCalories = run.activeCalories.flatMap { $0 > 0 ? $0 : nil }
+        self.timeZone = run.recordedTimeZone
         self.distance = Self.segments(
             route: route.map { ($0.timestamp, $0.location) },
             pauses: pauses,

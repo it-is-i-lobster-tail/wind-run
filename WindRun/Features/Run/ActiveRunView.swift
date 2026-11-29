@@ -20,11 +20,26 @@ struct ActiveRunView: View {
     @State private var isConfirming = false
     /// Set on Finish: the run's summary takes over this screen until Done.
     @State private var isShowingSummary = false
+    /// The heart rate notice tapped, which opens Check Sensors over the run without stopping it.
+    @State private var checkedNotice: RunNotice?
 
     var body: some View {
+        Group { screen }
+            // Finished from the watch: the summary shows, as after Finish here.
+            .onChange(of: recorder.run?.status) { _, status in
+                if status == .complete, !isShowingSummary {
+                    withAnimation(.snappy) { isShowingSummary = true }
+                }
+            }
+    }
+
+    @ViewBuilder private var screen: some View {
         if isShowingSummary, let run = recorder.run, run.status == .complete {
             NavigationStack {
-                RunDetailView(run: run, done: { dismiss() })
+                RunDetailView(run: run, done: { dismiss() }, closeAfterDeletion: {
+                    recorder.releaseCompletedRun()
+                    dismiss()
+                })
             }
             .transition(reduceMotion ? .opacity : .move(edge: .bottom))
         } else if let run = recorder.run {
@@ -37,31 +52,45 @@ struct ActiveRunView: View {
     }
 
     private func runScreen(for run: Run) -> some View {
-        // Ticks as each second of running time turns over, so the clock keeps step with the Lock Screen
-        // and the Watch, which count from the same start.
-        TimelineView(.periodic(from: run.clockStart(), by: 1)) { context in
-            let notices = notices(for: run, at: context.date)
-            // Fits the screen when it can, with the numbers in the middle. A coach session with steps
-            // on a small phone or at a large text size scrolls instead, so nothing is squeezed.
-            ViewThatFits(in: .vertical) {
-                content(for: run, notices: notices, at: context.date, fills: true)
-                ScrollView {
-                    content(for: run, notices: notices, at: context.date, fills: false)
+        VStack(spacing: 0) {
+            // Ticks as each second of running time turns over, so the clock keeps step with the Lock Screen
+            // and the Watch, which count from the same start.
+            TimelineView(.periodic(from: run.clockStart(), by: 1)) { context in
+                let notices = notices(for: run, at: context.date)
+                // Fits the screen when it can, with the numbers in the middle. A coach session with steps
+                // on a small phone or at a large text size scrolls instead, so nothing is squeezed.
+                ViewThatFits(in: .vertical) {
+                    content(for: run, notices: notices, at: context.date, fills: true)
+                    ScrollView {
+                        content(for: run, notices: notices, at: context.date, fills: false)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .animation(.snappy, value: notices)
+                .sensoryFeedback(.warning, trigger: notices.contains(where: \.meansNoDistance)) { _, now in now }
+                .onChange(of: notices, initial: true) { _, now in
+                    Trace.changed("Active run", "Notices", to: now.isEmpty ? "none" : now.map(\.rawValue).joined(separator: ","))
+                }
             }
-            .animation(.snappy, value: notices)
-            .sensoryFeedback(.warning, trigger: notices.contains(where: \.meansNoDistance)) { _, now in now }
-            .onChange(of: notices, initial: true) { _, now in
-                Trace.changed("Active run", "Notices", to: now.isEmpty ? "none" : now.map(\.rawValue).joined(separator: ","))
-            }
-        }
-        // The controls stay put at the bottom, whatever the rest of the screen holds.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+            .clipped()
             controls(for: run)
         }
         .traceScreen("Active run")
-        .confirmationDialog(confirmation.title, isPresented: $isConfirming, titleVisibility: .visible) {
+        // Setup only: the run's workout session is the one reading heart rate, so no live test here.
+        .sheet(item: $checkedNotice) { _ in
+            NavigationStack {
+                SensorCheckView(allowsLiveTest: false, showsDone: true)
+            }
+            .presentationDetents([.medium, .large])
+        }
+        #if DEBUG
+        .onAppear {
+            if SensorCheckDemo.opensRunNotice {
+                checkedNotice = notices(for: run, at: .now).first(where: \.opensSensorCheck) ?? .noHeartRate
+            }
+        }
+        #endif
+        .confirmationDialog(confirmation.title(for: run.sport), isPresented: $isConfirming, titleVisibility: .visible) {
             confirmationActions(for: run)
         } message: {
             if let message = confirmation.message(for: run, unit: unit) {
@@ -71,7 +100,7 @@ struct ActiveRunView: View {
     }
 
     /// The mute button on the left and a "…" menu on the right, as ordinary navigation bar buttons, so they
-    /// get the system's glass. Discard and Finish live in the menu, out of the way of Pause and Resume.
+    /// get the system's glass.
     @ToolbarContentBuilder
     private func toolbar(for run: Run) -> some ToolbarContent {
         if recorder.speaksAloud {
@@ -104,12 +133,16 @@ struct ActiveRunView: View {
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
-                // Finishing can't be undone, so it asks first.
-                Button("Finish run", systemImage: "flag.checkered") {
-                    Trace.tap("Active run", "Menu: Finish")
-                    ask(Self.looksStartedByMistake(run) ? .finishShort : .finish)
+                if run.status == .paused, let steps = skippableSteps {
+                    Button("Skip step", systemImage: "forward.end.fill") {
+                        advanceStep(at: steps.index)
+                    }
                 }
-                Button("Discard run", systemImage: "trash", role: .destructive) {
+                Button("Finish \(run.sport.noun)", systemImage: "flag.checkered") {
+                    Trace.tap("Active run", "Menu: Finish")
+                    askToFinish(run)
+                }
+                Button("Discard \(run.sport.noun)", systemImage: "trash", role: .destructive) {
                     Trace.tap("Active run", "Menu: Discard")
                     ask(.discard)
                 }
@@ -121,14 +154,17 @@ struct ActiveRunView: View {
     private func content(for run: Run, notices: [RunNotice], at date: Date, fills: Bool) -> some View {
         VStack(spacing: LayoutMetrics.sectionSpacing) {
             if run.status == .paused, recorder.isAutoPaused {
-                Text("Starts again when you run.")
+                Text("Starts again when you move.")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
                     .transition(.opacity)
             }
             // Finding GPS has its own pill in the navigation bar, where Paused shows.
             ForEach(notices.filter { $0 != .findingGPS }) { notice in
-                NoticeRow(notice: notice)
+                NoticeRow(notice: notice, openCheck: notice.opensSensorCheck ? {
+                    Trace.tap("Active run", "Notice", ["notice": notice.rawValue])
+                    checkedNotice = notice
+                } : nil)
             }
             if let workout = run.coachWorkout {
                 CoachSessionBanner(target: workout.target, unit: unit, compact: true)
@@ -139,12 +175,21 @@ struct ActiveRunView: View {
             VStack(spacing: LayoutMetrics.sectionSpacing * 1.5) {
                 // The runner's display screen, the same six readings as the Watch and the Lock Screen.
                 if let snapshot = recorder.snapshot(at: date, unit: unit) {
-                    RunDisplayScreenView(readings: recorder.displayScreen.readings(snapshot))
+                    RunDisplayScreenView(
+                        readings: recorder.displayScreen.readings(snapshot),
+                        compact: recorder.waypointProgress?.target != nil
+                    )
                 }
                 if let steps = recorder.steps {
-                    StepPanel(steps: steps, elapsed: run.activeDuration(at: date), meters: run.distanceMeters, unit: unit) {
-                        Trace.tap("Active run", "Step button", ["step": steps.index + 1])
-                        recorder.nextStep()
+                    VStack(spacing: LayoutMetrics.compactSpacing) {
+                        if !steps.isFinished {
+                            StepPreviewStrip(steps: steps, route: recorder.waypointProgress, unit: unit)
+                        }
+                        if let route = recorder.waypointProgress {
+                            ActiveWaypointLeg(progress: route)
+                        } else {
+                            StepPanel(steps: steps, elapsed: run.activeDuration(at: date), meters: run.distanceMeters, unit: unit)
+                        }
                     }
                 }
             }
@@ -163,19 +208,29 @@ struct ActiveRunView: View {
             status: run.status,
             gps: recorder.gpsSignal(at: date),
             heartRateStopped: recorder.heartRateStopped,
+            heartRateBlocked: recorder.heartRateBlocked,
+            heartRateSilent: recorder.heartRateSilent(at: date),
             goalReached: recorder.goalReached
         )
     }
 
+    private func advanceStep(at index: Int) {
+        guard recorder.steps?.index == index else { return }
+        Trace.tap("Active run", "Step button", ["step": index + 1])
+        recorder.nextStep()
+    }
+
     /// The notices, most important first: location off, then Precise Location off, then GPS while running,
-    /// with a heart rate that stopped and a goal reached after any of them. `gps` is only read while running
-    /// with location on.
+    /// with heart rate that stopped, never started or isn't coming in, and a goal reached, after any of them.
+    /// `gps` is only read while running with location on.
     static func notices(
         locationDenied: Bool,
         locationApproximate: Bool,
         status: RunStatus,
         gps: @autoclosure () -> GPSSignal,
         heartRateStopped: Bool,
+        heartRateBlocked: HeartRateBlock? = nil,
+        heartRateSilent: Bool = false,
         goalReached: Bool
     ) -> [RunNotice] {
         var notices: [RunNotice] = []
@@ -192,6 +247,13 @@ struct ActiveRunView: View {
         }
         if heartRateStopped {
             notices.append(.heartRateStopped)
+        } else if let heartRateBlocked {
+            switch heartRateBlocked {
+            case .healthNotAllowed: notices.append(.heartRateHealthOff)
+            case .couldNotStart: notices.append(.heartRateCouldNotStart)
+            }
+        } else if heartRateSilent {
+            notices.append(.noHeartRate)
         }
         if goalReached {
             notices.append(.goalReached)
@@ -199,23 +261,52 @@ struct ActiveRunView: View {
         return notices
     }
 
+    private var skippableSteps: StepTracker? {
+        guard let steps = recorder.steps, !steps.isFinished, !steps.isOnLastStep else { return nil }
+        return steps
+    }
+
     private func controls(for run: Run) -> some View {
-        GlassEffectContainer(spacing: LayoutMetrics.sectionSpacing) {
-            if run.status == .paused {
-                RoundControl(title: "Resume", systemImage: "play.fill", prominent: true) {
-                    recorder.resume()
+        let isPaused = run.status == .paused
+        let steps = isPaused ? nil : skippableSteps
+        let layout = steps != nil
+            ? AnyLayout(ZStackLayout(alignment: .bottomTrailing))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: LayoutMetrics.sectionSpacing))
+        return GlassEffectContainer(spacing: LayoutMetrics.sectionSpacing) {
+            layout {
+                if isPaused {
+                    RoundControl(title: "Discard", systemImage: "trash") {
+                        ask(.discard)
+                    }
                 }
-            } else {
-                RoundControl(title: "Pause", systemImage: "pause.fill", prominent: true) {
-                    recorder.pause()
+                RoundControl(title: isPaused ? "Resume" : "Pause",
+                             systemImage: isPaused ? "play.fill" : "pause.fill",
+                             prominent: true) {
+                    if isPaused { recorder.resume() } else { recorder.pause() }
+                }
+                .frame(maxWidth: steps != nil ? .infinity : nil)
+
+                if let steps {
+                    RoundControl(title: "Skip", systemImage: "forward.end.fill") {
+                        advanceStep(at: steps.index)
+                    }
+                } else {
+                    RoundControl(title: "Finish", systemImage: "flag.checkered", prominent: !isPaused) {
+                        askToFinish(run)
+                    }
                 }
             }
         }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: steps != nil)
         .animation(.snappy, value: run.status)
         .frame(maxWidth: .infinity)
         .padding(.horizontal)
         .padding(.top, LayoutMetrics.compactSpacing)
         .padding(.bottom)
+    }
+
+    private func askToFinish(_ run: Run) {
+        ask(Self.looksStartedByMistake(run) ? .finishShort : .finish)
     }
 
     private func ask(_ question: Confirmation) {
@@ -227,12 +318,12 @@ struct ActiveRunView: View {
     private func confirmationActions(for run: Run) -> some View {
         switch confirmation {
         case .discard:
-            Button("Discard run", role: .destructive) {
+            Button("Discard \(run.sport.noun)", role: .destructive) {
                 Trace.tap("Active run", "Discard this run?: Discard run")
                 discard()
             }
         case .finish:
-            Button("Finish run") {
+            Button("Finish \(run.sport.noun)") {
                 Trace.tap("Active run", "Finish this run?: Finish run")
                 finish()
             }
@@ -240,11 +331,11 @@ struct ActiveRunView: View {
                 Trace.tap("Active run", "Finish this run?: Not yet")
             }
         case .finishShort:
-            Button("Discard run", role: .destructive) {
+            Button("Discard \(run.sport.noun)", role: .destructive) {
                 Trace.tap("Active run", "Save this short run?: Discard run", Self.shortRunDetails(run))
                 discard()
             }
-            Button("Save run") {
+            Button("Save \(run.sport.noun)") {
                 Trace.tap("Active run", "Save this short run?: Save run", Self.shortRunDetails(run))
                 finish()
             }
@@ -281,18 +372,18 @@ struct ActiveRunView: View {
         case finish
         case finishShort
 
-        var title: String {
+        func title(for sport: WorkoutSport) -> String {
             switch self {
-            case .discard: "Discard this run?"
-            case .finish: "Finish this run?"
-            case .finishShort: "Save this short run?"
+            case .discard: "Discard this \(sport.noun)?"
+            case .finish: "Finish this \(sport.noun)?"
+            case .finishShort: "Save this short \(sport.noun)?"
             }
         }
 
         func message(for run: Run, unit: DistanceUnit) -> String? {
             switch self {
             case .discard: nil
-            case .finish: "A finished run can't be carried on."
+            case .finish: "A finished \(run.sport.noun) can't be carried on."
             case .finishShort:
                 "It's \(RunFormat.distance(run.distanceMeters, unit: unit)) in \(RunFormat.duration(run.activeDuration())), so it may have started by mistake."
             }
@@ -307,6 +398,9 @@ enum RunNotice: String, Identifiable, Equatable {
     case findingGPS
     case weakGPS
     case heartRateStopped
+    case heartRateHealthOff
+    case heartRateCouldNotStart
+    case noHeartRate
     case goalReached
 
     var id: Self { self }
@@ -318,6 +412,9 @@ enum RunNotice: String, Identifiable, Equatable {
         case .findingGPS: "Finding GPS…"
         case .weakGPS: "GPS is weak here, so distance may come up short."
         case .heartRateStopped: "Heart rate stopped. Another workout app may have taken over."
+        case .heartRateHealthOff: "No heart rate: Health doesn't let Wind Run record workouts. Allow it in the Health app, in its settings for Wind Run."
+        case .heartRateCouldNotStart: "Heart rate couldn't start for this run."
+        case .noHeartRate: "No heart rate coming in. Check your AirPods are in, or your watch or strap is on."
         case .goalReached: "Goal reached. Finish when you're ready."
         }
     }
@@ -326,9 +423,14 @@ enum RunNotice: String, Identifiable, Equatable {
         switch self {
         case .locationOff, .preciseLocationOff: "location.slash.fill"
         case .findingGPS, .weakGPS: "location"
-        case .heartRateStopped: "heart.slash"
+        case .heartRateStopped, .heartRateHealthOff, .heartRateCouldNotStart, .noHeartRate: "heart.slash"
         case .goalReached: "checkmark.circle.fill"
         }
+    }
+
+    /// Heart rate that never started or isn't coming in: tapping opens Check Sensors.
+    var opensSensorCheck: Bool {
+        self == .heartRateHealthOff || self == .heartRateCouldNotStart || self == .noHeartRate
     }
 
     /// Distance can't be measured at all this run until it's fixed in Settings.
@@ -340,10 +442,22 @@ enum RunNotice: String, Identifiable, Equatable {
 /// A notice as a glass capsule: a warning tint for what needs fixing, with a way to fix it.
 private struct NoticeRow: View {
     let notice: RunNotice
+    /// Opens Check Sensors, for the heart rate notices.
+    var openCheck: (() -> Void)?
 
     @Environment(\.openURL) private var openURL
 
     var body: some View {
+        if let openCheck {
+            Button(action: openCheck) { row }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens Check Sensors. The run keeps going.")
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: 12) {
             Image(systemName: notice.symbol)
                 .font(.headline)
@@ -364,6 +478,12 @@ private struct NoticeRow: View {
                 .foregroundStyle(.black)
                 .accessibilityHint("Opens Wind Run's settings, where Location can be turned on")
             }
+            if openCheck != nil {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -374,7 +494,7 @@ private struct NoticeRow: View {
 
     private var tint: Color {
         switch notice {
-        case .locationOff, .preciseLocationOff, .weakGPS, .heartRateStopped: .orange
+        case .locationOff, .preciseLocationOff, .weakGPS, .heartRateStopped, .heartRateHealthOff, .heartRateCouldNotStart, .noHeartRate: .orange
         case .findingGPS: .secondary
         case .goalReached: .accentColor
         }
@@ -426,36 +546,111 @@ private struct PausedBadge: View {
 /// Screen show the same six readings, laid out to fit.
 struct RunDisplayScreenView: View {
     let readings: DisplayScreenReadings
+    var compact = false
 
     static let style = DisplaySizes.iPhone
 
     var body: some View {
-        let style = Self.style
-        VStack(spacing: LayoutMetrics.sectionSpacing) {
+        let style = compact ? Self.style.scaled(by: 0.8) : Self.style
+        VStack(spacing: compact ? LayoutMetrics.compactSpacing : LayoutMetrics.sectionSpacing) {
             DisplayHeadline(reading: readings.primary, size: style.primarySize, labelSize: style.labelSize, numeralLineHeight: style.numeralLineHeight)
             DisplayHeadline(reading: readings.secondary, size: style.secondarySize, labelSize: style.labelSize, numeralLineHeight: style.numeralLineHeight)
             DisplayTileGrid(tiles: readings.tiles, style: style)
-                .padding(.top, LayoutMetrics.compactSpacing)
+                .padding(.top, compact ? 0 : LayoutMetrics.compactSpacing)
         }
     }
 }
 
-/// Where the runner is in a structured run: the step, what's left of it, and a button to move on.
-/// Walk breaks end on this button, so the coach gets the real break times. An open last step, such as a
-/// cool down, has no button: it runs until the run is finished.
+/// Browse the workout in order while the accent card follows the step under way.
+private struct StepPreviewStrip: View {
+    let steps: StepTracker
+    let route: WaypointProgress?
+    let unit: DistanceUnit
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .subheadline) private var preferredCardWidth: CGFloat = 126
+    @State private var viewportWidth: CGFloat = 0
+
+    private var cardWidth: CGFloat {
+        guard viewportWidth > 0 else { return preferredCardWidth }
+        let available = dynamicTypeSize.isAccessibilitySize
+            ? viewportWidth * 0.7
+            : (viewportWidth - 2 * LayoutMetrics.compactSpacing) / 3
+        return min(preferredCardWidth, max(1, available))
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: LayoutMetrics.compactSpacing) {
+                    ForEach(steps.timeline.indices, id: \.self) { index in
+                        card(at: index)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .contentMargins(.horizontal, max(0, (viewportWidth - cardWidth) / 2), for: .scrollContent)
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.viewAligned(anchor: .center))
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewportWidth = $0 }
+            .task(id: viewportWidth) {
+                guard viewportWidth > 0 else { return }
+                proxy.scrollTo(steps.index, anchor: .center)
+            }
+            .onChange(of: steps.index) { _, index in
+                withAnimation(.snappy) { proxy.scrollTo(index, anchor: .center) }
+            }
+        }
+        .accessibilityLabel("Workout steps")
+    }
+
+    private func card(at index: Int) -> some View {
+        let step = steps.timeline[index]
+        let isCurrent = index == steps.index
+        let detail = detail(for: step, at: index)
+        return VStack(spacing: 3) {
+            Text("\(index + 1). \(step.name)")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+            Text(detail)
+                .font(.caption)
+                .lineLimit(1)
+                .foregroundStyle(isCurrent ? AnyShapeStyle(Color.onAccent) : AnyShapeStyle(.secondary))
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(width: cardWidth)
+        .foregroundStyle(isCurrent ? Color.onAccent : Color.primary)
+        .background {
+            RoundedRectangle(cornerRadius: 12)
+                .fill(isCurrent ? Color.accentColor : Color.secondary.opacity(0.12))
+        }
+        .scaleEffect(isCurrent ? 1 : 0.84)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(isCurrent ? "Current step" : index < steps.index ? "Completed" : "Upcoming")
+        .id(index)
+    }
+
+    private func detail(for step: PlannedIntervalStep, at index: Int) -> String {
+        if let route, route.workout.points.indices.contains(index), case .open = step.goal {
+            return route.workout.points[index].name
+        }
+        if case .open = step.goal, index == steps.timeline.count - 1, !step.isWalk {
+            return route?.workout.returnsToStart == true ? "Starting point" : "Until finish"
+        }
+        return RunFormat.goal(step.goal, unit: unit)
+    }
+}
+
+/// The current step and its remaining time, distance, or destination.
 private struct StepPanel: View {
     let steps: StepTracker
     let elapsed: TimeInterval
     let meters: Double
     let unit: DistanceUnit
-    let next: () -> Void
 
     var body: some View {
         if let step = steps.current {
             VStack(spacing: LayoutMetrics.compactSpacing) {
-                Text("Step \(steps.index + 1) of \(steps.timeline.count)")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
                 Text(step.name)
                     .font(.title2.weight(.semibold))
                 if let remaining = remainingText {
@@ -468,9 +663,6 @@ private struct StepPanel: View {
                     Text("Finish the run when you're done.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                } else {
-                    Button(buttonTitle(for: step), action: next)
-                        .prominentAccentButton()
                 }
             }
             .accessibilityElement(children: .contain)
@@ -487,15 +679,12 @@ private struct StepPanel: View {
         case .time(let seconds): "\(RunFormat.duration(seconds.rounded(.up))) left"
         case .distance(let left): "\(RunFormat.distance(left, unit: unit, rounding: .up)) left"
         // An open step counts up, so it says so.
+        case .waypoint(let end): end.name
         case .open: "\(RunFormat.duration(steps.elapsedInStep(elapsed))) so far"
         case nil: nil
         }
     }
 
-    private func buttonTitle(for step: PlannedIntervalStep) -> String {
-        if case .open = step.goal { return step.openStepButtonTitle }
-        return "End step"
-    }
 }
 
 /// A round run control with its name under it, so the symbol isn't left to explain itself.
