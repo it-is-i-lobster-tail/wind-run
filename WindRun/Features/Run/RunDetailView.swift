@@ -42,6 +42,8 @@ struct RunDetailView: View {
     @State private var summary: Summary?
     @State private var isCheckingSensors = false
     @State private var findingSimilar = false
+    /// The treadmill distance sheet, at the end of a treadmill run or to change its distance later.
+    @State private var treadmillAsk: TreadmillDistanceAsk?
     /// Where the page's visible part ends, above the bottom bar and its fade, and where Recording details
     /// ends, both in screen points, so opening the details can bring all of it into view.
     @State private var visibleBottom: CGFloat = .infinity
@@ -53,10 +55,12 @@ struct RunDetailView: View {
     @State private var maxScrollOffset: CGFloat = 0
     @State private var isShowingWeather = false
 
-    init(run: Run, done: (() -> Void)? = nil, closeAfterDeletion: (() -> Void)? = nil) {
+    init(run: Run, done: (() -> Void)? = nil, closeAfterDeletion: (() -> Void)? = nil, asksTreadmillDistance: Bool = false) {
         self.run = run
         self.done = done
         self.closeAfterDeletion = closeAfterDeletion
+        // Just finished on a treadmill: the treadmill's own distance is asked for over the summary.
+        _treadmillAsk = State(initialValue: asksTreadmillDistance ? .atFinish : nil)
     }
 
     private static var newestEndedDescriptor: FetchDescriptor<Run> {
@@ -355,6 +359,12 @@ struct RunDetailView: View {
                     } else { shareFailed = true }
                 }
                 Menu {
+                    if !run.sport.usesGPS, run.status == .complete {
+                        Button("Edit Distance", systemImage: "pencil") {
+                            Trace.tap(screen, "Edit treadmill distance")
+                            treadmillAsk = .edit
+                        }
+                    }
                     if !wideToolbar && hasOtherSessions { compareButton }
                     if hasOtherSessions {
                         Button("Find Similar \(run.sport.noun.capitalized)s", systemImage: "point.bottomleft.forward.to.point.topright.scurvepath") {
@@ -376,6 +386,7 @@ struct RunDetailView: View {
             }
         }
         .sheet(item: $shared) { ShareSheet(items: [$0.url]) }
+        .sheet(item: $treadmillAsk) { TreadmillDistanceSheet(run: run, ask: $0) }
         .sheet(isPresented: $findingSimilar) {
             // Workouts that went the same way, ranked by how much of the route they share.
             HistorySearchView(initial: .similar(run.runID, "Like this \(run.sport.noun)")) { findingSimilar = false }

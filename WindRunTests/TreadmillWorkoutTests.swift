@@ -181,4 +181,85 @@ struct TreadmillWorkoutTests {
         #expect(notices == [.noStepCounter])
         #expect(RunNotice.noStepCounter.meansNoDistance)
     }
+
+    // MARK: - Checking the distance against the treadmill's
+
+    private func defaults() -> UserDefaults {
+        let name = "treadmill-check-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
+    @Test func asksUntilThreeCloseRunsInARow() {
+        let defaults = defaults()
+        #expect(TreadmillDistanceCheck.asks(in: defaults))
+        TreadmillDistanceCheck.answered(entered: 5_000, estimate: 5_000, in: defaults)
+        TreadmillDistanceCheck.answered(entered: 5_200, estimate: 5_000, in: defaults)  // 4%: close
+        #expect(TreadmillDistanceCheck.asks(in: defaults))
+        TreadmillDistanceCheck.answered(entered: 4_800, estimate: 5_000, in: defaults)  // 4% under: close
+        #expect(!TreadmillDistanceCheck.asks(in: defaults))
+    }
+
+    @Test func aBigChangeAtTheEndStartsTheCountAgain() {
+        let defaults = defaults()
+        TreadmillDistanceCheck.answered(entered: 5_000, estimate: 5_000, in: defaults)
+        TreadmillDistanceCheck.answered(entered: 5_000, estimate: 5_000, in: defaults)
+        // Exactly 5% isn't under 5%.
+        TreadmillDistanceCheck.answered(entered: 5_250, estimate: 5_000, in: defaults)
+        #expect(TreadmillDistanceCheck.matches(in: defaults) == 0)
+        TreadmillDistanceCheck.answered(entered: 5_000, estimate: 5_000, in: defaults)
+        TreadmillDistanceCheck.answered(entered: 5_000, estimate: 5_000, in: defaults)
+        #expect(TreadmillDistanceCheck.asks(in: defaults))
+        TreadmillDistanceCheck.answered(entered: 5_000, estimate: 5_000, in: defaults)
+        #expect(!TreadmillDistanceCheck.asks(in: defaults))
+    }
+
+    @Test func aBigEditLaterStartsAskingAgainButASmallOneDoesnt() {
+        let defaults = defaults()
+        for _ in 1...3 { TreadmillDistanceCheck.answered(entered: 5_000, estimate: 5_000, in: defaults) }
+        #expect(!TreadmillDistanceCheck.asks(in: defaults))
+        TreadmillDistanceCheck.edited(entered: 5_100, estimate: 5_000, in: defaults)
+        #expect(!TreadmillDistanceCheck.asks(in: defaults))
+        TreadmillDistanceCheck.edited(entered: 5_600, estimate: 5_000, in: defaults)
+        #expect(TreadmillDistanceCheck.asks(in: defaults))
+        #expect(TreadmillDistanceCheck.matches(in: defaults) == 0)
+    }
+
+    @Test func noDistanceFromStepsIsOnlyCloseToNoDistance() {
+        #expect(TreadmillDistanceCheck.isClose(0, to: 0))
+        #expect(!TreadmillDistanceCheck.isClose(1_000, to: 0))
+    }
+
+    @Test func theTreadmillsDistanceKeepsTheStepDistanceBesideIt() {
+        let run = Run(sport: .treadmill, startDate: start)
+        run.recordStepDistance(4_900)
+        run.finish(at: at(1_800))
+        run.setTreadmillDistance(5_000)
+        #expect(run.distanceMeters == 5_000)
+        #expect(run.stepDistanceMetersValue == 4_900)
+        #expect(run.treadmillEstimate == 4_900)
+        #expect(run.distanceMethod == DistanceEstimator.treadmillEnteredMethod)
+        // Changed back: the distance from steps again.
+        run.setTreadmillDistance(4_900)
+        #expect(run.distanceMethod == DistanceEstimator.stepsMethod)
+        #expect(run.treadmillEstimate == 4_900)
+    }
+
+    @Test func onlyAFinishedTreadmillRunTakesATypedDistance() {
+        let outdoor = Run(sport: .running, startDate: start)
+        outdoor.finish(at: at(60))
+        outdoor.setTreadmillDistance(5_000)
+        #expect(outdoor.distanceMeters == 0)
+        let going = Run(sport: .treadmill, startDate: start)
+        going.setTreadmillDistance(5_000)
+        #expect(going.distanceMeters == 0)
+    }
+
+    @Test func theBoxReadsAndWritesTwoDecimalsInTheRunnersUnit() {
+        #expect(TreadmillDistanceCheck.text(5_000, unit: .kilometers) == "5.00")
+        #expect(TreadmillDistanceCheck.meters(from: "3.1", unit: .miles).map { ($0 - 3.1 * DistanceUnit.miles.meters).magnitude < 0.001 } == true)
+        #expect(TreadmillDistanceCheck.meters(from: "abc", unit: .kilometers) == nil)
+        #expect(TreadmillDistanceCheck.meters(from: "-2", unit: .kilometers) == nil)
+    }
 }
