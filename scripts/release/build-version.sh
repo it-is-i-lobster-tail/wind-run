@@ -11,6 +11,9 @@
 #   next merge into main   -> 1.1.1
 #   the one after          -> 1.1.2
 #
+# A merge into staging or prod counts as the main commit it merged, so a beta
+# carries the same version as the alpha build of that commit.
+#
 # Only main's own line of commits counts (--first-parent): a pull request
 # with ten commits still moves the patch by one when it merges. Changing
 # MARKETING_VERSION (the "Start version" pull request after a release, or by
@@ -26,6 +29,15 @@ commit=$(git rev-parse --verify "${1:-HEAD}^{commit}")
 if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
   git fetch --quiet --unshallow >&2 || git fetch --quiet --deepen 2000 >&2 || true
 fi
+
+# A staging (or prod) merge brings main's tree in unchanged, so its second
+# parent is the main commit it released. Count that commit, not the merge:
+# staging's own line only holds release merges, which would give 1.1.4 for
+# what main calls 1.1.61.
+while [ "$(git rev-list --parents -n 1 "$commit" | wc -w)" -eq 3 ] \
+  && [ "$(git rev-parse "$commit^{tree}")" = "$(git rev-parse "$commit^2^{tree}")" ]; do
+  commit=$(git rev-parse "$commit^2")
+done
 
 base_version=$(git show "$commit:$xcconfig" | sed -n 's/^[[:space:]]*MARKETING_VERSION[[:space:]]*=[[:space:]]*\([0-9.]*\)[[:space:]]*$/\1/p')
 if ! [[ "$base_version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
