@@ -43,6 +43,8 @@ struct WatchRootView: View {
     /// The treadmill run whose distance is being asked for.
     @State private var treadmillRun: Run?
     @State private var path: [WatchRoute] = []
+    /// Any other run just finished on this watch, whose summary opens as the run screen closes.
+    @State private var finishedRun: Run?
     /// True at launch while a run the app was closed in waits to carry on with its workout session.
     @State private var isPickingUpRun = RunRecovery.recordingRunID() != nil
     /// True while Health asks about workouts before the first run.
@@ -197,12 +199,23 @@ struct WatchRootView: View {
         }
         .disabled(isPickingUpRun || isAskingHealth)
         .fullScreenCover(isPresented: isRecording, onDismiss: {
-            path.removeAll()
+            // After Finish, the run's summary, as the iPhone shows one; Back goes to the list. A discarded
+            // run, or one finished from the iPhone, goes straight back to the list.
+            if let run = finishedRun, run.status == .complete {
+                path = [.summary(run)]
+            } else {
+                path.removeAll()
+            }
+            finishedRun = nil
             treadmillRun = finishedTreadmillRun
             finishedTreadmillRun = nil
         }) {
             if let recorder {
-                WatchActiveRunView(recorder: recorder) { finishedTreadmillRun = $0 }
+                WatchActiveRunView(
+                    recorder: recorder,
+                    asksTreadmillDistance: { finishedTreadmillRun = $0 },
+                    finished: { finishedRun = $0 }
+                )
             }
         }
         // A treadmill run just finished: its distance is checked against the treadmill's, then it goes to the iPhone.
@@ -365,16 +378,15 @@ private struct WatchWorkoutLabel: View {
     let actionSymbol: String
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             WorkoutGlyph(value: symbol)
                 .font(.headline)
                 .foregroundStyle(.tint)
-                .frame(width: 22)
+                .frame(width: 20)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.headline)
+                WatchRowTitle(title)
                 if let detail {
                     Text(detail)
                         .font(.footnote.monospacedDigit())
@@ -388,6 +400,29 @@ private struct WatchWorkoutLabel: View {
                 .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A row's name on one line where it fits, a size smaller when that keeps it on one line on a small watch
+/// ("Distance Run" on 40 mm), and wrapped only when it's longer than that.
+struct WatchRowTitle: View {
+    let title: String
+
+    init(_ title: String) {
+        self.title = title
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(title)
+                .font(.headline)
+                .fixedSize(horizontal: true, vertical: false)
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: true, vertical: false)
+            Text(title)
+                .font(.headline)
+        }
     }
 }
 

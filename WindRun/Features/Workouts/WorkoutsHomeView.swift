@@ -424,12 +424,13 @@ struct WorkoutListRow: View {
                     LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(parts, id: \.self) { part in
                             HStack(spacing: 0) {
-                                // One text, so a long line truncates at its end rather than wrapping.
+                                // One text, so a long line wraps under its label. Two lines keep a target
+                                // pace whole on a small phone ("Intervals @ 4:30–4:40 min/km").
                                 Text("\(Text("\(part.label):").fontWeight(.semibold)) \(part.value)")
                                     .foregroundStyle(.secondary)
                             }
                             .font(.subheadline)
-                            .lineLimit(1)
+                            .lineLimit(2)
                         }
                     }
                     .accessibilityElement(children: .ignore)

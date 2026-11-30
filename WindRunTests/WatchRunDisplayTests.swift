@@ -38,6 +38,14 @@ struct WatchRunDisplayTests {
         #expect(display.lower == .grid)
     }
 
+    @Test func openRidesAndHikesAreNamedForTheirSport() {
+        var ride = input()
+        ride.sport = .cycling
+        #expect(WatchRunDisplay(ride).title == "CYCLING")
+        ride.sport = .hiking
+        #expect(WatchRunDisplay(ride).title == "HIKE")
+    }
+
     @Test func goalRunsShowTheirTypeUntilTheGoalIsReached() {
         var run = input()
         run.goal = .distance(meters: 10_000)

@@ -60,10 +60,15 @@ struct ActiveRunView: View {
             // and the Watch, which count from the same start.
             TimelineView(.periodic(from: run.clockStart(), by: 1)) { context in
                 let notices = notices(for: run, at: context.date)
-                // Fits the screen when it can, with the numbers in the middle. A coach session with steps
-                // on a small phone or at a large text size scrolls instead, so nothing is squeezed.
+                // Fits the screen when it can, with the numbers in the middle. A workout with steps on a small
+                // phone tries smaller numbers next. At a large text size it scrolls instead.
                 ViewThatFits(in: .vertical) {
                     content(for: run, notices: notices, at: context.date, fills: true)
+                    // A workout's steps on a small phone: smaller numbers keep the step's time or distance
+                    // left above the controls rather than scrolled under them.
+                    if recorder.steps != nil {
+                        content(for: run, notices: notices, at: context.date, fills: true, compact: true)
+                    }
                     ScrollView {
                         content(for: run, notices: notices, at: context.date, fills: false)
                     }
@@ -77,6 +82,15 @@ struct ActiveRunView: View {
             }
             .clipped()
             controls(for: run)
+        }
+        // Centered over the whole screen, not pinned to a button with an arrow, so it reads the same from
+        // Finish, Discard and the "…" menu.
+        .alert(confirmation.title(for: run.sport), isPresented: $isConfirming) {
+            confirmationActions(for: run)
+        } message: {
+            if let message = confirmation.message(for: run, unit: displayUnit(for: run)) {
+                Text(message)
+            }
         }
         .traceScreen("Active run")
         // Setup only: the run's workout session is the one reading heart rate, so no live test here.
@@ -147,8 +161,9 @@ struct ActiveRunView: View {
         }
     }
 
-    private func content(for run: Run, notices: [RunNotice], at date: Date, fills: Bool) -> some View {
-        VStack(spacing: LayoutMetrics.sectionSpacing) {
+    private func content(for run: Run, notices: [RunNotice], at date: Date, fills: Bool, compact: Bool = false) -> some View {
+        let runUnit = displayUnit(for: run)
+        return VStack(spacing: LayoutMetrics.sectionSpacing) {
             if run.status == .paused, recorder.isAutoPaused {
                 Text("Starts again when you move.")
                     .font(.subheadline.weight(.medium))
@@ -163,28 +178,28 @@ struct ActiveRunView: View {
                 } : nil)
             }
             if let workout = run.coachWorkout {
-                CoachSessionBanner(target: workout.target, unit: unit, compact: true)
+                CoachSessionBanner(target: workout.target, unit: runUnit, compact: true)
             }
 
             if fills { Spacer(minLength: 0) }
 
             VStack(spacing: LayoutMetrics.sectionSpacing * 1.5) {
                 // The runner's display screen, the same six readings as the Watch and the Lock Screen.
-                if let snapshot = recorder.snapshot(at: date, unit: unit) {
+                if let snapshot = recorder.snapshot(at: date, unit: runUnit) {
                     RunDisplayScreenView(
                         readings: recorder.displayScreen.readings(snapshot),
-                        compact: recorder.waypointProgress?.target != nil
+                        compact: compact || recorder.waypointProgress?.target != nil
                     )
                 }
                 if let steps = recorder.steps {
                     VStack(spacing: LayoutMetrics.compactSpacing) {
                         if !steps.isFinished {
-                            StepPreviewStrip(steps: steps, route: recorder.waypointProgress, unit: unit)
+                            StepPreviewStrip(steps: steps, route: recorder.waypointProgress, unit: runUnit)
                         }
                         if let route = recorder.waypointProgress {
                             ActiveWaypointLeg(progress: route)
                         } else {
-                            StepPanel(steps: steps, elapsed: run.activeDuration(at: date), meters: run.distanceMeters, unit: unit)
+                            StepPanel(steps: steps, elapsed: run.activeDuration(at: date), meters: run.distanceMeters, unit: runUnit)
                         }
                     }
                 }
@@ -194,6 +209,12 @@ struct ActiveRunView: View {
         }
         .padding([.horizontal, .top])
         .animation(.snappy, value: run.status)
+    }
+
+    /// A saved workout runs in its own unit, as on its ready screen and the Watch; any other run in the
+    /// runner's.
+    private func displayUnit(for run: Run) -> DistanceUnit {
+        run.intervalPlan?.distanceUnit ?? unit
     }
 
     /// What the screen has to say beside the numbers, most important first.
@@ -300,15 +321,6 @@ struct ActiveRunView: View {
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: steps != nil)
         .animation(.snappy, value: run.status)
-        // On the buttons, so the question opens beside Finish or Discard, where the runner's thumb already
-        // is, rather than at the top of the screen over the Paused pill and any notice.
-        .confirmationDialog(confirmation.title(for: run.sport), isPresented: $isConfirming, titleVisibility: .visible) {
-            confirmationActions(for: run)
-        } message: {
-            if let message = confirmation.message(for: run, unit: unit) {
-                Text(message)
-            }
-        }
         .frame(maxWidth: .infinity)
         .padding(.horizontal)
         .padding(.top, LayoutMetrics.compactSpacing)
@@ -331,6 +343,9 @@ struct ActiveRunView: View {
             Button("Discard \(run.sport.noun)", role: .destructive) {
                 Trace.tap("Active run", "Discard this run?: Discard run")
                 discard()
+            }
+            Button("Cancel", role: .cancel) {
+                Trace.tap("Active run", "Discard this run?: Cancel")
             }
         case .finish:
             Button("Finish \(run.sport.noun)") {

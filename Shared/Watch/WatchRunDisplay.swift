@@ -73,6 +73,8 @@ struct WatchRunDisplay: Equatable {
         /// How GPS is doing, and whether location is off for the app altogether.
         var gps: GPSSignal = .good
         var locationOff = false
+        /// Names an open ride or hike: "CYCLING", "HIKE".
+        var sport: WorkoutSport = .running
     }
 
     init(_ input: Input) {
@@ -116,7 +118,7 @@ struct WatchRunDisplay: Equatable {
         let choice: WorkoutChoice = switch input.goal {
         case .distance: .distanceRun
         case .time: .timedRun
-        case nil: .freeRun
+        case nil: .open(input.sport)
         }
         return choice.name.uppercased()
     }

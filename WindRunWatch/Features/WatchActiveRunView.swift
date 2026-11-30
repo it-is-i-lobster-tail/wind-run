@@ -17,6 +17,8 @@ struct WatchActiveRunView: View {
     /// Asks for the treadmill's distance once the run screen has closed. It sends the run on to the iPhone
     /// itself, after the answer.
     var asksTreadmillDistance: ((Run) -> Void)?
+    /// Called with any other run finished here, so its summary shows once the run screen has closed.
+    var finished: ((Run) -> Void)?
     @State private var confirmsDiscard = false
 
     var body: some View {
@@ -69,7 +71,8 @@ struct WatchActiveRunView: View {
             goal: run.goal,
             goalReached: recorder.goalReached,
             gps: recorder.gpsSignal(at: date),
-            locationOff: recorder.locationDenied || recorder.locationApproximate
+            locationOff: recorder.locationDenied || recorder.locationApproximate,
+            sport: run.sport
         ))
     }
 
@@ -100,6 +103,7 @@ struct WatchActiveRunView: View {
                                 await healthSave?.value
                                 SettingsSync.shared.sendRun(run)
                             }
+                            finished?(run)
                         }
                         dismiss()
                     }
