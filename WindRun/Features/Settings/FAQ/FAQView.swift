@@ -9,14 +9,36 @@ import SwiftUI
 // A ScrollView rather than a List: a List cell jumps to its new height and re-centers
 // the question, so the question can't stay put while the answer opens.
 struct FAQView: View {
+    @State private var query = ""
+    @State private var searchResult: (query: String, questions: Set<String>)?
+
+    private var searchText: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var topics: [FAQ.Topic] {
+        guard !searchText.isEmpty else { return FAQ.topics }
+        guard let searchResult, searchResult.query == searchText else { return [] }
+        return FAQ.topics.compactMap { topic in
+            let entries = topic.entries.filter { searchResult.questions.contains($0.question) }
+            return entries.isEmpty ? nil : FAQ.Topic(title: topic.title, entries: entries)
+        }
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: LayoutMetrics.sectionSpacing) {
-                    ForEach(FAQ.topics, id: \.self) { topic in
+                    if !searchText.isEmpty && topics.isEmpty {
+                        if searchResult?.query == searchText {
+                            ContentUnavailableView.search(text: searchText)
+                        } else {
+                            ProgressView("Searching FAQ…").frame(maxWidth: .infinity)
+                        }
+                    }
+                    ForEach(topics, id: \.title) { topic in
                         FAQSection(topic: topic)
                     }
                 }
+                .id(query)
                 .padding()
             }
             #if DEBUG
@@ -31,6 +53,15 @@ struct FAQView: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle("FAQ")
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search FAQ")
+        .task(id: searchText) {
+            let text = searchText
+            guard !text.isEmpty else { searchResult = nil; return }
+            do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+            let matches = await FAQSearch.matches(text)
+            guard !Task.isCancelled else { return }
+            searchResult = (text, matches)
+        }
         .traceScreen("FAQ")
     }
 }
@@ -97,14 +128,10 @@ private struct FAQRow: View {
             .buttonStyle(.plain)
             .accessibilityHint(isExpanded ? "Hides the answer" : "Shows the answer")
 
-            // Always laid out and pinned to the top, so the open animates its height
-            // down from the question instead of popping in.
-            FAQAnswer(entry: entry)
-                .padding([.horizontal, .bottom])
-                .frame(height: isExpanded ? nil : 0, alignment: .top)
-                .clipped()
-                .opacity(isExpanded ? 1 : 0)
-                .accessibilityHidden(!isExpanded)
+            if isExpanded {
+                FAQAnswer(entry: entry)
+                    .padding([.horizontal, .bottom])
+            }
         }
     }
 }

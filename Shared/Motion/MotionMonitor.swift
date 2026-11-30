@@ -11,7 +11,9 @@ import OSLog
 /// Footsteps and what the runner is doing, from the device's own motion sensor, for one run.
 ///
 /// It works alongside GPS: GPS still measures distance and pace, while motion counts steps, gives live
-/// cadence, and tells auto-pause when the runner has stopped. It needs Motion & Fitness allowed, and
+/// cadence, and tells auto-pause when the runner has stopped. On a treadmill, where there's no GPS, the
+/// distance the pedometer works out from the steps is the run's distance: Apple tunes it to the runner's
+/// stride from their outdoor runs. It needs Motion & Fitness allowed, and
 /// it reads nothing from before the run. Nothing leaves the device except with the run, the same as GPS.
 @Observable
 final class MotionMonitor {
@@ -21,9 +23,9 @@ final class MotionMonitor {
     /// Steps a minute, or nil until the sensor says. Zero once the runner stops.
     private(set) var cadence: Double?
 
-    /// Called on the main actor with the steps counted since the run started, the steps a minute when
-    /// known, and when.
-    @ObservationIgnored var onSteps: ((_ totalSteps: Double, _ cadence: Double?, _ date: Date) -> Void)?
+    /// Called on the main actor with the steps counted since the run started, the meters the pedometer
+    /// says they covered when it knows, the steps a minute when known, and when.
+    @ObservationIgnored var onSteps: ((_ totalSteps: Double, _ totalMeters: Double?, _ cadence: Double?, _ date: Date) -> Void)?
     /// Called on the main actor when the motion sensor's read of the runner changes.
     @ObservationIgnored var onActivity: ((_ activity: MotionActivity, _ date: Date) -> Void)?
     /// Called on the main actor if the sensor stops, for example when Motion & Fitness is turned off mid-run.
@@ -86,10 +88,11 @@ final class MotionMonitor {
             }
             guard let data else { return }
             let steps = data.numberOfSteps.doubleValue
+            let meters = data.distance?.doubleValue
             // The sensor gives steps a second.
             let cadence = data.currentCadence.map { $0.doubleValue * 60 }
             let end = data.endDate
-            Task { @MainActor [weak self] in self?.receive(steps: steps, cadence: cadence, at: end) }
+            Task { @MainActor [weak self] in self?.receive(steps: steps, meters: meters, cadence: cadence, at: end) }
         }
         if CMMotionActivityManager.isActivityAvailable() {
             activityManager.startActivityUpdates(to: .main) { @Sendable [weak self] activity in
@@ -116,12 +119,12 @@ final class MotionMonitor {
         cadence = 0
     }
 
-    private func receive(steps: Double, cadence: Double?, at date: Date) {
+    private func receive(steps: Double, meters: Double?, cadence: Double?, at date: Date) {
         lastStepDate = date
         if let cadence {
             self.cadence = cadence
         }
-        onSteps?(steps, cadence, date)
+        onSteps?(steps, meters, cadence, date)
     }
 
     private nonisolated static func read(_ activity: CMMotionActivity) -> MotionActivity {

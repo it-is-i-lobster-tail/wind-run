@@ -217,7 +217,8 @@ struct SettingsKeyListTests {
     }
 
     @Test func watchSyncedKeysAreAlsoInICloud() {
-        #expect(Set(SettingsSync.keys).isSubset(of: Set(CloudSettings.keys)))
+        // Except the age check: each iPhone asks Apple itself, and only its own watch takes the answer.
+        #expect(Set(SettingsSync.keys).subtracting([AgeCheck.storageKey]).isSubset(of: Set(CloudSettings.keys)))
         #expect(SettingsSync.numberKeys.isSubset(of: Set(SettingsSync.keys)))
         // The weight is stored as a number, so it must travel as one.
         #expect(SettingsSync.numberKeys.contains(BodyWeight.storageKey))

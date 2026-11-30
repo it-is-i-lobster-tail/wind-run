@@ -24,6 +24,7 @@ struct DisplaysView: View {
                 DisplayRow(screen: .cycling, unit: unit, sport: .cycling,
                            detail: "Ride default · Speed, distance, time, average speed, heart rate and elevation")
                 DisplayRow(screen: .hike, unit: unit, sport: .hiking, detail: "Hike default")
+                DisplayRow(screen: .treadmill, unit: unit, sport: .treadmill, detail: "Treadmill default")
             }
             Section {
                 ForEach(library.sorted) { screen in
@@ -390,6 +391,7 @@ struct DisplayChoiceRow: View {
         switch kind {
         case .cycling: .cycling
         case .hike: .hiking
+        case .treadmill: .treadmill
         default: .running
         }
     }

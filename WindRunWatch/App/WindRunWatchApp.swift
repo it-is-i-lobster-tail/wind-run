@@ -50,13 +50,18 @@ struct WindRunWatchApp: App {
             #if DEBUG
             if let demo = WatchRunScreenDemo.requested {
                 WatchRunScreenDemo(kind: demo)
+            } else if let unit = WatchTreadmillDistanceDemo.requested {
+                WatchTreadmillDistanceDemo(unit: unit)
             } else {
                 WatchRootView()
                     .modelContainer(Self.container)
+                    .gatedByAge()
             }
             #else
             WatchRootView()
                 .modelContainer(Self.container)
+                // Waits for the iPhone's answer to whether the person is 18 or older.
+                .gatedByAge()
             #endif
         }
         .backgroundTask(.watchConnectivity) {

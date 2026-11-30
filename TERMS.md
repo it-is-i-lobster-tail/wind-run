@@ -1,6 +1,6 @@
 # Wind Run Terms and Conditions
 
-Last updated: November 17, 2026
+Last updated: November 29, 2026
 
 ## Agreement
 
@@ -8,7 +8,7 @@ By using Wind Run you agree to these terms and to the Privacy Policy. If you do 
 
 ## Adults Only
 
-Wind Run is only for people 18 and older. By using it, you confirm that you are at least 18.
+Wind Run is only for people 18 and older. By using it, you confirm that you are at least 18. Where Apple says an age law applies to you, Wind Run checks this with Apple's Declared Age Range on iPhone, and can't be used by anyone Apple says is under 18 or by anyone who chooses not to share their age range.
 
 ## Not Medical Advice
 

@@ -49,11 +49,40 @@ struct HealthWorkout {
         self.route = route.map(\.location)
         self.activeCalories = run.activeCalories.flatMap { $0 > 0 ? $0 : nil }
         self.timeZone = run.recordedTimeZone
-        self.distance = Self.segments(
-            route: route.map { ($0.timestamp, $0.location) },
-            pauses: pauses,
-            totalMeters: run.distanceMeters
-        )
+        if run.sport.usesGPS {
+            self.distance = Self.segments(
+                route: route.map { ($0.timestamp, $0.location) },
+                pauses: pauses,
+                totalMeters: run.distanceMeters
+            )
+        } else {
+            self.distance = Self.stepSegments(run.stepCounts, start: start, end: end, pauses: pauses, totalMeters: run.distanceMeters)
+        }
+    }
+
+    /// A treadmill run's distance for Health, which has no route: the stretches its steps were counted over,
+    /// scaled to add up to `totalMeters`. Without them, the running between pauses, spread evenly by time.
+    static func stepSegments(_ steps: [StepCountSample], start: Date, end: Date, pauses: [DateInterval], totalMeters: Double) -> [DistanceSegment] {
+        guard totalMeters > 0, end > start else { return [] }
+        let stretches = steps.filter { ($0.meters ?? 0) > 0 && $0.end > $0.start && $0.start >= start && $0.end <= end }
+        let measured = stretches.reduce(0) { $0 + ($1.meters ?? 0) }
+        if measured > 0 {
+            let scale = totalMeters / measured
+            return stretches.map { DistanceSegment(start: $0.start, end: $0.end, meters: ($0.meters ?? 0) * scale) }
+        }
+        // The running stretches: start to end with the pauses cut out.
+        var running: [DateInterval] = []
+        var cursor = start
+        for pause in pauses.sorted(by: { $0.start < $1.start }) where pause.end > cursor {
+            if pause.start > cursor { running.append(DateInterval(start: cursor, end: min(pause.start, end))) }
+            cursor = max(cursor, pause.end)
+        }
+        if end > cursor { running.append(DateInterval(start: cursor, end: end)) }
+        let seconds = running.reduce(0) { $0 + $1.duration }
+        guard seconds > 0 else { return [] }
+        return running.filter { $0.duration > 0 }.map {
+            DistanceSegment(start: $0.start, end: $0.end, meters: totalMeters * $0.duration / seconds)
+        }
     }
 
     /// Splits the route into short stretches of running, leaving out anything recorded while paused.

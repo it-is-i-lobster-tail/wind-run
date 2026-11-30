@@ -32,6 +32,7 @@ struct FAQ {
 
     /// The diagrams that explain how the coach plans, drawn by `FAQFigure`.
     enum Figure: Hashable, CaseIterable {
+        case growthRate, easyBase, completion
         case weeklyLoop
         case buildUp
         case weekSplit
@@ -222,6 +223,34 @@ extension FAQ {
                 answer: [
                     "It's optional, and your plan works without it. With heart rate on, easy and long runs tell you to ease off a little when your heart rate stays over your easy ceiling for a minute.",
                     "It only ever says to ease off. It never tells you to speed up.",
+                ]
+            ),
+        ]),
+        Topic(title: "Coach progression", entries: [
+            Entry(
+                question: "How fast does my weekly distance grow?",
+                answer: [
+                    "Progression starts with your usual weekly distance, with a minimum starting base of 5 km. For a hilly event, the starting climb is at least one tenth of your peak weekly climb.",
+                    "The coach counts the building weeks left before your event. It works out the percentage increase that, repeated over those weeks, would take you from your current base to your peak. Distance and climb each get their own calculation.",
+                    .figure(.growthRate),
+                    "With plenty of time, the plan grows by at least 5% per building week until it reaches the peak. With little time, it caps growth at 10%, even if that leaves you short on event day. The final increase can be smaller so you land exactly on the peak. If you already run more than the peak, the coach keeps your base."
+                ]
+            ),
+            Entry(
+                question: "Which distance do I build from after an easy week?",
+                answer: [
+                    "The coach remembers your last building target. It uses that distance twice, first to set the lighter week and again when building resumes.",
+                    .figure(.easyBase),
+                    "In this example, the move from 15 km to 22 km looks like a big jump. The increase is 2 km above the previous 20 km building target. A hold would bring you back to 20 km."
+                ]
+            ),
+            Entry(
+                question: "What makes my next building week grow, hold, or restart?",
+                answer: [
+                    "At the end of a full building or holding week, the coach divides the distance you ran by that week's adjusted target. An extra run counts. Shortening a planned run lowers the target. Your pace and climb do not enter this completion calculation.",
+                    .figure(.completion),
+                    "Below 90%, the next building week repeats the base. Exactly half counts as a hold. Below half on two successive building or holding weeks, the coach resets the base using your average recorded distance and climb across the last four closed weeks, or all closed weeks if there are fewer. It applies the starting minimums and caps each value at its previous base.",
+                    "A scheduled easy week leaves this check pending. A partial first week is skipped, so joining a plan midweek cannot trigger a hold."
                 ]
             ),
         ]),
