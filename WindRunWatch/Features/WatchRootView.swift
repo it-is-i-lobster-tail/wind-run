@@ -403,8 +403,8 @@ private struct WatchWorkoutLabel: View {
     }
 }
 
-/// A row's name on one line where it fits, a size smaller when that keeps it on one line on a small watch
-/// ("Distance Run" on 40 mm), and wrapped only when it's longer than that.
+/// A row's name on one line where it fits, a size or two smaller when that keeps it on one line on a small
+/// watch ("Distance Run" on 40 mm), and wrapped only when it's longer than that.
 struct WatchRowTitle: View {
     let title: String
 
@@ -419,6 +419,9 @@ struct WatchRowTitle: View {
                 .fixedSize(horizontal: true, vertical: false)
             Text(title)
                 .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: true, vertical: false)
+            Text(title)
+                .font(.footnote.weight(.semibold))
                 .fixedSize(horizontal: true, vertical: false)
             Text(title)
                 .font(.headline)

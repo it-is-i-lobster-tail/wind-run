@@ -148,10 +148,12 @@ struct SettingsGroupLabel: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        // At accessibility sizes the icon goes, as on the Workout page, so "Personalization" isn't broken
-        // mid-word beside it on a small phone.
+        // At accessibility sizes the icon goes, as on the Workout page, and the name stays on one line,
+        // shrinking if it must, so "Personalization" isn't broken mid-word on a small phone.
         if dynamicTypeSize.isAccessibilitySize {
             Text(page.title)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
         } else {
             Label {
                 Text(page.title)
