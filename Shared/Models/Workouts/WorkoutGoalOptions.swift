@@ -25,6 +25,16 @@ struct WorkoutChoice: Hashable {
 
     static let hike = WorkoutChoice(name: "Hike", type: .free, sport: .hiking)
 
+    /// The built-in workout without a goal for `sport`: Free Run, Treadmill, Cycling or Hike.
+    static func open(_ sport: WorkoutSport) -> WorkoutChoice {
+        switch sport {
+        case .running: .freeRun
+        case .treadmill: .treadmill
+        case .cycling: .cycling
+        case .hiking: .hike
+        }
+    }
+
     /// The built-in workouts, in the order the page lists them under the coach's.
     static let builtIn: [WorkoutChoice] = [.distanceRun, .timedRun, .freeRun, .treadmill, .cycling, .hike]
 

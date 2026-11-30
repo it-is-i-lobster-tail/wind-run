@@ -26,7 +26,8 @@ struct LiveRunView: View {
         TimelineView(.periodic(from: receivedAt, by: 1)) { context in
             content(at: context.date)
         }
-        .confirmationDialog("Finish this \(status.sport.noun)?", isPresented: $confirmsFinish, titleVisibility: .visible) {
+        // Centered, like the run screen's own questions.
+        .alert("Finish this \(status.sport.noun)?", isPresented: $confirmsFinish) {
             Button("Finish \(status.sport.noun.capitalized)") {
                 Trace.tap("Live run", "Finish confirmed")
                 link.send(.finish)
