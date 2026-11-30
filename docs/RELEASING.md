@@ -32,6 +32,8 @@ The patch number moves by itself. Before archiving, `ci_scripts/ci_pre_xcodebuil
 | The next merge | 1.1.1 |
 | The one after | 1.1.2 |
 
+A merge into `staging` (or `prod`) counts as the `main` commit it merged, so a beta carries the same version as the alpha build of that commit.
+
 So the version alone says which build someone has, and a beta or release never reuses a version Apple has seen. `scripts/release/build-version.sh <commit>` prints the version of any commit's build; the beta and release tags (`v1.1.4-beta.57`, `v1.1.4`) record it too. The committed file keeps the line's starting version, and a local Xcode build shows that starting version.
 
 ### Which number to raise by hand
