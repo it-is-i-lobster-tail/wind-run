@@ -152,7 +152,8 @@ struct WorkoutBuilderView: View {
                 }
                 Section {
                     Picker("Workout Type", selection: $draft.sport) {
-                        ForEach(WorkoutSport.allCases) { sport in
+                        // Waypoints need GPS, which a treadmill run doesn't use.
+                        ForEach(WorkoutSport.allCases.filter { $0.usesGPS || !draft.usesWaypoints }) { sport in
                             Label(sport.name, systemImage: sport.systemImage).tag(sport)
                         }
                     }
@@ -287,7 +288,8 @@ struct WorkoutBuilderView: View {
                     WorkoutEndPage(
                         part: part,
                         goal: (part == .warmup ? draft.warmup : draft.cooldown) ?? WorkoutDraft.defaultEnd,
-                        unit: unit
+                        unit: unit,
+                        sport: draft.sport
                     ) { goal in
                         if part == .warmup { draft.warmup = goal } else { draft.cooldown = goal }
                     }

@@ -212,11 +212,7 @@ final class HeartRateMonitor {
         let builder = session.associatedWorkoutBuilder()
         let dataSource = HKLiveWorkoutDataSource(healthStore: Self.store, workoutConfiguration: session.workoutConfiguration)
         // Step count isn't always collected for a run by default; the coach compares it with heart rate.
-        let sport: WorkoutSport = switch session.workoutConfiguration.activityType {
-        case .cycling: .cycling
-        case .hiking: .hiking
-        default: .running
-        }
+        let sport = WorkoutSport(session.workoutConfiguration)
         if sport != .cycling {
             dataSource.enableCollection(for: HKQuantityType(.stepCount), predicate: nil)
         } else if readsHeartRate {

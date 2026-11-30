@@ -85,6 +85,7 @@ struct WorkoutQuery {
             case .cycling: "cycling cycle bike bicycle ride rides biking"
             case .running: "running run runs jog jogging"
             case .hiking: "hike hikes hiked hiking"
+            case .treadmill: "running run runs jog jogging treadmill treadmills"
             }
             let fields: [String?] = [sport, group?.type.rawValue, group?.type.name(for: run.sport), run.intervalPlan?.name,
                           run.coachWorkout?.title, run.kind == .coached ? "coach coached" : nil, run.notesValue, dates, abbreviated, places[run.runIDValue]]

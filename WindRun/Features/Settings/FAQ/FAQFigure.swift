@@ -14,6 +14,25 @@ struct FAQFigure: View {
 
     var body: some View {
         switch figure {
+        case .growthRate:
+            let base = 20.0
+            let peak = 30.0
+            let weeks = [4, 6, 10]
+            ComparisonFigure(title: "Building from 20 km toward a 30 km peak",
+                             labels: weeks.map { "\($0) building weeks left" },
+                             values: weeks.map { 100 * BuildPlanner.rate(from: base, to: peak, weeks: $0) },
+                             maximum: 10, unit: "% per build")
+        case .easyBase:
+            ComparisonFigure(title: "An easy week between two building weeks",
+                             labels: ["Last building target", "Easy week", "Next build at 10%"],
+                             values: [20, 20 * BuildLimits.easyWeekShare,
+                                      BuildPlanner.grow(20, by: BuildLimits.maxGrowth, to: 30)],
+                             maximum: 22, unit: " km")
+        case .completion:
+            ComparisonFigure(title: "Three finishes against a 20 km target",
+                             labels: ["Eligible to grow", "Hold the base", "Counts as a low week"],
+                             values: [20 * BuildLimits.doneShare, 20 * BuildLimits.lowShare, 9],
+                             maximum: 20, unit: " km")
         case .weeklyLoop:
             WeeklyLoopChart()
         case .buildUp:
@@ -216,6 +235,35 @@ private struct InjuryChart: View {
             FlowOutcome(tone: .hold, when: "Mild", title: "Hold", detail: "Pain that fades within about 30 minutes after a run. Your distance stops growing until you tap It's better.")
             FlowOutcome(tone: .pause, when: "Moderate", title: "Pause until you're cleared", detail: "You may need a physio. Tap Yes once a doctor or physio says you can train. Then a week off, and two weeks at \(half) of your week before.")
             FlowOutcome(tone: .pause, when: "Severe", title: "Pause until you're ready", detail: "It hurts too much to run. Tap I'm ready to run again when it doesn't. Then two weeks at \(half) of your week before.", isLast: true)
+        }
+    }
+}
+
+/// Each row shares a zero baseline and reads as a single labeled value to VoiceOver.
+private struct ComparisonFigure: View {
+    let title: String
+    let labels: [String]
+    let values: [Double]
+    let maximum: Double
+    let unit: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.subheadline.bold())
+            ForEach(labels.indices, id: \.self) { index in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(labels[index] + " · " + values[index].formatted(.number.precision(.fractionLength(0...1))) + unit)
+                        .font(.subheadline)
+                    GeometryReader { geometry in
+                        Capsule().fill(.quaternary).overlay(alignment: .leading) {
+                            Capsule().fill(Color.accentColor)
+                                .frame(width: geometry.size.width * min(1, values[index] / maximum))
+                        }
+                    }
+                    .frame(height: 8)
+                    .accessibilityHidden(true)
+                }
+            }
         }
     }
 }

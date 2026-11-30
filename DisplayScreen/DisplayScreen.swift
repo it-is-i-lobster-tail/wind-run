@@ -297,6 +297,16 @@ nonisolated struct DisplayScreen: Codable, Hashable, Identifiable, Sendable {
         tiles: [.elapsed, .altitude, .averagePace, .daylight]
     )
 
+    /// A treadmill run: time and distance first, as the treadmill's own console shows them, with no map,
+    /// climb or GPS numbers, since there are none indoors.
+    static let treadmill = DisplayScreen(
+        id: UUID(uuidString: "5C1D7E0A-3B2F-4C8E-9A61-7F4E2D9B0C13")!,
+        name: "Treadmill",
+        primary: .elapsed,
+        secondary: .distance,
+        tiles: [.currentPace, .heartRate, .cadence, .calories]
+    )
+
     /// Standard's grid, kept apart from `standard` so `filled(_:)`, which `standard`'s own init calls, can
     /// read it.
     private static let standardTiles: [DisplayMetric] = [.currentPace, .heartRate, .elevation, .cadence]

@@ -88,6 +88,14 @@ struct SensorCheckTests {
         #expect(SensorRules.readyProblem(setup, SensorLiveReadings(), elapsed: 0)?.id == .preciseLocation)
     }
 
+    @Test func aRunWithoutGPSIgnoresLocationProblems() {
+        var setup = allGood
+        setup.location = .denied
+        #expect(SensorRules.readyProblem(setup, SensorLiveReadings(), elapsed: 0)?.id == .location)
+        // A treadmill run's ready page doesn't ask for location it won't use.
+        #expect(SensorRules.readyProblem(setup, SensorLiveReadings(), elapsed: 0, includingGPS: false) == nil)
+    }
+
     @Test func locationNotAskedIsWaiting() {
         var setup = allGood
         setup.location = .notAsked

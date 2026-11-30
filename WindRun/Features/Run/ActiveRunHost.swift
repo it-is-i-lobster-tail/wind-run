@@ -75,7 +75,7 @@ final class ActiveRunHost {
         Trace.log(.screen, "Run screen closed", ["status": run?.status.rawValue ?? "none"])
         onClose?()
         guard let context, TermsAcceptance.isCurrent(), let run, !run.isGone,
-              run.status == .complete, run.sport == .running else { return }
+              run.status == .complete, run.sport.isRun else { return }
         BuildRunStart.runFinished(in: context)
     }
 }

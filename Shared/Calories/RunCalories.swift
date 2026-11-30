@@ -29,9 +29,24 @@ extension Run {
     /// The stretches between fixes taken while running, each with its smoothed climb. Ground covered while
     /// paused is left out. Without a usable height, every stretch counts as flat.
     var energyLegs: [EnergyLeg] {
+        guard sport.usesGPS else { return Self.treadmillEnergyLegs(steps: stepCounts, meters: distanceMeters, seconds: activeDuration()) }
         let fixes = activeRoute
         // The same fixes serve the heights, so the route is only walked once.
         return Self.energyLegs(fixes: fixes, track: altitudeTrack(for: fixes))
+    }
+
+    /// A treadmill run has no route, so its legs are the stretches its steps were counted over, each with the
+    /// pedometer's meters scaled to the run's distance, all flat. Without them, the whole run is one leg.
+    static func treadmillEnergyLegs(steps: [StepCountSample], meters: Double, seconds: TimeInterval) -> [EnergyLeg] {
+        guard meters > 0, seconds > 0 else { return [] }
+        let stretches = steps.compactMap { sample -> (seconds: TimeInterval, meters: Double)? in
+            guard let stepMeters = sample.meters, stepMeters > 0, sample.end > sample.start else { return nil }
+            return (sample.end.timeIntervalSince(sample.start), stepMeters)
+        }
+        let measured = stretches.reduce(0) { $0 + $1.meters }
+        guard measured > 0 else { return [EnergyLeg(meters: meters, seconds: seconds, climb: 0)] }
+        let scale = meters / measured
+        return stretches.map { EnergyLeg(meters: $0.meters * scale, seconds: $0.seconds, climb: 0) }
     }
 
     /// The same, from fixes and heights already worked out, as the run summary has them.
