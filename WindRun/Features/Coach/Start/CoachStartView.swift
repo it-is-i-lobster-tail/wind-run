@@ -75,6 +75,13 @@ struct CoachStartView: View {
         }
         // A sheet can't present until the screen is in place, so this waits a moment after it appears.
         .task {
+            #if DEBUG
+            if CoachDemo.opensSpeedSetup {
+                try? await Task.sleep(for: .milliseconds(300))
+                setup = .speed
+                return
+            }
+            #endif
             guard startWith.wrappedValue else { return }
             startWith.wrappedValue = false
             try? await Task.sleep(for: .milliseconds(300))
