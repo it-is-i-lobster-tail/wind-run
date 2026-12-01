@@ -16,8 +16,8 @@ struct BuildSetupView: View {
     @State private var confirmsDiscard = false
     let onStart: (BuildSettings, SavedBuildAnswers) -> Void
 
-    init(saved: SavedBuildAnswers?, unit: DistanceUnit, onStart: @escaping (BuildSettings, SavedBuildAnswers) -> Void) {
-        _model = State(initialValue: BuildSetupModel(saved: saved, unit: unit))
+    init(saved: SavedBuildAnswers?, unit: DistanceUnit, event: GoalEvent? = nil, goalDate: Date? = nil, onStart: @escaping (BuildSettings, SavedBuildAnswers) -> Void) {
+        _model = State(initialValue: BuildSetupModel(saved: saved, unit: unit, event: event, goalDate: goalDate))
         self.onStart = onStart
     }
 
@@ -62,7 +62,11 @@ struct BuildSetupView: View {
                     }
                     Button {
                         Trace.tap("Coach setup", "Start my plan", ["event": model.event.rawValue, "runDays": model.settings.runDays.count])
-                        onStart(model.settings, model.answers)
+                        // Speed work is the Speed coach's job now (the owner, 2026-11-30), so a distance plan has none.
+                        var settings = model.settings
+                        settings.targetPace = nil
+                        settings.speedWork = nil
+                        onStart(settings, model.answers)
                         dismiss()
                     } label: {
                         Text("Start my plan").frame(maxWidth: .infinity)
@@ -125,7 +129,6 @@ struct BuildSetupView: View {
                 }
             }
             LongRunPicker(settings: $model.settings)
-            CoachPaceSettings(settings: $model.settings, unit: unit)
         } header: {
             Text("Run days")
         } footer: {

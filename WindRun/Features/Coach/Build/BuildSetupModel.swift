@@ -21,12 +21,22 @@ final class BuildSetupModel {
     let now: Date
     let calendar: Calendar
 
-    init(saved: SavedBuildAnswers?, unit: DistanceUnit, now: Date = .now, calendar: Calendar = .current) {
+    /// `event` and `goalDate` start the form on an event, such as when the Speed coach hands a distance over
+    /// ("Work up to it first").
+    init(saved: SavedBuildAnswers?, unit: DistanceUnit, event: GoalEvent? = nil, goalDate: Date? = nil, now: Date = .now, calendar: Calendar = .current) {
         self.unit = unit
         self.now = now
         self.calendar = calendar
         let saved = saved ?? SavedBuildAnswers()
-        let opening = saved.settings(recent: nil, now: now, calendar: calendar)
+        var opening = saved.settings(recent: nil, now: now, calendar: calendar)
+        if let event, let meters = event.meters {
+            opening.goal.event = event
+            opening.goal.meters = meters
+            opening.goal.peakWeekMeters = BuildGoal.defaultPeak(forMeters: meters)
+        }
+        if let goalDate {
+            opening.goal.date = calendar.startOfDay(for: goalDate)
+        }
         settings = opening
         startingSettings = opening
     }
