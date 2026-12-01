@@ -202,6 +202,15 @@ extension FAQ {
                 ]
             ),
             Entry(
+                question: "How does the coach compare my time with other runners?",
+                answer: [
+                    "It looks your time up in published tables of race finish times for the 5K, 10K, half marathon and marathon, from RunRepeat's 35 million results. That gives the share of finishers you're faster than.",
+                    "Add your birthday and sex and it also allows for age, using Brian Rock's 5K times by age and RunRepeat's marathon times by age. Both stay on your iPhone.",
+                    "Wind Run only keeps the summary tables, never anyone's race result. It isn't affiliated with RunRepeat or Brian Rock, and the comparison is a rough estimate, not a ranking. Thanks to them for publishing their numbers.",
+                ],
+                sources: FinisherDataSources.all.map { Source(title: $0.name, url: $0.url) }
+            ),
+            Entry(
                 question: "What if I miss runs?",
                 answer: [
                     "Life happens. Miss a run and the rest of the week's distance is shared over the runs you have left, within limits.",
