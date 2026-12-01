@@ -34,9 +34,7 @@ struct CoachHomeView: View {
                     TermsView {
                         TermsAcceptance.accept()
                         termsAccepted = true
-                        // Running Coach is the only kind of plan, so accepting goes straight on to setting one up
-                        // rather than to a page with one choice on it.
-                        if currentPlan == nil { setUpAgain = true }
+                        // With two coaches, accepting goes on to the page that offers both.
                     }
                 } else if let currentPlan {
                     switch BuildService(context: modelContext).problem(with: currentPlan) {

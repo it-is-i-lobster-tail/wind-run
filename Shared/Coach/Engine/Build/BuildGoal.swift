@@ -149,6 +149,10 @@ struct BuildSettings: Codable, Hashable {
     var targetPace: ClosedRange<Double>?
     var speedWork: Bool?
     var preferredLongDay: Weekday?
+    /// Set for a Speed plan ("Go faster"): its distance, target and time now. Nil for a distance plan.
+    var speed: SpeedGoal?
+
+    var isSpeed: Bool { speed != nil }
 
     var longDay: Weekday {
         get {

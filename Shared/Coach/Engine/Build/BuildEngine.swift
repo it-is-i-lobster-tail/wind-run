@@ -596,6 +596,10 @@ enum BuildEngine {
 
 extension BuildEngine {
     static func updatePractice(_ week: inout BuildWeek, state: BuildPlanState, calendar: Calendar) {
+        if let speed = state.settings.speed {
+            updateSpeedSessions(&week, state: state, speed: speed, calendar: calendar)
+            return
+        }
         let settings = state.settings
         let count = settings.runDays.count
         let paceShare = [2: 0.4, 3: 0.3, 4: 0.2][count]
@@ -643,7 +647,7 @@ extension BuildEngine {
         var state = refresh(state, runs: runs, now: now, calendar: calendar)
         let number = state.planCalendar.number(on: now, calendar: calendar)
         guard state.status.isCurrent, let w = state.weeks.firstIndex(where: { $0.number == number && !$0.closed }),
-              let i = state.weeks[w].sessions.firstIndex(where: { $0.id == sessionID && $0.isToDo && $0.practice != nil })
+              let i = state.weeks[w].sessions.firstIndex(where: { $0.id == sessionID && $0.isToDo && ($0.practice != nil || $0.speedKind != nil) })
         else { return state }
         state.weeks[w].sessions[i].easyInstead = easy ? true : nil
         return state

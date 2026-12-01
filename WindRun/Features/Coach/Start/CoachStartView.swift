@@ -6,17 +6,33 @@
 import SwiftData
 import SwiftUI
 
-/// No plan yet: what the coach does, and the way in.
+/// No plan yet: the two coaches, picked by what the runner wants (the owner, 2026-11-30). "Go further" is the
+/// distance coach, "Go faster" the Speed coach. One plan at a time.
 struct CoachStartView: View {
     @Environment(\.modelContext) private var modelContext
     @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
 
-    /// Opens the setup straight away when set, such as after an old plan was stopped.
+    /// Opens the distance coach's setup straight away when set, such as after an old plan was stopped.
     var startWith: Binding<Bool> = .constant(false)
     /// A plan that just reached its event, to mark the end of it.
     var finished: CoachPlan?
 
-    @State private var settingUp = false
+    /// Which setup is open.
+    private enum Setup: Identifiable {
+        case distance(event: GoalEvent? = nil, date: Date? = nil)
+        case speed
+
+        var id: String {
+            switch self {
+            case .distance: "distance"
+            case .speed: "speed"
+            }
+        }
+    }
+
+    @State private var setup: Setup?
+    /// "Work up to it first" opens the distance coach once the Speed setup has closed.
+    @State private var workUp: Setup?
 
     var body: some View {
         ScrollView {
@@ -24,18 +40,34 @@ struct CoachStartView: View {
                 if let finished {
                     FinishedPlanCard(plan: finished) {
                         Trace.tap("Coach start", "Plan your next event")
-                        settingUp = true
+                        setup = .distance()
                     }
                 }
 
-                Text("Tell the coach your weekly mileage now, your event and its date. It builds your weeks up to it, never adding more than 10% a week. You run.")
+                Text("Pick what you want from your running. The coach plans the weeks; you run.")
                     .foregroundStyle(.secondary)
 
                 Button {
-                    Trace.tap("Coach start", "Set up a plan")
-                    settingUp = true
+                    Trace.tap("Coach start", "Go further")
+                    setup = .distance()
                 } label: {
-                    BuildStartCard()
+                    CoachStartCard(
+                        title: "Go further",
+                        detail: "Build your weekly mileage up to an event, from 5K to an ultra. No speed sessions.",
+                        systemImage: "chart.line.uptrend.xyaxis"
+                    )
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    Trace.tap("Coach start", "Go faster")
+                    setup = .speed
+                } label: {
+                    CoachStartCard(
+                        title: "Go faster",
+                        detail: "Run a 5K, 10K, half or marathon faster. Keeps your mileage about where it is.",
+                        systemImage: "stopwatch"
+                    )
                 }
                 .buttonStyle(.plain)
             }
@@ -46,14 +78,31 @@ struct CoachStartView: View {
             guard startWith.wrappedValue else { return }
             startWith.wrappedValue = false
             try? await Task.sleep(for: .milliseconds(300))
-            settingUp = true
+            setup = .distance()
         }
         .traceScreen("Coach start")
-        .sheet(isPresented: $settingUp) {
-            BuildSetupView(saved: BuildAnswerStore(context: modelContext).load(), unit: unit) { settings, answers in
-                Trace.log(.coach, "Plan set up")
-                BuildAnswerStore(context: modelContext).save(answers)
-                BuildService(context: modelContext).start(settings)
+        .sheet(item: $setup, onDismiss: {
+            guard let next = workUp else { return }
+            workUp = nil
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                setup = next
+            }
+        }) { setup in
+            switch setup {
+            case .distance(let event, let date):
+                BuildSetupView(saved: BuildAnswerStore(context: modelContext).load(), unit: unit, event: event, goalDate: date) { settings, answers in
+                    Trace.log(.coach, "Plan set up")
+                    BuildAnswerStore(context: modelContext).save(answers)
+                    BuildService(context: modelContext).start(settings)
+                }
+            case .speed:
+                SpeedSetupView(saved: BuildAnswerStore(context: modelContext).load(), unit: unit) { settings in
+                    Trace.log(.coach, "Speed plan set up")
+                    BuildService(context: modelContext).start(settings)
+                } onWorkUp: { distance, date in
+                    workUp = .distance(event: distance.goalEvent, date: date)
+                }
             }
         }
     }
@@ -101,18 +150,22 @@ private struct FinishedPlanCard: View {
     }
 }
 
-/// The way into setup.
-private struct BuildStartCard: View {
+/// A way into one of the coaches.
+private struct CoachStartCard: View {
+    let title: String
+    let detail: String
+    let systemImage: String
+
     var body: some View {
         HStack(alignment: .top, spacing: LayoutMetrics.sectionSpacing * 0.75) {
-            Image(systemName: "chart.line.uptrend.xyaxis")
+            Image(systemName: systemImage)
                 .font(.title2)
                 .foregroundStyle(.tint)
                 .frame(width: 32)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Running Coach")
+                Text(title)
                     .font(.headline)
-                Text("From a 5K to an ultra: weekly mileage and climb up to a peak week, with easy weeks between.")
+                Text(detail)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

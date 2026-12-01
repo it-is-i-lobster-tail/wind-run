@@ -155,14 +155,15 @@ extension FAQ {
             Entry(
                 question: "What does the coach do?",
                 answer: [
-                    "One thing: it builds your weekly distance up to a peak week by your event's date, safely. It also builds your weekly climb when your event has hills.",
-                    "You pick the event, from a 5K to a 50K or your own distance, its date and its climb. Your peak week is always 1.5 times the event's distance and climb, and never under 16 km (10 mi). The coach splits each week into runs on the days you choose.",
+                    "There are two coaches, one plan at a time. Go further builds your weekly distance up to a peak week by your event's date, safely, and your weekly climb when your event has hills. Go faster makes you faster at a race distance (see below).",
+                    "For Go further, you pick the event, from a 5K to a 50K or your own distance, its date and its climb. Your peak week is always 1.5 times the event's distance and climb, and never under 16 km (10 mi). The coach splits each week into runs on the days you choose.",
                 ]
             ),
             Entry(
                 question: "How do I set up a plan?",
                 answer: [
-                    "Open the Coach tab. Setup is one form: your event, its date, the days you run and your usual long day. Your weekly distance and climb right now are filled in from the last 4 weeks of runs, including ones other apps saved to Apple Health, and you can change them.",
+                    "Open the Coach tab and pick Go further to build your weekly distance, or Go faster to run a race distance faster. One plan runs at a time.",
+                    "Go further's setup is one form: your event, its date, the days you run and your usual long day. Your weekly distance and climb right now are filled in from the last 4 weeks of runs, including ones other apps saved to Apple Health, and you can change them.",
                     "A timeline under the form shows when you'd reach your peak week, at 10% a week and at 5% a week, and redraws as you change anything.",
                     "If even 10% a week can't get you there, the plan still starts. It says your goal is ambitious and that you may need to walk some of your event.",
                     "Once the plan starts, only runs recorded with Wind Run count toward each week.",
@@ -196,16 +197,17 @@ extension FAQ {
             Entry(
                 question: "What if I want to run faster?",
                 answer: [
-                    "Add a target pace in setup. In building weeks, one shorter run gets a stretch at that pace in the middle, with easy running before and after.",
-                    "Plans with four run days can also add speed intervals to the shortest run: a warm-up, three brisk repeats with an easy jog after each, then a cooldown.",
-                    "Not feeling it today? Change workout turns that day's practice into an easy run, or back again.",
+                    "Pick Go faster on the Coach tab. Choose a 5K, 10K, half or marathon and a target time. Your time now is filled in from your best runs over the last 6 months. With none at that distance, week 1 starts with a speed trial that sets your paces.",
+                    "Go faster keeps your weekly distance about where it is and adds speed sessions: threshold, VO2max, hills, short reps and race pace, one a week on 3 run days and two from the second block on 4 or more. Paces come from your time now, never from your target.",
+                    "Plans run in 8-week blocks. Week 4 is easy, and week 8 is easy and ends with a time trial that moves your paces up. With no race date, the plan is one block.",
+                    "Go further doesn't add speed sessions: building distance and getting faster each get their own coach. Not feeling it today? Change workout turns that day's session into an easy run, or back again.",
                 ]
             ),
             Entry(
                 question: "How does the coach compare my time with other runners?",
                 answer: [
                     "It looks your time up in published tables of race finish times for the 5K, 10K, half marathon and marathon, from RunRepeat's 35 million results. That gives the share of finishers you're faster than.",
-                    "Add your birthday and sex and it also allows for age, using Brian Rock's 5K times by age and RunRepeat's marathon times by age. Both stay on your iPhone.",
+                    "Tap Compare with to add your birthday and sex, by hand or from Apple Health, and it compares you with runners your age, using Brian Rock's 5K times by age and RunRepeat's marathon times by age. Both stay on your iPhone.",
                     "Wind Run only keeps the summary tables, never anyone's race result. It isn't affiliated with RunRepeat or Brian Rock, and the comparison is a rough estimate, not a ranking. Thanks to them for publishing their numbers.",
                 ],
                 sources: FinisherDataSources.all.map { Source(title: $0.name, url: $0.url) }
