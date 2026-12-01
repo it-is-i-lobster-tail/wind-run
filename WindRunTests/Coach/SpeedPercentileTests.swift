@@ -110,4 +110,14 @@ struct SpeedPercentileTests {
         #expect(section.body.contains("Brian Rock"))
         #expect(section.body.contains("not affiliated"))
     }
+
+    /// The privacy policy says what happens to the birthday and sex the comparison can use.
+    @Test func privacyCoversAgeAndSex() throws {
+        let policy = LegalDocument.privacyPolicy
+        let section = try #require(policy.sections.first { $0.heading == "Age and Sex for Race Comparisons" })
+        #expect(section.body.contains("Apple Health"))
+        #expect(section.body.contains("kept only on your iPhone"))
+        let health = try #require(policy.sections.first { $0.heading == "Apple Health" })
+        #expect(health.body.contains("date of birth and sex"))
+    }
 }
