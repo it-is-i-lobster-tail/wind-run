@@ -143,7 +143,8 @@ extension BuildEngine {
                 chosen[candidate.id] == nil && !chosenDates.contains { days($0, candidate.date) <= 1 }
                     && (onLong || !longDates.contains { days($0, candidate.date) <= 1 })
             }
-            guard let pick = free.first else { continue }
+            // The roomiest run left, so a session isn't squeezed into a short run.
+            guard let pick = onLong ? free.first : free.max(by: { $0.target.meters < $1.target.meters }) else { continue }
             chosen[pick.id] = kind
             chosenDates.append(pick.date)
         }
