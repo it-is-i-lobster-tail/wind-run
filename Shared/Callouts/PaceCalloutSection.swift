@@ -17,7 +17,12 @@ struct PaceCalloutSection: View {
                         Label(sport.name, systemImage: sport.systemImage)
                     }
                 }
+                // Shorter on the watch, where the back button leaves "Voice Call-outs" too little room.
+                #if os(watchOS)
+                .navigationTitle("Call-outs")
+                #else
                 .navigationTitle("Voice Call-outs")
+                #endif
             }
         }
     }

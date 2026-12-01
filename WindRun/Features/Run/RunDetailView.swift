@@ -664,11 +664,17 @@ struct ExpandChartButton: View {
     let expand: () -> Void
 
     var body: some View {
-        Button("Open \(title.lowercased()) chart full screen", systemImage: "arrow.up.left.and.arrow.down.right", action: expand)
-            .labelStyle(.iconOnly)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .buttonStyle(.plain)
+        Button(action: expand) {
+            Label("Open \(title.lowercased()) chart full screen", systemImage: "arrow.up.left.and.arrow.down.right")
+                .labelStyle(.iconOnly)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                // A 44 pt target around the small icon, without moving the card's header.
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+                .padding(-14)
+        }
+        .buttonStyle(.plain)
     }
 }
 

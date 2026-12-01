@@ -145,13 +145,22 @@ enum SettingsPage: String, Hashable, CaseIterable {
 /// A row on the top Settings page: just the group's name, so the list reads at a glance.
 struct SettingsGroupLabel: View {
     let page: SettingsPage
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        Label {
+        // At accessibility sizes the icon goes, as on the Workout page, and the name stays on one line,
+        // shrinking if it must, so "Personalization" isn't broken mid-word on a small phone.
+        if dynamicTypeSize.isAccessibilitySize {
             Text(page.title)
-        } icon: {
-            Image(systemName: page.systemImage)
-                .foregroundStyle(.tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+        } else {
+            Label {
+                Text(page.title)
+            } icon: {
+                Image(systemName: page.systemImage)
+                    .foregroundStyle(.tint)
+            }
         }
     }
 }
@@ -182,7 +191,7 @@ struct SettingsPageLink: View {
 
     var body: some View {
         NavigationLink(value: page) {
-            Label(page.title, systemImage: page.systemImage)
+            SettingsGroupLabel(page: page)
         }
     }
 }
