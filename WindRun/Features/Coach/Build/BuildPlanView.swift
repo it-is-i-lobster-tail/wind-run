@@ -190,7 +190,10 @@ struct BuildPlanView: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text("Your timeline")
                 .font(.headline)
-            BuildTimelineChart(timeline: outlook, unit: unit, done: done, runThrough: state.weeks.filter(\.closed).map(\.number).max())
+            // A paused plan has no weeks ahead to draw yet, so the charts would be empty frames.
+            if !state.isPaused {
+                BuildTimelineChart(timeline: outlook, unit: unit, done: done, runThrough: state.weeks.filter(\.closed).map(\.number).max())
+            }
             if state.isPaused {
                 Text("While your plan is paused, the weeks ahead wait. They come back, starting gently, once you're cleared or ready.")
                     .font(.subheadline)
