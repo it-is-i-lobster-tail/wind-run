@@ -169,8 +169,9 @@ enum SpeedLadder {
         }
     }
 
-    /// The session for `kind` on `rung` (held at the top of the ladder), with paces from `paces`.
-    static func workout(_ kind: SpeedSessionKind, rung: Int, distance: SpeedDistance, paces: TrainingPaces, goalPace: Bool = false) -> SpeedWorkout {
+    /// The session for `kind` on `rung` (held at the top of the ladder), with paces from `paces`. With no paces yet
+    /// (before the week 1 speed trial), steps go by effort alone.
+    static func workout(_ kind: SpeedSessionKind, rung: Int, distance: SpeedDistance, paces: TrainingPaces?, goalPace: Bool = false) -> SpeedWorkout {
         let top = rungCount(kind, distance: distance) - 1
         let rung = rung.clamped(to: 0 ... max(0, top))
         let warmUp = SpeedStepGroup(repeats: 1, steps: [.time(.warmUp, warmUpSeconds, effort: "Easy")])
@@ -197,18 +198,18 @@ enum SpeedLadder {
         case .hills:
             return timed(nil, effort: "Hard but controlled, up a 5 to 10% hill")
         case .threshold:
-            return timed(paces.threshold, effort: "Comfortably hard: short phrases")
+            return timed(paces?.threshold, effort: "Comfortably hard: short phrases")
         case .vo2max:
-            return timed(paces.vo2max, effort: "Hard but steady: a few words")
+            return timed(paces?.vo2max, effort: "Hard but steady: a few words")
         case .tempo:
-            let main = SpeedStepGroup(repeats: 1, steps: [.time(.work, tempoMinutes[rung] * 60, pace: paces.threshold, effort: "Comfortably hard")])
+            let main = SpeedStepGroup(repeats: 1, steps: [.time(.work, tempoMinutes[rung] * 60, pace: paces?.threshold, effort: "Comfortably hard")])
             return SpeedWorkout(kind: kind, rung: rung, groups: [warmUp, main, coolDown])
         case .shortReps:
             let ladder = shortRepSets[rung]
             var groups = [warmUp]
             for set in 0 ..< ladder.sets {
                 groups.append(SpeedStepGroup(repeats: ladder.reps, steps: [
-                    .time(.work, 30, pace: paces.shortReps, effort: "Quick"),
+                    .time(.work, 30, pace: paces?.shortReps, effort: "Quick"),
                     .time(.recover, 30, effort: jog),
                 ]))
                 if set < ladder.sets - 1 {
@@ -219,18 +220,18 @@ enum SpeedLadder {
             return SpeedWorkout(kind: kind, rung: rung, groups: groups)
         case .racePace:
             let ladder = racePaceReps(distance)[rung]
-            let pace = goalPace ? paces.goal * 0.99 ... paces.goal * 1.01 : paces.racePace
-            // Recovery about a third of the rep's time, at least a minute.
-            let recover = max(60, (ladder.meters / 1_000 * paces.race / 3).rounded())
+            let pace = goalPace ? paces.map { $0.goal * 0.99 ... $0.goal * 1.01 } : paces?.racePace
+            // Recovery about a third of the rep's time, at least a minute. 6:00 per km stands in before there's a pace.
+            let recover = max(60, (ladder.meters / 1_000 * (paces?.race ?? 360) / 3).rounded())
             let main = SpeedStepGroup(repeats: ladder.repeats, steps: [
                 .distance(.work, ladder.meters, pace: pace, effort: "Race effort, even"),
                 .time(.recover, recover, effort: jog),
             ])
             return SpeedWorkout(kind: kind, rung: rung, groups: [warmUp, main, coolDown])
         case .marathonPace:
-            let pace = goalPace ? paces.goal * 0.99 ... paces.goal * 1.01 : paces.racePace
+            let pace = goalPace ? paces.map { $0.goal * 0.99 ... $0.goal * 1.01 } : paces?.racePace
             return SpeedWorkout(kind: kind, rung: rung, groups: [
-                SpeedStepGroup(repeats: 1, steps: [.distance(.steady, 8_000, pace: paces.easy, effort: "Easy")]),
+                SpeedStepGroup(repeats: 1, steps: [.distance(.steady, 8_000, pace: paces?.easy, effort: "Easy")]),
                 SpeedStepGroup(repeats: 1, steps: [.distance(.work, marathonPaceKilometers[rung] * 1_000, pace: pace, effort: "Marathon pace")]),
             ])
         case .test:
@@ -239,11 +240,11 @@ enum SpeedLadder {
             return trial(meters: distance.benchmarkMeters, kind: .benchmark, rung: rung)
         case .race:
             return SpeedWorkout(kind: kind, rung: 0, groups: [
-                SpeedStepGroup(repeats: 1, steps: [.distance(.work, distance.meters, pace: paces.racePace, effort: "Even, start at plan pace")]),
+                SpeedStepGroup(repeats: 1, steps: [.distance(.work, distance.meters, pace: paces?.racePace, effort: "Even, start at plan pace")]),
             ])
         case .easy, .long:
             return SpeedWorkout(kind: kind, rung: 0, groups: [
-                SpeedStepGroup(repeats: 1, steps: [.time(.steady, 30 * 60, pace: paces.easy, effort: "Easy: full sentences")]),
+                SpeedStepGroup(repeats: 1, steps: [.time(.steady, 30 * 60, pace: paces?.easy, effort: "Easy: full sentences")]),
             ])
         }
     }
@@ -255,5 +256,38 @@ enum SpeedLadder {
             SpeedStepGroup(repeats: 1, steps: [.distance(.work, meters, effort: "Your best even effort. Start steady.")]),
             SpeedStepGroup(repeats: 1, steps: [.time(.coolDown, coolDownSeconds, effort: "Easy")]),
         ])
+    }
+}
+
+extension SpeedWorkout {
+    /// The pace of the first step at work, which the workout's target pace follows.
+    var mainPace: ClosedRange<Double>? {
+        groups.lazy.flatMap(\.steps).first { $0.kind == .work && $0.pace != nil }?.pace
+    }
+
+    /// The same text for the same session on every device and launch, so its steps are only rebuilt when they
+    /// change: the kind, the rung and each step's goal and pace to the whole second.
+    var signature: String {
+        let steps = groups.map { group in
+            "\(group.repeats)x[" + group.steps.map { step in
+                let goal = step.seconds.map { "t\(Int($0.rounded()))" } ?? step.meters.map { "m\(Int($0.rounded()))" } ?? "open"
+                let pace = step.pace.map { "\(Int($0.lowerBound.rounded()))-\(Int($0.upperBound.rounded()))" } ?? "-"
+                return "\(step.kind.rawValue):\(goal):\(pace)"
+            }.joined(separator: ",") + "]"
+        }
+        return "speed-\(kind.rawValue)-\(rung)-" + steps.joined(separator: ";")
+    }
+}
+
+extension SpeedStep.Kind {
+    /// The step kind a workout's step is saved as. An easy stretch counts as the warm-up when it opens the session.
+    func intervalKind(first: Bool) -> IntervalStepKind {
+        switch self {
+        case .warmUp: .warmup
+        case .work: .work
+        case .recover: .recovery
+        case .coolDown: .cooldown
+        case .steady: first ? .warmup : .recovery
+        }
     }
 }
