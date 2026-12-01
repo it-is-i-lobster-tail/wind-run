@@ -312,7 +312,8 @@ enum BuildProjection {
                     title: title,
                     detail: speedWorkout?.kind.why ?? practice?.summary ?? "",
                     notes: "",
-                    meters: session.target.meters,
+                    // A speed session runs as long as its steps take, even when the week's share left is less.
+                    meters: max(session.target.meters, speedWorkout.map { $0.estimatedMeters(easyPace: speed?.paces.map { ($0.easy.lowerBound + $0.easy.upperBound) / 2 } ?? 390) } ?? 0),
                     seconds: nil,
                     pace: pace,
                     effort: nil,

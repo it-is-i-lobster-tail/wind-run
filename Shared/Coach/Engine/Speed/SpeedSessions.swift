@@ -260,6 +260,19 @@ enum SpeedLadder {
 }
 
 extension SpeedWorkout {
+    /// About how far the whole session runs: distance steps as they are, timed steps at their pace, or at
+    /// `easyPace` (seconds per km) when they have none.
+    func estimatedMeters(easyPace: Double) -> Double {
+        groups.reduce(0) { total, group in
+            total + Double(group.repeats) * group.steps.reduce(0) { sum, step in
+                if let meters = step.meters { return sum + meters }
+                guard let seconds = step.seconds else { return sum }
+                let pace = step.pace.map { ($0.lowerBound + $0.upperBound) / 2 } ?? easyPace
+                return sum + seconds / max(pace, 1) * 1_000
+            }
+        }
+    }
+
     /// The pace of the first step at work, which the workout's target pace follows.
     var mainPace: ClosedRange<Double>? {
         groups.lazy.flatMap(\.steps).first { $0.kind == .work && $0.pace != nil }?.pace

@@ -154,7 +154,7 @@ struct RunnerProfileSheet: View {
                     }
                 }
             }
-            .navigationTitle("Compare with Runners Like You")
+            .navigationTitle("Runners Like You")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

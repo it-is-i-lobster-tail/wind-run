@@ -167,7 +167,7 @@ struct SpeedSetupView: View {
                 if let line = model.estimateLine { Text(line) }
                 Text(model.hasRaceDate
                     ? "The plan tapers before race day."
-                    : "No race date: one 8-week block that ends with a time trial.")
+                    : "No race date: the plan runs one 8-week block at a time, each ending with a time trial.")
             }
         }
     }
