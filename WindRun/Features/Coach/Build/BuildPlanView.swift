@@ -28,6 +28,9 @@ struct BuildPlanView: View {
                             sheet = .recovery(report.id)
                         })
                     }
+                    if let speed = state.settings.speed {
+                        SpeedPlanHeader(speed: speed)
+                    }
                     countdown(state)
                     thisWeek(state)
                     timeline(state)
@@ -76,7 +79,7 @@ struct BuildPlanView: View {
     private func countdown(_ state: BuildPlanState) -> some View {
         let calendar = Calendar.current
         let days = calendar.wholeDays(from: .now, to: state.goalDate)
-        let name = state.settings.goal.event.yourName
+        let name = state.settings.speed.map { $0.hasRaceDate ? "your race" : "your time trial" } ?? state.settings.goal.event.yourName
         let headline = switch days {
         case 2...: "\(days) days to \(name)"
         case 1: "\(name.capitalizedFirst) is tomorrow"
