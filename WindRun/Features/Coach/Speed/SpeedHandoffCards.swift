@@ -45,7 +45,7 @@ struct SpeedHandoffCards: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text("Building to a \(name) is taking longer")
                 .font(.headline)
-            Text("Your long runs reached \(unit.weekly(long.done)) of the \(unit.weekly(long.planned)) planned so far. Progress stays the same, we'll just focus on building distance toward your \(name).")
+            Text("Your long runs reached \(unit.weekly(long.done)) of the \(unit.weekly(long.planned)) planned so far. Progress stays the same. We'll just focus on building distance toward your \(name).")
                 .foregroundStyle(.secondary)
             Button {
                 Trace.tap("Coach plan", "Switch to the distance coach")
@@ -53,13 +53,13 @@ struct SpeedHandoffCards: View {
                     SpeedHandoff.switchToDistanceCoach(state, runs: runs, now: now, calendar: calendar)
                 }
             } label: {
-                HStack(spacing: 8) {
+                VStack(spacing: 2) {
                     Text("Switch to the distance coach")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     Text("Recommended")
                         .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(Color.onAccent.opacity(0.25)))
+                        .opacity(0.85)
                 }
                 .frame(maxWidth: .infinity)
             }
