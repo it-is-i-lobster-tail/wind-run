@@ -28,6 +28,7 @@ struct BuildPlanView: View {
                             sheet = .recovery(report.id)
                         })
                     }
+                    SpeedHandoffCards(state: state, runs: service.runs(for: state), unit: unit, perform: perform)
                     if let speed = state.settings.speed {
                         SpeedPlanHeader(speed: speed)
                     }
@@ -79,7 +80,8 @@ struct BuildPlanView: View {
     private func countdown(_ state: BuildPlanState) -> some View {
         let calendar = Calendar.current
         let days = calendar.wholeDays(from: .now, to: state.goalDate)
-        let name = state.settings.speed.map { $0.hasRaceDate ? "your race" : "your time trial" } ?? state.settings.goal.event.yourName
+        let name = state.settings.speed.map { $0.hasRaceDate ? "your race" : "your time trial" }
+            ?? (state.settings.hasDate ? state.settings.goal.event.yourName : "your distance check")
         let headline = switch days {
         case 2...: "\(days) days to \(name)"
         case 1: "\(name.capitalizedFirst) is tomorrow"

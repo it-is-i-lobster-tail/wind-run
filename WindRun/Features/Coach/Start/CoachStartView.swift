@@ -19,7 +19,8 @@ struct CoachStartView: View {
 
     /// Which setup is open.
     private enum Setup: Identifiable {
-        case distance(event: GoalEvent? = nil, date: Date? = nil)
+        /// `waiting` is a Speed goal the distance plan works up to ("Work up to it first").
+        case distance(event: GoalEvent? = nil, date: Date? = nil, waiting: SpeedGoal? = nil)
         case speed
 
         var id: String {
@@ -97,18 +98,20 @@ struct CoachStartView: View {
             }
         }) { setup in
             switch setup {
-            case .distance(let event, let date):
-                BuildSetupView(saved: BuildAnswerStore(context: modelContext).load(), unit: unit, event: event, goalDate: date) { settings, answers in
-                    Trace.log(.coach, "Plan set up")
+            case .distance(let event, let date, let waiting):
+                BuildSetupView(saved: BuildAnswerStore(context: modelContext).load(), unit: unit, event: event, goalDate: date, noDate: waiting != nil && date == nil) { settings, answers in
+                    Trace.log(.coach, "Plan set up", ["waitingSpeedGoal": waiting != nil])
                     BuildAnswerStore(context: modelContext).save(answers)
+                    var settings = settings
+                    settings.pendingSpeed = waiting
                     BuildService(context: modelContext).start(settings)
                 }
             case .speed:
                 SpeedSetupView(saved: BuildAnswerStore(context: modelContext).load(), unit: unit) { settings in
                     Trace.log(.coach, "Speed plan set up")
                     BuildService(context: modelContext).start(settings)
-                } onWorkUp: { distance, date in
-                    workUp = .distance(event: distance.goalEvent, date: date)
+                } onWorkUp: { goal, date in
+                    workUp = .distance(event: goal.distance.goalEvent, date: date, waiting: goal)
                 }
             }
         }
