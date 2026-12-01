@@ -152,6 +152,11 @@ struct BuildService {
         let context = context
         return perform(on: plan, now: now) { state, runs, now, calendar in
             var state = BuildEngine.refresh(state, runs: runs, now: now, calendar: calendar)
+            // A distance plan working up to a Speed goal goes back to the Speed coach once a run covers it.
+            if SpeedHandoff.handBackIfCovered(&state, runs: runs, now: now) {
+                Trace.log(.coach, "Plan handed back to the Speed coach", ["week": state.planCalendar.number(on: now, calendar: calendar)])
+                state = BuildEngine.refresh(state, runs: runs, now: now, calendar: calendar)
+            }
             // A Speed plan's finished time trial sets or raises its paces, then the week's sessions take them.
             let paces = state.settings.speed?.nowSeconds
             SpeedTrialReader.count(in: &state, context: context, calendar: calendar)
@@ -233,7 +238,7 @@ enum BuildProjection {
                 longRunSeconds: nil,
                 outcome: planned.outcomeName
             )
-            sync(planned, into: week, speed: state.settings.speed, in: context, calendar: calendar)
+            sync(planned, into: week, speed: state.settings.speed, hasDate: state.settings.hasDate, in: context, calendar: calendar)
         }
         for week in plan.weeks where !orders.contains(week.order) && !week.workouts.contains(where: \.isDone) {
             plan.removeWeek(week)
@@ -283,7 +288,7 @@ enum BuildProjection {
         }
     }
 
-    private static func sync(_ planned: BuildWeek, into week: CoachWeek, speed: SpeedGoal?, in context: ModelContext, calendar: Calendar) {
+    private static func sync(_ planned: BuildWeek, into week: CoachWeek, speed: SpeedGoal?, hasDate: Bool, in context: ModelContext, calendar: Calendar) {
         var ids = Set<UUID>()
         // A planned run with nothing left in the week for it is a rest day, so it isn't shown.
         let shown = planned.sessions.filter { !$0.status.isPlanned || $0.isToDo }
@@ -300,7 +305,8 @@ enum BuildProjection {
             } else {
                 syncSteps(practice, meters: session.target.meters, pace: pace, workout: workout, context: context)
             }
-            let title = speedWorkout?.kind.title ?? practice?.title ?? (session.kind == .event && speed != nil ? (speed?.hasRaceDate == true ? "Race" : "Time trial") : session.kind.name)
+            let eventTitle = speed.map { $0.hasRaceDate ? "Race" : "Time trial" } ?? (hasDate ? session.kind.name : "Distance check")
+            let title = speedWorkout?.kind.title ?? practice?.title ?? (session.kind == .event ? eventTitle : session.kind.name)
             workout.update(
                 kind: session.kind.rawValue,
                 dayOffset: dayOffset,

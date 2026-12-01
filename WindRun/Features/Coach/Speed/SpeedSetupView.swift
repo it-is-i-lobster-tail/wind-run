@@ -22,10 +22,10 @@ struct SpeedSetupView: View {
 
     /// The answers, to start a Speed plan.
     let onStart: (BuildSettings) -> Void
-    /// "Work up to it first": the distance coach for the same distance and race date.
-    let onWorkUp: (SpeedDistance, Date?) -> Void
+    /// "Work up to it first": the distance coach for the same distance and race date, with the goal waiting.
+    let onWorkUp: (SpeedGoal, Date?) -> Void
 
-    init(saved: SavedBuildAnswers?, unit: DistanceUnit, onStart: @escaping (BuildSettings) -> Void, onWorkUp: @escaping (SpeedDistance, Date?) -> Void) {
+    init(saved: SavedBuildAnswers?, unit: DistanceUnit, onStart: @escaping (BuildSettings) -> Void, onWorkUp: @escaping (SpeedGoal, Date?) -> Void) {
         _model = State(initialValue: SpeedSetupModel(saved: saved, unit: unit))
         self.onStart = onStart
         self.onWorkUp = onWorkUp
@@ -70,7 +70,9 @@ struct SpeedSetupView: View {
                 }
                 Button("Work up to it first") {
                     Trace.tap("Speed setup", "Distance alert: Work up to it first")
-                    onWorkUp(model.distance, model.hasRaceDate ? model.raceDate : nil)
+                    var goal = model.goal()
+                    goal.hasRaceDate = model.hasRaceDate
+                    onWorkUp(goal, model.hasRaceDate ? model.raceDate : nil)
                     dismiss()
                 }
                 Button("Pick another distance", role: .cancel) {

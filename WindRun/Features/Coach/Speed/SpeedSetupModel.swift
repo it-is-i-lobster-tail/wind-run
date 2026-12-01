@@ -198,9 +198,9 @@ final class SpeedSetupModel {
 
     var canStart: Bool { startProblem == nil }
 
-    /// The plan's settings, from the answers.
-    func settings() -> BuildSettings {
-        let goal = SpeedGoal(
+    /// The Speed goal, from the answers.
+    func goal() -> SpeedGoal {
+        var goal = SpeedGoal(
             distance: distance,
             targetSeconds: targetSeconds,
             nowSeconds: nowSeconds,
@@ -211,8 +211,14 @@ final class SpeedSetupModel {
             startsWithBenchmark: nowSeconds == nil,
             pacesRaisedAt: nowSeconds == nil ? nil : now
         )
-        return SpeedPlanSetup.settings(
-            goal: goal,
+        goal.startedUncovered = !isCovered
+        return goal
+    }
+
+    /// The plan's settings, from the answers.
+    func settings() -> BuildSettings {
+        SpeedPlanSetup.settings(
+            goal: goal(),
             raceDate: hasRaceDate ? raceDate : nil,
             currentWeeklyMeters: weeklyMeters,
             runDays: days.runDays,

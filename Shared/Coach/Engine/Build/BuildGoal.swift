@@ -151,8 +151,16 @@ struct BuildSettings: Codable, Hashable {
     var preferredLongDay: Weekday?
     /// Set for a Speed plan ("Go faster"): its distance, target and time now. Nil for a distance plan.
     var speed: SpeedGoal?
+    /// A Speed goal waiting while the distance coach builds up to its distance ("Work up to it first", or the
+    /// switch two weeks in). Once a run covers the distance, the plan goes back to the Speed coach with it.
+    var pendingSpeed: SpeedGoal?
+    /// False when the runner picked no event date: the plan is one 8-week block (the owner, 2026-11-30: race date
+    /// optional in both coaches). Nil in plans saved before, which all had a date.
+    var hasEventDate: Bool?
 
     var isSpeed: Bool { speed != nil }
+    /// True unless the runner picked no date.
+    var hasDate: Bool { hasEventDate ?? true }
 
     var longDay: Weekday {
         get {

@@ -28,6 +28,12 @@ struct SpeedGoal: Codable, Hashable {
     var pacesRaisedAt: Date?
     /// The time trials already counted, by session, so each counts once.
     var countedTrials: [UUID: TimeInterval] = [:]
+    /// True when the runner's longest run hadn't covered the distance when the plan started ("Go").
+    var startedUncovered: Bool?
+    /// The runner said "Keep going as I am" to the distance coach card, so it doesn't come back.
+    var declinedDistanceCoach: Bool?
+    /// When the distance coach handed the plan back, for a word about it on the plan screen.
+    var handedBackAt: Date?
 
     /// The paces the sessions use, nil until there's a time now.
     var paces: TrainingPaces? {
@@ -118,6 +124,11 @@ extension BuildEngine {
         let rungs = SpeedBlockPlanner.rungs(outline)[week.number] ?? [:]
         var wanted = outline.first { $0.number == week.number }?.quality ?? []
         wanted.removeAll { $0 == .race }
+        // No time yet, such as a plan handed back from the distance coach before its speed trial: a trial first.
+        let trialRun = state.weeks.contains { $0.sessions.contains { $0.speedKind == .benchmark && $0.status.runID != nil } }
+        if speed.nowSeconds == nil, !trialRun || week.sessions.contains(where: { $0.speedKind == .benchmark }) {
+            wanted = [.benchmark]
+        }
         if week.kind == .goal || week.kind == .paused || week.kind == .recovery || !state.openInjuries.isEmpty {
             wanted = []
         }
