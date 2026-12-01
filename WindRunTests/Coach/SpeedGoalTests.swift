@@ -99,11 +99,11 @@ struct SpeedGoalTests {
         var goal = Self.goal(now: nil)
         let id = UUID()
         goal.count(trial: .benchmark, sessionID: id, seconds: 52 * 60, meters: 10_000, on: Self.now, calendar: Self.calendar)
-        #expect(goal.nowSeconds == 52 * 60)
+        #expect(abs((goal.nowSeconds ?? 0) - 52 * 60) < 1e-6)
         #expect(goal.paces != nil)
         // Each trial counts once.
         goal.count(trial: .benchmark, sessionID: id, seconds: 40 * 60, meters: 10_000, on: Self.now, calendar: Self.calendar)
-        #expect(goal.nowSeconds == 52 * 60)
+        #expect(abs((goal.nowSeconds ?? 0) - 52 * 60) < 1e-6)
     }
 
     @Test func benchmarkAtAnotherDistanceIsCarried() {
