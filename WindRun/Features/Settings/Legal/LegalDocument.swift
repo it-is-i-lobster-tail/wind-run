@@ -98,7 +98,7 @@ extension LegalDocument {
 
     static let termsAndConditions = LegalDocument(
         title: "Terms and Conditions",
-        lastUpdated: "November 29, 2026",
+        lastUpdated: "December 1, 2026",
         sections: [
             Section(
                 heading: "Agreement",
@@ -135,6 +135,10 @@ extension LegalDocument {
             Section(
                 heading: "The Coach",
                 body: "Coach plans are general and built only from what you tell the app and from your runs. The coach does not know your health, and its plans may not suit you. You decide whether to run each workout, and you can ease off, skip or stop at any time. Reporting an injury in the app only changes your plan. It is not a substitute for medical care."
+            ),
+            Section(
+                heading: "Race Comparisons",
+                body: "When the coach compares a race time with other runners, it uses published race statistics: Compare Running Finish Times and The State of US Marathons 2025 from RunRepeat, and What's a Good 5K Time? by Brian Rock in Outside (2025). Those figures belong to their authors, and Wind Run is not affiliated with or endorsed by them. Settings › FAQ links to each source. Comparisons are rough estimates for motivation, not rankings or official results."
             ),
             Section(
                 heading: "No Guarantees",
