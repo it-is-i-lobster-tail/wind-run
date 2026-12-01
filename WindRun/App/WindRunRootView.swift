@@ -20,6 +20,7 @@ private enum AppTab: String, Hashable {
         if ProgressDemo.isRequested { return ProgressDemo.testsSearch ? .run : .history }
         if SettingsDemo.page != nil { return .settings }
         if WorkoutsDemo.page != nil { return .workout }
+        if CoachDemo.page != nil { return .coach }
         #endif
         return .run
     }

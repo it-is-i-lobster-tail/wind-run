@@ -16,6 +16,9 @@ struct SpeedSetupView: View {
     @State private var model: SpeedSetupModel
     @State private var confirmsDiscard = false
     @State private var asksAboutDistance = false
+    #if DEBUG
+    @State private var demoSheet: String?
+    #endif
 
     /// The answers, to start a Speed plan.
     let onStart: (BuildSettings) -> Void
@@ -76,7 +79,24 @@ struct SpeedSetupView: View {
             } message: {
                 Text(distanceAlertMessage)
             }
+            #if DEBUG
+            .sheet(item: Binding(get: { demoSheet.map(DemoSheet.init(id:)) }, set: { demoSheet = $0?.id })) { sheet in
+                if sheet.id == "sources" {
+                    FinisherSourcesView()
+                } else {
+                    RunnerProfileSheet(profile: .constant(RunnerProfile.load()))
+                }
+            }
+            #endif
             .task {
+                #if DEBUG
+                if CoachDemo.page == "compare" || CoachDemo.page == "sources" {
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(800))
+                        demoSheet = CoachDemo.page
+                    }
+                }
+                #endif
                 let history = await SpeedHistoryReader.read(in: modelContext)
                 let runs = await RecentRunsReader.recentRuns(in: modelContext)
                 model.fill(history: history, recent: runs)
@@ -254,6 +274,12 @@ struct DurationRow: View {
         }
     }
 }
+
+#if DEBUG
+private struct DemoSheet: Identifiable {
+    let id: String
+}
+#endif
 
 #Preview("Speed setup") {
     SpeedSetupView(saved: nil, unit: .kilometers, onStart: { _ in }, onWorkUp: { _, _ in })

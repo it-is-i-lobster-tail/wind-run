@@ -56,6 +56,9 @@ struct CoachHomeView: View {
             }
             .navigationTitle("Coach")
             .traceScreen("Coach")
+            #if DEBUG
+            .task { CoachDemo.startSpeedPlan(in: modelContext) }
+            #endif
             .confirmationDialog("Set up a new plan?", isPresented: $confirmsSetUpAgain, titleVisibility: .visible) {
                 Button("Set up a new plan") {
                     Trace.tap("Coach", "Set up a new plan?: Set up")
