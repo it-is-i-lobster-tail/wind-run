@@ -16,8 +16,8 @@ struct BuildSetupView: View {
     @State private var confirmsDiscard = false
     let onStart: (BuildSettings, SavedBuildAnswers) -> Void
 
-    init(saved: SavedBuildAnswers?, unit: DistanceUnit, event: GoalEvent? = nil, goalDate: Date? = nil, onStart: @escaping (BuildSettings, SavedBuildAnswers) -> Void) {
-        _model = State(initialValue: BuildSetupModel(saved: saved, unit: unit, event: event, goalDate: goalDate))
+    init(saved: SavedBuildAnswers?, unit: DistanceUnit, event: GoalEvent? = nil, goalDate: Date? = nil, noDate: Bool = false, onStart: @escaping (BuildSettings, SavedBuildAnswers) -> Void) {
+        _model = State(initialValue: BuildSetupModel(saved: saved, unit: unit, event: event, goalDate: goalDate, noDate: noDate))
         self.onStart = onStart
     }
 
@@ -113,11 +113,15 @@ struct BuildSetupView: View {
                 LabeledContent("Distance", value: unit.weekly(model.settings.goal.meters))
             }
             NumberRow(title: "Event climb", value: $model.eventClimb, unit: model.climbSymbol, whole: true, maxDigits: BuildSetupModel.eventClimbDigits)
-            DatePicker("Goal date", selection: $model.goalDate, in: model.goalDateRange, displayedComponents: .date)
+            Toggle("I have an event date", isOn: $model.hasDate)
+            if model.hasDate {
+                DatePicker("Goal date", selection: $model.goalDate, in: model.goalDateRange, displayedComponents: .date)
+            }
         } header: {
             Text("Where you're going")
         } footer: {
-            Text(model.event == .custom && model.settings.goal.meters <= 0 ? "Enter your event's distance. Leave climb at 0 for a flat race." : "Leave climb at 0 for a flat race.")
+            Text((model.event == .custom && model.settings.goal.meters <= 0 ? "Enter your event's distance. Leave climb at 0 for a flat race." : "Leave climb at 0 for a flat race.")
+                + (model.hasDate ? "" : " No date: one 8-week block that builds toward it, ending with a distance check on its last day."))
         }
     }
 

@@ -163,7 +163,7 @@ extension FAQ {
                 question: "How do I set up a plan?",
                 answer: [
                     "Open the Coach tab and pick Go further to build your weekly distance, or Go faster to run a race distance faster. One plan runs at a time.",
-                    "Go further's setup is one form: your event, its date, the days you run and your usual long day. Your weekly distance and climb right now are filled in from the last 4 weeks of runs, including ones other apps saved to Apple Health, and you can change them.",
+                    "Go further's setup is one form: your event, its date, the days you run and your usual long day. The date is optional: without one, the plan is one 8-week block. Your weekly distance and climb right now are filled in from the last 4 weeks of runs, including ones other apps saved to Apple Health, and you can change them.",
                     "A timeline under the form shows when you'd reach your peak week, at 10% a week and at 5% a week, and redraws as you change anything.",
                     "If even 10% a week can't get you there, the plan still starts. It says your goal is ambitious and that you may need to walk some of your event.",
                     "Once the plan starts, only runs recorded with Wind Run count toward each week.",
@@ -200,6 +200,7 @@ extension FAQ {
                     "Pick Go faster on the Coach tab. Choose a 5K, 10K, half or marathon and a target time. Your time now is filled in from your best runs over the last 6 months. With none at that distance, week 1 starts with a speed trial that sets your paces.",
                     "Go faster keeps your weekly distance about where it is and adds speed sessions: threshold, VO2max, hills, short reps and race pace, one a week on 3 run days and two from the second block on 4 or more. Paces come from your time now, never from your target.",
                     "Plans run in 8-week blocks. Week 4 is easy, and week 8 is easy and ends with a time trial that moves your paces up. With no race date, the plan is one block.",
+                    "Haven't run the distance yet? Pick Work up to it first and Go further builds you up to it, then hands the plan back to Go faster once a run covers it. If you pick Go and your long runs fall short two weeks in, the plan offers the same switch. Either way your weeks, target and race day stay.",
                     "Go further doesn't add speed sessions: building distance and getting faster each get their own coach. Not feeling it today? Change workout turns that day's session into an easy run, or back again.",
                 ]
             ),
