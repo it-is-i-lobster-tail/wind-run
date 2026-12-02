@@ -242,7 +242,18 @@ struct DurationRow: View {
     @Binding var seconds: TimeInterval
     let distance: SpeedDistance
 
-    @State private var isOpen = false
+    @State private var isOpen: Bool
+
+    init(title: String, seconds: Binding<TimeInterval>, distance: SpeedDistance) {
+        self.title = title
+        _seconds = seconds
+        self.distance = distance
+        #if DEBUG
+        _isOpen = State(initialValue: title == "Target" && CoachDemo.page == "speedWheels")
+        #else
+        _isOpen = State(initialValue: false)
+        #endif
+    }
 
     /// A half or marathon (or any time past an hour) gets an hours wheel; a 5K or 10K counts minutes past 59.
     private var showsHours: Bool { distance == .halfMarathon || distance == .marathon || seconds >= 3_600 }
