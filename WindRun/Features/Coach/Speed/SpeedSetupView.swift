@@ -255,8 +255,9 @@ struct DurationRow: View {
         #endif
     }
 
-    /// A half or marathon (or any time past an hour) gets an hours wheel; a 5K or 10K counts minutes past 59.
-    private var showsHours: Bool { distance == .halfMarathon || distance == .marathon || seconds >= 3_600 }
+    /// A half or marathon gets an hours wheel. A 5K or 10K counts minutes past 59 instead, so the wheels
+    /// don't change shape as the time crosses an hour.
+    private var showsHours: Bool { distance == .halfMarathon || distance == .marathon }
 
     /// "53:35" or "1:52:10".
     static func text(for seconds: TimeInterval) -> String {
