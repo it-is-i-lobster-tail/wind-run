@@ -235,44 +235,48 @@ struct SpeedSetupView: View {
     }
 }
 
-/// A race time the runner picks: hours (for a half or marathon), minutes and seconds, as wheels in a menu.
+/// A race time the runner picks. Tapping the row opens wheels under it, like the Timed Run page:
+/// minutes and seconds side by side, with hours too for a half or marathon.
 struct DurationRow: View {
     let title: String
     @Binding var seconds: TimeInterval
     let distance: SpeedDistance
 
+    @State private var isOpen = false
+
+    /// A half or marathon (or any time past an hour) gets an hours wheel; a 5K or 10K counts minutes past 59.
     private var showsHours: Bool { distance == .halfMarathon || distance == .marathon || seconds >= 3_600 }
 
-    private var parts: (h: Int, m: Int, s: Int) {
+    /// "53:35" or "1:52:10".
+    static func text(for seconds: TimeInterval) -> String {
         let total = max(0, Int(seconds.rounded()))
-        return showsHours ? (total / 3_600, total % 3_600 / 60, total % 60) : (0, total / 60, total % 60)
-    }
-
-    private func set(h: Int? = nil, m: Int? = nil, s: Int? = nil) {
-        let p = parts
-        seconds = TimeInterval((h ?? p.h) * 3_600 + (m ?? p.m) * 60 + (s ?? p.s))
+        let h = total / 3_600, m = total % 3_600 / 60, s = total % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 
     var body: some View {
-        LabeledContent(title) {
-            HStack(spacing: 2) {
-                if showsHours {
-                    Picker("Hours", selection: Binding(get: { parts.h }, set: { set(h: $0) })) {
-                        ForEach(0 ..< 8, id: \.self) { Text("\($0)").tag($0) }
-                    }
-                    Text(":")
-                }
-                Picker("Minutes", selection: Binding(get: { parts.m }, set: { set(m: $0) })) {
-                    ForEach(0 ..< (showsHours ? 60 : 180), id: \.self) { Text(showsHours ? String(format: "%02d", $0) : "\($0)").tag($0) }
-                }
-                Text(":")
-                Picker("Seconds", selection: Binding(get: { parts.s }, set: { set(s: $0) })) {
-                    ForEach(0 ..< 60, id: \.self) { Text(String(format: "%02d", $0)).tag($0) }
-                }
+        Button {
+            Trace.tap("Speed setup", "\(title) time", ["open": !isOpen])
+            withAnimation(.snappy) { isOpen.toggle() }
+        } label: {
+            LabeledContent(title) {
+                Text(Self.text(for: seconds))
+                    .monospacedDigit()
+                    .foregroundStyle(isOpen ? Color.accentColor : Color.primary)
+                    .contentTransition(.numericText())
             }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .monospacedDigit()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(Self.text(for: seconds))
+        .accessibilityHint(isOpen ? "Hides the time wheels" : "Shows wheels to change the time")
+        if isOpen {
+            DurationWheels(
+                seconds: Binding(get: { seconds }, set: { seconds = $0 ?? 0 }),
+                showsHours: showsHours,
+                maxHours: 9,
+                maxMinutes: 179
+            )
         }
     }
 }

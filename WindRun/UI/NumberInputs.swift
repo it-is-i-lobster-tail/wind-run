@@ -12,9 +12,12 @@ struct DurationWheels: View {
     var showsSeconds = true
     /// The most the hours wheel offers.
     var maxHours = 9
+    /// The most the minutes wheel offers when there's no hours wheel, so a 70-minute 10K still fits.
+    var maxMinutes = 59
 
     private var parts: (hours: Int, minutes: Int, seconds: Int) {
-        Self.wheelValues(for: seconds)
+        let parts = Self.wheelValues(for: seconds)
+        return showsHours ? parts : (0, parts.hours * 60 + parts.minutes, parts.seconds)
     }
 
     /// The wheels' hours, minutes and seconds for a time, to the nearest second. No time is all zeros.
@@ -35,7 +38,8 @@ struct DurationWheels: View {
                 // A longer time than the wheel goes to shows at its end rather than blank.
                 wheel(0...maxHours, value: min(parts.hours, maxHours), label: "h", spoken: "hour", name: "Hours") { set(hours: $0) }
             }
-            wheel(0...59, value: parts.minutes, label: "min", spoken: "minute", name: "Minutes") { set(minutes: $0) }
+            let lastMinute = showsHours ? 59 : max(59, maxMinutes)
+            wheel(0...lastMinute, value: min(parts.minutes, lastMinute), label: "min", spoken: "minute", name: "Minutes") { set(minutes: $0) }
             if showsSeconds {
                 wheel(0...59, value: parts.seconds, label: "s", spoken: "second", name: "Seconds") { set(seconds: $0) }
             }
