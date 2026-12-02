@@ -39,6 +39,5 @@ struct DurationWheelsTests {
         #expect(DurationRow.text(for: 4_200) == "1:10:00")
         #expect(DurationRow.text(for: 6_730.4) == "1:52:10")
         #expect(DurationRow.text(for: 0) == "0:00")
-        #expect(DurationRow.text(for: 3_730, showsHours: false) == "62:10")
     }
 }

@@ -156,7 +156,7 @@ struct SpeedSetupView: View {
                 ForEach(SpeedDistance.allCases, id: \.self) { Text($0.name).tag($0) }
             }
             .pickerStyle(.segmented)
-            DurationRow(title: "Target", seconds: $model.targetSeconds, distance: model.distance)
+            DurationRow(title: "Target", seconds: $model.targetSeconds)
             Toggle("I have a race date", isOn: $model.hasRaceDate)
             if model.hasRaceDate {
                 DatePicker("Race day", selection: $model.raceDate, in: model.raceDateRange, displayedComponents: .date)
@@ -181,7 +181,7 @@ struct SpeedSetupView: View {
                 set: { model.useSpeedTrial($0) }
             ))
             if let now = model.nowSeconds {
-                DurationRow(title: "Your time now", seconds: Binding(get: { now }, set: { model.nowSeconds = $0 }), distance: model.distance)
+                DurationRow(title: "Your time now", seconds: Binding(get: { now }, set: { model.nowSeconds = $0 }))
             }
             LabeledContent("Weekly mileage", value: model.weeklyMeters > 0 ? model.unit.weekly(model.weeklyMeters) : "From your runs")
         } header: {
@@ -236,18 +236,15 @@ struct SpeedSetupView: View {
 }
 
 /// A race time the runner picks. Tapping the row opens wheels under it, like the Timed Run page:
-/// minutes and seconds side by side, with hours too for a half or marathon.
+/// hours, minutes and seconds side by side for every distance.
 struct DurationRow: View {
     let title: String
     @Binding var seconds: TimeInterval
-    let distance: SpeedDistance
-
     @State private var isOpen: Bool
 
-    init(title: String, seconds: Binding<TimeInterval>, distance: SpeedDistance) {
+    init(title: String, seconds: Binding<TimeInterval>) {
         self.title = title
         _seconds = seconds
-        self.distance = distance
         #if DEBUG
         _isOpen = State(initialValue: title == "Target" && CoachDemo.page == "speedWheels")
         #else
@@ -255,15 +252,10 @@ struct DurationRow: View {
         #endif
     }
 
-    /// A half or marathon gets an hours wheel. A 5K or 10K counts minutes past 59 instead, so the wheels
-    /// don't change shape as the time crosses an hour.
-    private var showsHours: Bool { distance == .halfMarathon || distance == .marathon }
-
-    /// "53:35" or "1:52:10". Without an hours wheel, "62:10", to match the wheels.
-    static func text(for seconds: TimeInterval, showsHours: Bool = true) -> String {
+    /// "53:35" or "1:52:10".
+    static func text(for seconds: TimeInterval) -> String {
         let total = max(0, Int(seconds.rounded()))
-        let h = showsHours ? total / 3_600 : 0
-        let m = (total - h * 3_600) / 60, s = total % 60
+        let h = total / 3_600, m = total % 3_600 / 60, s = total % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 
@@ -273,7 +265,7 @@ struct DurationRow: View {
             withAnimation(.snappy) { isOpen.toggle() }
         } label: {
             LabeledContent(title) {
-                Text(Self.text(for: seconds, showsHours: showsHours))
+                Text(Self.text(for: seconds))
                     .monospacedDigit()
                     .foregroundStyle(isOpen ? Color.accentColor : Color.primary)
                     .contentTransition(.numericText())
@@ -281,14 +273,12 @@ struct DurationRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityValue(Self.text(for: seconds, showsHours: showsHours))
+        .accessibilityValue(Self.text(for: seconds))
         .accessibilityHint(isOpen ? "Hides the time wheels" : "Shows wheels to change the time")
         if isOpen {
             DurationWheels(
                 seconds: Binding(get: { seconds }, set: { seconds = $0 ?? 0 }),
-                showsHours: showsHours,
-                maxHours: 9,
-                maxMinutes: 179
+                maxHours: 10
             )
         }
     }
