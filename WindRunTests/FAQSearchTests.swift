@@ -107,3 +107,10 @@ struct FAQSearchTests {
         #expect(FAQ.entries(for: questions).map(\.question) == Array(questions.prefix(2)))
     }
 }
+
+extension FAQSearchTests {
+    @Test("One word no question has finds nothing, rather than a guess")
+    func oneUnknownWordFindsNothing() async {
+        #expect(await FAQSearch.shared.questions(for: "zzqx").isEmpty)
+    }
+}
