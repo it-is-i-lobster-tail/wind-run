@@ -11,70 +11,147 @@ struct SettingsView: View {
     /// Trace logging's switch, kept by `TraceFiles`, so the row shows it's on.
     @AppStorage(Trace.storageKey) private var traceIsOn = false
 
-    @State private var path: [SettingsPage]
+    @State private var path: NavigationPath
+    @State private var query: String
+    @State private var found: Found?
+
+    /// A search's matching settings, and its FAQ questions once that slower search is done.
+    private struct Found {
+        let query: String
+        let settings: [Setting]
+        var questions: [String]?
+    }
+
+    private var searchText: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     init() {
         #if DEBUG
-        _path = State(initialValue: SettingsDemo.path)
+        _path = State(initialValue: NavigationPath(SettingsDemo.path))
+        _query = State(initialValue: SettingsDemo.search ?? "")
         #else
-        _path = State(initialValue: [])
+        _path = State(initialValue: NavigationPath())
+        _query = State(initialValue: "")
         #endif
     }
 
     var body: some View {
         NavigationStack(path: $path) {
             Form {
-                Section {
-                    NavigationLink(value: SettingsPage.personalization) {
-                        SettingsGroupLabel(page: .personalization)
-                    }
-                    NavigationLink(value: SettingsPage.healthAndMotion) {
-                        SettingsGroupLabel(page: .healthAndMotion)
-                    }
-                    NavigationLink(value: SettingsPage.appearance) {
-                        SettingsGroupLabel(page: .appearance)
-                    }
-                    NavigationLink(value: SettingsPage.yourData) {
-                        SettingsGroupLabel(page: .yourData)
-                    }
+                if searchText.isEmpty {
+                    groups
+                } else if let found {
+                    results(found)
                 }
-
-                Section {
-                    NavigationLink(value: SettingsPage.faq) {
-                        SettingsGroupLabel(page: .faq)
-                    }
-                    NavigationLink(value: SettingsPage.legal) {
-                        SettingsGroupLabel(page: .legal)
-                    }
+            }
+            .overlay {
+                if let found, found.query == searchText, found.settings.isEmpty, found.questions?.isEmpty == true {
+                    ContentUnavailableView.search(text: searchText)
                 }
-
-                Section {
-                    NavigationLink(value: SettingsPage.developerTool) {
-                        // It stays on across launches, so a runner who turned it on for a report can see it is.
-                        LabeledContent {
-                            if traceIsOn {
-                                Text("Trace On")
-                            }
-                        } label: {
-                            SettingsGroupLabel(page: .developerTool)
-                        }
-                    }
-                }
-
-                Section {
-                    LabeledContent("Version", value: AppVersion.current)
-                        .textSelection(.enabled)
-                } header: {
-                    Text("About")
-                }
+            }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Settings and FAQ")
+            .task(id: searchText) {
+                let text = searchText
+                guard !text.isEmpty else { found = nil; return }
+                do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+                let settings = await FAQSearch.shared.settings(for: text).compactMap(Setting.init(rawValue:))
+                guard !Task.isCancelled else { return }
+                found = Found(query: text, settings: settings)
+                let questions = await FAQSearch.shared.questions(for: text)
+                guard !Task.isCancelled else { return }
+                found?.questions = questions
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: SettingsPage.self) { page in
                 page.destination
             }
+            .navigationDestination(for: FAQ.Entry.self) { entry in
+                FAQView(opening: entry.question)
+            }
         }
         .traceScreen("Settings")
+    }
+
+    @ViewBuilder
+    private var groups: some View {
+        Section {
+            NavigationLink(value: SettingsPage.personalization) {
+                SettingsGroupLabel(page: .personalization)
+            }
+            NavigationLink(value: SettingsPage.healthAndMotion) {
+                SettingsGroupLabel(page: .healthAndMotion)
+            }
+            NavigationLink(value: SettingsPage.appearance) {
+                SettingsGroupLabel(page: .appearance)
+            }
+            NavigationLink(value: SettingsPage.yourData) {
+                SettingsGroupLabel(page: .yourData)
+            }
+        }
+
+        Section {
+            NavigationLink(value: SettingsPage.faq) {
+                SettingsGroupLabel(page: .faq)
+            }
+            NavigationLink(value: SettingsPage.legal) {
+                SettingsGroupLabel(page: .legal)
+            }
+        }
+
+        Section {
+            NavigationLink(value: SettingsPage.developerTool) {
+                // It stays on across launches, so a runner who turned it on for a report can see it is.
+                LabeledContent {
+                    if traceIsOn {
+                        Text("Trace On")
+                    }
+                } label: {
+                    SettingsGroupLabel(page: .developerTool)
+                }
+            }
+        }
+
+        Section {
+            LabeledContent("Version", value: AppVersion.current)
+                .textSelection(.enabled)
+        } header: {
+            Text("About")
+        }
+    }
+
+    /// Settings first, each under the pages it's on, then the FAQ questions that answer the search.
+    @ViewBuilder
+    private func results(_ found: Found) -> some View {
+        if !found.settings.isEmpty {
+            Section("Settings") {
+                ForEach(found.settings, id: \.self) { setting in
+                    NavigationLink(value: setting.destination) {
+                        Label {
+                            Text(setting.title)
+                            Text(setting.page.path)
+                        } icon: {
+                            Image(systemName: setting.systemImage)
+                                .foregroundStyle(.tint)
+                        }
+                    }
+                }
+            }
+        }
+
+        if found.questions?.isEmpty != true {
+            Section("FAQ") {
+                if let questions = found.questions {
+                    ForEach(FAQ.entries(for: questions), id: \.question) { entry in
+                        NavigationLink(value: entry) {
+                            Label(entry.question, systemImage: "questionmark.circle")
+                        }
+                    }
+                } else {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        }
     }
 }
 
@@ -92,7 +169,10 @@ enum SettingsPage: String, Hashable, CaseIterable {
     case termsAndConditions = "terms"
     case developerTool = "developer"
 
-    var title: LocalizedStringKey {
+    var title: LocalizedStringKey { LocalizedStringKey(name) }
+
+    /// The page's name, as its title and in search results' paths.
+    var name: String {
         switch self {
         case .personalization: "Personalization"
         case .healthAndMotion: "Health & Motion"

@@ -49,6 +49,12 @@ extension FAQ {
     /// Every question, in the order the page shows them.
     static var entries: [Entry] { topics.flatMap(\.entries) }
 
+    /// The entries for these questions, in the order given.
+    static func entries(for questions: [String]) -> [Entry] {
+        let byQuestion = Dictionary(entries.map { ($0.question, $0) }, uniquingKeysWith: { first, _ in first })
+        return questions.compactMap { byQuestion[$0] }
+    }
+
     static let topics: [Topic] = [
         Topic(title: "About Wind Run", entries: [
             Entry(
