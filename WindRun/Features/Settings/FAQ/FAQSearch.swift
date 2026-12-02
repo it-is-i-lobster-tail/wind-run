@@ -12,7 +12,8 @@ import NaturalLanguage
 /// A word counts when it is the question's word, starts it (the last word as soon as it has 2 letters, since it's
 /// still being typed), or, when nothing matches, is one typo away: "aut" finds auto-pause, "cadense" too. The
 /// local English lemma model lets "runs" match "run" and "paces" match "pace". Only when no question has every
-/// word does it try meaning, then the on-device model, which can only pick existing questions. Settings are found
+/// word does it try meaning, then, for a search of two words or more, the on-device model, which can only pick
+/// existing questions. Settings are found
 /// by the same word rules, never by meaning.
 actor FAQSearch {
     static let shared = FAQSearch()
@@ -59,6 +60,9 @@ actor FAQSearch {
         let related = semanticMatches(for: query, questions: questions)
         guard related.isEmpty, !Task.isCancelled else { return related }
 
+        // The model only reads questions. Given one word that no question has, such as "dark", it picks
+        // something anyway, so a single word stops here.
+        guard typed.count >= 2 else { return [] }
         let model = SystemLanguageModel.default
         guard model.availability == .available, model.supportsLocale(.current) else { return [] }
         let catalog = questions.enumerated().map { "\($0.offset) \($0.element)" }.joined(separator: "\n")
