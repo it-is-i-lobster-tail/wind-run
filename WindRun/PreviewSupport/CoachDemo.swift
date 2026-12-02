@@ -9,7 +9,7 @@ import SwiftData
 
 /// Opens the Coach tab on a screen, for simulator screenshots, which can't tap. Launch with `-coachDemo PAGE`:
 /// start (the two coach cards), speedSetup (Go faster setup), compare (setup with "Compare with runners like you"
-/// open), sources (setup with "About These Numbers" open) or speedPlan (a Go faster plan running; add
+/// open), speedWheels (setup with the Target wheels open), sources (setup with "About These Numbers" open) or speedPlan (a Go faster plan running; add
 /// `-seedSampleRuns` so it's in a store that isn't kept). Pass `-termsAcceptedVersion` with the current terms
 /// version so the terms don't come first. Debug builds only.
 enum CoachDemo {
@@ -20,7 +20,7 @@ enum CoachDemo {
     }
 
     /// Setup opens straight away on these.
-    static var opensSpeedSetup: Bool { ["speedSetup", "compare", "sources"].contains(page ?? "") }
+    static var opensSpeedSetup: Bool { ["speedSetup", "speedWheels", "compare", "sources"].contains(page ?? "") }
 
     /// A 10K plan from 52:18 toward 48:30 with no race date, for the plan screen.
     @MainActor

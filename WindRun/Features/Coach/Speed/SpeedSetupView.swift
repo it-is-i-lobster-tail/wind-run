@@ -156,7 +156,7 @@ struct SpeedSetupView: View {
                 ForEach(SpeedDistance.allCases, id: \.self) { Text($0.name).tag($0) }
             }
             .pickerStyle(.segmented)
-            DurationRow(title: "Target", seconds: $model.targetSeconds, distance: model.distance)
+            DurationRow(title: "Target", seconds: $model.targetSeconds)
             Toggle("I have a race date", isOn: $model.hasRaceDate)
             if model.hasRaceDate {
                 DatePicker("Race day", selection: $model.raceDate, in: model.raceDateRange, displayedComponents: .date)
@@ -181,7 +181,7 @@ struct SpeedSetupView: View {
                 set: { model.useSpeedTrial($0) }
             ))
             if let now = model.nowSeconds {
-                DurationRow(title: "Your time now", seconds: Binding(get: { now }, set: { model.nowSeconds = $0 }), distance: model.distance)
+                DurationRow(title: "Your time now", seconds: Binding(get: { now }, set: { model.nowSeconds = $0 }))
             }
             LabeledContent("Weekly mileage", value: model.weeklyMeters > 0 ? model.unit.weekly(model.weeklyMeters) : "From your runs")
         } header: {
@@ -235,44 +235,51 @@ struct SpeedSetupView: View {
     }
 }
 
-/// A race time the runner picks: hours (for a half or marathon), minutes and seconds, as wheels in a menu.
+/// A race time the runner picks. Tapping the row opens wheels under it, like the Timed Run page:
+/// hours, minutes and seconds side by side for every distance.
 struct DurationRow: View {
     let title: String
     @Binding var seconds: TimeInterval
-    let distance: SpeedDistance
+    @State private var isOpen: Bool
 
-    private var showsHours: Bool { distance == .halfMarathon || distance == .marathon || seconds >= 3_600 }
-
-    private var parts: (h: Int, m: Int, s: Int) {
-        let total = max(0, Int(seconds.rounded()))
-        return showsHours ? (total / 3_600, total % 3_600 / 60, total % 60) : (0, total / 60, total % 60)
+    init(title: String, seconds: Binding<TimeInterval>) {
+        self.title = title
+        _seconds = seconds
+        #if DEBUG
+        _isOpen = State(initialValue: title == "Target" && CoachDemo.page == "speedWheels")
+        #else
+        _isOpen = State(initialValue: false)
+        #endif
     }
 
-    private func set(h: Int? = nil, m: Int? = nil, s: Int? = nil) {
-        let p = parts
-        seconds = TimeInterval((h ?? p.h) * 3_600 + (m ?? p.m) * 60 + (s ?? p.s))
+    /// "53:35" or "1:52:10".
+    static func text(for seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds.rounded()))
+        let h = total / 3_600, m = total % 3_600 / 60, s = total % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 
     var body: some View {
-        LabeledContent(title) {
-            HStack(spacing: 2) {
-                if showsHours {
-                    Picker("Hours", selection: Binding(get: { parts.h }, set: { set(h: $0) })) {
-                        ForEach(0 ..< 8, id: \.self) { Text("\($0)").tag($0) }
-                    }
-                    Text(":")
-                }
-                Picker("Minutes", selection: Binding(get: { parts.m }, set: { set(m: $0) })) {
-                    ForEach(0 ..< (showsHours ? 60 : 180), id: \.self) { Text(showsHours ? String(format: "%02d", $0) : "\($0)").tag($0) }
-                }
-                Text(":")
-                Picker("Seconds", selection: Binding(get: { parts.s }, set: { set(s: $0) })) {
-                    ForEach(0 ..< 60, id: \.self) { Text(String(format: "%02d", $0)).tag($0) }
-                }
+        Button {
+            Trace.tap("Speed setup", "\(title) time", ["open": !isOpen])
+            withAnimation(.snappy) { isOpen.toggle() }
+        } label: {
+            LabeledContent(title) {
+                Text(Self.text(for: seconds))
+                    .monospacedDigit()
+                    .foregroundStyle(isOpen ? Color.accentColor : Color.primary)
+                    .contentTransition(.numericText())
             }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .monospacedDigit()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(Self.text(for: seconds))
+        .accessibilityHint(isOpen ? "Hides the time wheels" : "Shows wheels to change the time")
+        if isOpen {
+            DurationWheels(
+                seconds: Binding(get: { seconds }, set: { seconds = $0 ?? 0 }),
+                maxHours: 10
+            )
         }
     }
 }
