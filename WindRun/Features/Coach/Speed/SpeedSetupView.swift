@@ -259,10 +259,11 @@ struct DurationRow: View {
     /// don't change shape as the time crosses an hour.
     private var showsHours: Bool { distance == .halfMarathon || distance == .marathon }
 
-    /// "53:35" or "1:52:10".
-    static func text(for seconds: TimeInterval) -> String {
+    /// "53:35" or "1:52:10". Without an hours wheel, "62:10", to match the wheels.
+    static func text(for seconds: TimeInterval, showsHours: Bool = true) -> String {
         let total = max(0, Int(seconds.rounded()))
-        let h = total / 3_600, m = total % 3_600 / 60, s = total % 60
+        let h = showsHours ? total / 3_600 : 0
+        let m = (total - h * 3_600) / 60, s = total % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 
@@ -272,7 +273,7 @@ struct DurationRow: View {
             withAnimation(.snappy) { isOpen.toggle() }
         } label: {
             LabeledContent(title) {
-                Text(Self.text(for: seconds))
+                Text(Self.text(for: seconds, showsHours: showsHours))
                     .monospacedDigit()
                     .foregroundStyle(isOpen ? Color.accentColor : Color.primary)
                     .contentTransition(.numericText())
@@ -280,7 +281,7 @@ struct DurationRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityValue(Self.text(for: seconds))
+        .accessibilityValue(Self.text(for: seconds, showsHours: showsHours))
         .accessibilityHint(isOpen ? "Hides the time wheels" : "Shows wheels to change the time")
         if isOpen {
             DurationWheels(
