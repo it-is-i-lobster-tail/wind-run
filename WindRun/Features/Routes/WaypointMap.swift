@@ -320,34 +320,40 @@ struct WaypointEditor: View {
         }
     }
 
+    /// Matches the system navigation bar: 44 pt glass circles at the system side margin,
+    /// with the title pill the same height between them.
     private var floatingHeader: some View {
-        HStack(spacing: 6) {
-            // Match the trailing control's intrinsic width to center the title on the map.
-            Button("Done") {}
-                .hidden()
-                .overlay(alignment: .leading) {
-                    Button("Back", systemImage: "chevron.backward") { dismiss() }
-                        .labelStyle(.iconOnly)
-                        .buttonBorderShape(.circle)
-                }
-                .fixedSize()
+        HStack(spacing: 8) {
+            headerButton("Back", systemImage: "chevron.backward", prominent: false)
             Text(waypoint.name == phaseName ? title : waypoint.name)
                 .font(.headline)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
+                .minimumScaleFactor(0.8)
                 .truncationMode(.tail)
-                .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 9)
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, minHeight: Self.headerHeight)
                 .glassEffect(in: .capsule)
                 .accessibilityAddTraits(.isHeader)
-            Button("Done") { dismiss() }
-                .fixedSize()
+            headerButton("Done", systemImage: "checkmark", prominent: true)
         }
-        .buttonStyle(.glass)
-        .controlSize(.regular)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 16)
         .padding(.top, 4)
+    }
+
+    private static let headerHeight: CGFloat = 44
+
+    private func headerButton(_ label: String, systemImage: String, prominent: Bool) -> some View {
+        Button { dismiss() } label: {
+            Image(systemName: systemImage)
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(prominent ? Color.onAccent : Color.primary)
+                .frame(width: Self.headerHeight, height: Self.headerHeight)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .glassEffect(prominent ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .circle)
+        .accessibilityLabel(label)
     }
 
     private var optionsButton: some View {
