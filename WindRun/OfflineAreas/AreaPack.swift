@@ -63,11 +63,6 @@ nonisolated final class AreaPack {
         return try? AreaPack(url: url)
     }
 
-    /// The bundled pack's revision without keeping it open, or nil when this build has none.
-    static func bundledRevision(_ bundle: Bundle = .main) -> String? {
-        bundled(bundle)?.revision
-    }
-
     /// Every area this point is inside.
     func areas(latitude: Double, longitude: Double) throws -> [RouteArea] {
         var matches: [RouteArea] = []
