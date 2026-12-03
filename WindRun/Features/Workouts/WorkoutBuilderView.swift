@@ -256,7 +256,8 @@ struct WorkoutBuilderView: View {
                         dismiss()
                     }
                 }
-                .confirmationDialog("Discard your changes?", isPresented: $isConfirmingCancel, titleVisibility: .visible) {
+                // Centered, as every discard question is, rather than in a popover pinned to Cancel.
+                .alert("Discard your changes?", isPresented: $isConfirmingCancel) {
                     Button("Discard Changes", role: .destructive) {
                         Trace.tap("Workout builder", "Discard your changes?: Discard Changes")
                         dismiss()

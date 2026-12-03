@@ -61,6 +61,9 @@ struct BuildSession: Codable, Hashable, Identifiable {
     var target: WeekVolume
     var practice: BuildPractice?
     var practicePace: ClosedRange<Double>?
+    /// A Speed plan's quality session on this run, and its rung on the session's ladder.
+    var speedKind: SpeedSessionKind?
+    var speedRung: Int?
     var easyInstead: Bool?
     var allocationShare: Double?
     var lighterReduction: WeekVolume?
@@ -221,7 +224,8 @@ enum BuildPlanStatus: Codable, Hashable {
 
 /// Everything the coach keeps about a Build Distance plan, stored as JSON with the plan.
 struct BuildPlanState: Codable, Hashable {
-    static let currentVersion = 3
+    /// 4 added Speed plans (`BuildSettings.speed`, `BuildSession.speedKind`).
+    static let currentVersion = 4
 
     var version: Int
     var settings: BuildSettings

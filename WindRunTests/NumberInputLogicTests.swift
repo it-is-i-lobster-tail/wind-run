@@ -33,4 +33,11 @@ struct DurationWheelsTests {
         #expect(DurationWheels.total(hours: 0, minutes: 5, seconds: 0) == 300)
         #expect(DurationWheels.total(hours: 1, minutes: 2, seconds: 5) == 3_725)
     }
+
+    @Test func raceTimeRowText() {
+        #expect(DurationRow.text(for: 3_215) == "53:35")
+        #expect(DurationRow.text(for: 4_200) == "1:10:00")
+        #expect(DurationRow.text(for: 6_730.4) == "1:52:10")
+        #expect(DurationRow.text(for: 0) == "0:00")
+    }
 }

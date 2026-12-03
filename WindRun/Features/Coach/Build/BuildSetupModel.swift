@@ -21,12 +21,26 @@ final class BuildSetupModel {
     let now: Date
     let calendar: Calendar
 
-    init(saved: SavedBuildAnswers?, unit: DistanceUnit, now: Date = .now, calendar: Calendar = .current) {
+    /// `event` and `goalDate` start the form on an event, such as when the Speed coach hands a distance over
+    /// ("Work up to it first").
+    init(saved: SavedBuildAnswers?, unit: DistanceUnit, event: GoalEvent? = nil, goalDate: Date? = nil, noDate: Bool = false, now: Date = .now, calendar: Calendar = .current) {
         self.unit = unit
         self.now = now
         self.calendar = calendar
         let saved = saved ?? SavedBuildAnswers()
-        let opening = saved.settings(recent: nil, now: now, calendar: calendar)
+        var opening = saved.settings(recent: nil, now: now, calendar: calendar)
+        if let event, let meters = event.meters {
+            opening.goal.event = event
+            opening.goal.meters = meters
+            opening.goal.peakWeekMeters = BuildGoal.defaultPeak(forMeters: meters)
+        }
+        if let goalDate {
+            opening.goal.date = calendar.startOfDay(for: goalDate)
+        }
+        datedGoal = opening.goal.date
+        if noDate {
+            opening = SpeedPlanSetup.blockSettings(opening, now: now, calendar: calendar)
+        }
         settings = opening
         startingSettings = opening
     }
@@ -100,7 +114,26 @@ final class BuildSetupModel {
 
     var goalDate: Date {
         get { settings.goal.date }
-        set { settings.goal.date = calendar.startOfDay(for: newValue) }
+        set {
+            settings.goal.date = calendar.startOfDay(for: newValue)
+            datedGoal = settings.goal.date
+        }
+    }
+
+    /// The date the runner picked, kept while "I have an event date" is off.
+    private var datedGoal: Date
+
+    /// "I have an event date". Off, the plan is one 8-week block ending on its last day (the owner, 2026-11-30).
+    var hasDate: Bool {
+        get { settings.hasDate }
+        set {
+            if newValue {
+                settings.hasEventDate = nil
+                settings.goal.date = datedGoal
+            } else {
+                settings = SpeedPlanSetup.blockSettings(settings, now: now, calendar: calendar)
+            }
+        }
     }
 
     /// A week out at the soonest, so the plan has a week before the event, and up to 2 years.
@@ -143,7 +176,7 @@ final class BuildSetupModel {
     /// What to fix before the plan can start, or nil.
     var startProblem: String? {
         if settings.goal.meters <= 0 { return "Enter your event's distance to start your plan." }
-        if !goalDateRange.contains(settings.goal.date) { return "Pick a goal date from a week to 2 years away to start your plan." }
+        if settings.hasDate, !goalDateRange.contains(settings.goal.date) { return "Pick a goal date from a week to 2 years away to start your plan." }
         return nil
     }
 

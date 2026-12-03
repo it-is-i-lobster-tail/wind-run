@@ -14,8 +14,7 @@ struct WatchRunHistoryRow: View {
         let displayUnit = run.intervalPlan?.distanceUnit ?? unit
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(run.watchTitle)
-                    .font(.headline)
+                WatchRowTitle(run.watchTitle)
                 Text("\(RunFormat.distance(run.distanceMeters, unit: displayUnit)) · \(RunFormat.duration(run.activeDuration()))")
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -53,7 +52,8 @@ struct WatchRunSummaryView: View {
                     LabeledContent(run.sport == .cycling ? "Avg. speed" : "Avg. pace", value: run.sport == .cycling ? RunFormat.speed(pace, unit: displayUnit) : RunFormat.pace(pace, unit: displayUnit))
                 }
                 if let heartRate = run.heartRateStats?.mean {
-                    LabeledContent("Avg. heart rate", value: RunFormat.heartRate(heartRate))
+                    LabeledContent("Avg. HR", value: RunFormat.heartRate(heartRate))
+                        .accessibilityLabel("Average heart rate, \(RunFormat.heartRate(heartRate))")
                 }
                 if let steps = run.stepTotal {
                     LabeledContent("Steps", value: RunFormat.steps(steps))
@@ -89,7 +89,8 @@ private extension Run {
             switch goal {
             case .distance: return WorkoutChoice.distanceRun.name
             case .time: return WorkoutChoice.timedRun.name
-            case nil: return sport != .running ? sport.name : WorkoutChoice.freeRun.name
+            // Named as its button on the Workouts list: Cycling, Hike.
+            case nil: return WorkoutChoice.open(sport).name
             }
         }
     }

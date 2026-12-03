@@ -223,38 +223,45 @@ struct BuildPlanSettingsView: View {
                         }
                     }
                     LongRunPicker(settings: $settings)
-                    CoachPaceSettings(settings: $settings, unit: unit)
+                    // Speed work is the Speed coach's now (the owner, 2026-11-30). A distance plan that already had
+                    // pace practice can still turn it off.
+                    if !settings.isSpeed, settings.targetPace != nil || settings.speedWork == true {
+                        CoachPaceSettings(settings: $settings, unit: unit)
+                    }
                 } header: {
                     Text("Run days")
                 } footer: {
                     Text("Runs you've done this week stay. What's left of the week is shared over your new days.\(settings.runDays.count == 1 ? " A plan keeps at least one run day." : "")")
                 }
 
-                Section {
-                    Picker("Easy weeks", selection: Binding(get: { settings.easyWeeks.isAutomatic }, set: { settings.easyWeeks = $0 ? .standard : .chosen([]) })) {
-                        Text("Plan them for me").tag(true)
-                        Text("I'll add them").tag(false)
-                    }
-                    .pickerStyle(.segmented)
-                    if case .every(let spacing) = settings.easyWeeks {
-                        Stepper("Every \(spacing)\(spacing == 2 ? "nd" : spacing == 3 ? "rd" : "th") week", value: Binding(get: { spacing }, set: { settings.easyWeeks = .every($0) }), in: EasyWeekSchedule.spacing)
-                    }
-                    if let preview {
-                        BuildTimelineChart(timeline: preview, unit: unit, onTapWeek: settings.easyWeeks.isAutomatic ? nil : { number in
-                            Trace.tap("Plan settings", "Easy week", ["week": number])
-                            toggleEasyWeek(number, count: preview.calendar.count)
-                        })
-                        .padding(.vertical, 4)
-                        if !settings.easyWeeks.isAutomatic {
-                            EasyWeekList(timeline: preview, schedule: settings.easyWeeks, from: currentWeek) { toggleEasyWeek($0, count: preview.calendar.count) }
+                // A Speed plan's easy weeks are its blocks' week 4 and week 8.
+                if !settings.isSpeed {
+                    Section {
+                        Picker("Easy weeks", selection: Binding(get: { settings.easyWeeks.isAutomatic }, set: { settings.easyWeeks = $0 ? .standard : .chosen([]) })) {
+                            Text("Plan them for me").tag(true)
+                            Text("I'll add them").tag(false)
                         }
+                        .pickerStyle(.segmented)
+                        if case .every(let spacing) = settings.easyWeeks {
+                            Stepper("Every \(spacing)\(spacing == 2 ? "nd" : spacing == 3 ? "rd" : "th") week", value: Binding(get: { spacing }, set: { settings.easyWeeks = .every($0) }), in: EasyWeekSchedule.spacing)
+                        }
+                        if let preview {
+                            BuildTimelineChart(timeline: preview, unit: unit, onTapWeek: settings.easyWeeks.isAutomatic ? nil : { number in
+                                Trace.tap("Plan settings", "Easy week", ["week": number])
+                                toggleEasyWeek(number, count: preview.calendar.count)
+                            })
+                            .padding(.vertical, 4)
+                            if !settings.easyWeeks.isAutomatic {
+                                EasyWeekList(timeline: preview, schedule: settings.easyWeeks, from: currentWeek) { toggleEasyWeek($0, count: preview.calendar.count) }
+                            }
+                        }
+                    } header: {
+                        Text("Easy weeks")
+                    } footer: {
+                        Text(settings.easyWeeks.isAutomatic
+                            ? "An easy week is 25% under the week before it. Your event week is always one."
+                            : "Tap a week ahead, or choose from the list, to make it an easy week. Your event week is always one.")
                     }
-                } header: {
-                    Text("Easy weeks")
-                } footer: {
-                    Text(settings.easyWeeks.isAutomatic
-                        ? "An easy week is 25% under the week before it. Your event week is always one."
-                        : "Tap a week ahead, or choose from the list, to make it an easy week. Your event week is always one.")
                 }
 
                 HeartRateSettingsSections(settings: $heartRate)

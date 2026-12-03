@@ -23,4 +23,26 @@ final class FAQSearchUITests: XCTestCase {
         XCTAssertTrue(question.waitForExistence(timeout: 5))
         XCTAssertFalse(figure.exists)
     }
+
+    func testSettingsSearchFindsSettingsAndFAQ() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-settingsDemo", "top", "-answeredPrompts", "(setup)"]
+        app.launch()
+        let search = app.searchFields["Search Settings and FAQ"]
+        XCTAssertTrue(search.waitForExistence(timeout: 15))
+        search.tap()
+        search.typeText("export")
+        let setting = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Export Runs")).firstMatch
+        XCTAssertTrue(setting.waitForExistence(timeout: 5))
+        let question = app.buttons["Can I export my runs?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Personalization"].exists)
+        question.tap()
+        XCTAssertTrue(app.navigationBars["FAQ"].waitForExistence(timeout: 5))
+        app.navigationBars["FAQ"].buttons.firstMatch.tap()
+        XCTAssertTrue(setting.waitForExistence(timeout: 5))
+        setting.tap()
+        XCTAssertTrue(app.navigationBars["Your Data"].waitForExistence(timeout: 5))
+    }
 }

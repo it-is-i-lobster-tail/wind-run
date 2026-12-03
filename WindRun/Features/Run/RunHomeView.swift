@@ -98,12 +98,14 @@ struct RunHomeView: View {
         #if DEBUG
         .onAppear {
             // `-activeRunDemo` starts a free run, for simulator screenshots of the run screen.
-            // `-activeRunPaused` pauses it and `-voiceMuted` mutes its voice.
+            // `-activeRunPaused` pauses it, `-voiceMuted` mutes its voice, and `-activeRunMinimized` hides its
+            // screen behind the "Return to …" pill.
             let arguments = ProcessInfo.processInfo.arguments
             if arguments.contains("-activeRunDemo"), !host.isBusy {
                 host.startNow(in: modelContext) { begin($0, nil) }
                 if arguments.contains("-activeRunPaused") { host.recorder?.pause() }
                 if arguments.contains("-voiceMuted") { host.recorder?.setVoiceMuted(true) }
+                if arguments.contains("-activeRunMinimized") { host.minimize() }
             }
             // The interval run, which has every chart, or the treadmill run.
             if RunDetailDemo.isRequested, path.isEmpty,
