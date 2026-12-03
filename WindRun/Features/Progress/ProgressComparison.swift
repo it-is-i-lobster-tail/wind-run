@@ -160,9 +160,7 @@ struct ProgressComparison: View {
                 ScrollView(.horizontal) { summaryGrid.fixedSize(horizontal: true, vertical: false) }
             }
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .windRunGlassCard()
+        .windRunCard()
     }
 
     private var summaryGrid: some View {
@@ -288,9 +286,7 @@ struct ProgressComparison: View {
                 }
             }
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .windRunGlassCard()
+        .windRunCard()
         .chartFullScreenCover(isPresented: $expandsRoutes) {
             FullScreenChart(title: "Routes", unit: nil, detail: nil, showsZoomHint: false) {
                 VStack(alignment: .leading) {

@@ -14,10 +14,10 @@ enum SpeedDistance: String, Codable, CaseIterable, Hashable {
 
     var meters: Double {
         switch self {
-        case .fiveK: 5_000
-        case .tenK: 10_000
-        case .halfMarathon: 21_097.5
-        case .marathon: 42_195
+        case .fiveK: RaceDistance.fiveK
+        case .tenK: RaceDistance.tenK
+        case .halfMarathon: RaceDistance.halfMarathon
+        case .marathon: RaceDistance.marathon
         }
     }
 

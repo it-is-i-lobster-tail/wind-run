@@ -35,9 +35,7 @@ struct SpeedPlanHeader: View {
             Divider()
             FinisherComparisonCard(distance: speed.distance, time: speed.targetSeconds, now: speed.nowSeconds, screen: "Coach plan")
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .windRunGlassCard()
+        .windRunCard()
     }
 
     private var line: String {

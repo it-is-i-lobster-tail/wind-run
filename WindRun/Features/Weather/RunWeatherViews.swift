@@ -193,9 +193,7 @@ struct RunWeatherOffer: View {
                     .buttonStyle(.glassProminent)
                 }
             }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .windRunGlassCard()
+            .windRunCard()
         }
     }
 }
