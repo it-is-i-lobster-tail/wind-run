@@ -14,6 +14,8 @@ struct ActiveRunView: View {
     @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
 
     let recorder: RunRecorder
+    /// Back: hides the run screen and leaves the run going, with a "Return to …" pill to come back.
+    var minimize: (() -> Void)?
 
     /// The question on screen: discard, finish, or finish a run that looks started by mistake.
     @State private var confirmation = Confirmation.discard
@@ -31,6 +33,12 @@ struct ActiveRunView: View {
             // Finished from the watch: the summary shows, as after Finish here.
             .onChange(of: recorder.run?.status) { _, status in
                 if status == .complete, !isShowingSummary {
+                    showSummary()
+                }
+            }
+            // Finished from the watch while this screen was hidden: the summary shows on the way back.
+            .onAppear {
+                if recorder.run?.status == .complete, !isShowingSummary {
                     showSummary()
                 }
             }
@@ -109,22 +117,18 @@ struct ActiveRunView: View {
         #endif
     }
 
-    /// The mute button on the left and a "…" menu on the right, as ordinary navigation bar buttons, so they
-    /// get the system's glass.
+    /// Back on the left and a "…" menu on the right, as ordinary navigation bar buttons, so they get the
+    /// system's 44 pt glass.
     @ToolbarContentBuilder
     private func toolbar(for run: Run) -> some ToolbarContent {
-        if recorder.speaksAloud {
+        if let minimize {
             ToolbarItem(placement: .topBarLeading) {
-                Button(
-                    recorder.isVoiceMuted ? "Unmute voice" : "Mute voice",
-                    systemImage: recorder.isVoiceMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
-                ) {
-                    Trace.tap("Active run", recorder.isVoiceMuted ? "Unmute voice" : "Mute voice")
-                    recorder.setVoiceMuted(!recorder.isVoiceMuted)
+                Button("Back", systemImage: "chevron.backward") {
+                    Trace.tap("Active run", "Back")
+                    minimize()
                 }
                 .labelStyle(.iconOnly)
-                .accessibilityHint(recorder.isVoiceMuted ? "Call-outs are muted for this run." : "Mutes call-outs for this run.")
-                .sensoryFeedback(.selection, trigger: recorder.isVoiceMuted)
+                .accessibilityHint("Goes back to the app. The \(run.sport.noun) keeps going.")
             }
         }
         // Between the two buttons, as tall as they are.
@@ -143,6 +147,15 @@ struct ActiveRunView: View {
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
+                if recorder.speaksAloud {
+                    Button(
+                        recorder.isVoiceMuted ? "Unmute voice" : "Mute voice",
+                        systemImage: recorder.isVoiceMuted ? "speaker.wave.2.fill" : "speaker.slash.fill"
+                    ) {
+                        Trace.tap("Active run", recorder.isVoiceMuted ? "Menu: Unmute voice" : "Menu: Mute voice")
+                        recorder.setVoiceMuted(!recorder.isVoiceMuted)
+                    }
+                }
                 if run.status == .paused, let steps = skippableSteps {
                     Button("Skip step", systemImage: "forward.end.fill") {
                         advanceStep(at: steps.index)
