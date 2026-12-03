@@ -152,6 +152,9 @@ final class SettingsSync: NSObject {
         send()
     }
 
+    /// Sends everything again, such as after the link test put a try in the last context.
+    func resend() { send() }
+
     fileprivate func send() {
         let session = WCSession.default
         guard session.activationState == .activated else { return }
@@ -565,6 +568,7 @@ extension SettingsSync: WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         Trace.log(.watch, "Received settings and workouts", ["parts": applicationContext.keys.sorted().joined(separator: "+")])
+        _ = LinkProbe.receive(applicationContext)
         #if os(watchOS)
         let parts = WorkoutParts(applicationContext)
         Task { @MainActor in self.receive(parts) }
@@ -598,7 +602,7 @@ extension SettingsSync: WCSessionDelegate {
     }
     #elseif os(watchOS)
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
-        if receiveLive(userInfo) { return }
+        if LinkProbe.receive(userInfo) || receiveLive(userInfo) { return }
         guard let value = userInfo[Self.receivedRunField] as? String, let id = UUID(uuidString: value) else { return }
         Task { @MainActor in self.confirmRun(id) }
     }
@@ -627,11 +631,20 @@ extension SettingsSync: WCSessionDelegate {
     #endif
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        if LinkProbe.receive(message) { return }
         _ = receiveLive(message)
+    }
+
+    /// A message that waits for an answer, such as a link test's try.
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+        if LinkProbe.receive(message, replyHandler: replyHandler) { return }
+        _ = receiveLive(message)
+        replyHandler([:])
     }
 
     #if os(iOS)
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        if LinkProbe.receive(userInfo) { return }
         if let ids = userInfo[Self.runHealthIDField] as? [String], ids.count == 2,
            let runID = UUID(uuidString: ids[0]), let healthID = UUID(uuidString: ids[1]) {
             Task { @MainActor in self.receiveHealthID(healthID, ofRun: runID) }
