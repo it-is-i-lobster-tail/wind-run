@@ -151,3 +151,47 @@ struct LiveRunTests {
         #expect(run.distanceMethod == DistanceEstimator.method)
     }
 }
+
+/// The recording device sends every second only while the other device has the run on screen.
+@MainActor
+struct LiveRunSendRateTests {
+    private let now = Date(timeIntervalSinceReferenceDate: 10_000)
+    private let id = UUID()
+
+    private func status(_ state: LiveRunStatus.State, id: UUID? = nil) -> LiveRunStatus {
+        LiveRunStatus(runID: id ?? self.id, device: .watch, sport: .running, state: state, elapsed: 60, meters: 200,
+                      currentPace: 300, averagePace: 310, beatsPerMinute: 140)
+    }
+
+    @Test func watchedRunsGoEverySecond() {
+        let sent = now.addingTimeInterval(-1)
+        #expect(LiveRunLink.sendsOnBeat(status(.running), lastSent: status(.running), lastSentAt: sent, watched: true, at: now))
+    }
+
+    @Test func unwatchedRunsGoEveryTenSeconds() {
+        let last = status(.running)
+        for seconds in 1...9 {
+            #expect(!LiveRunLink.sendsOnBeat(status(.running), lastSent: last, lastSentAt: now.addingTimeInterval(-Double(seconds)), watched: false, at: now))
+        }
+        #expect(LiveRunLink.sendsOnBeat(status(.running), lastSent: last, lastSentAt: now.addingTimeInterval(-10), watched: false, at: now))
+        // A beat that lands a moment early still counts.
+        #expect(LiveRunLink.sendsOnBeat(status(.running), lastSent: last, lastSentAt: now.addingTimeInterval(-9.7), watched: false, at: now))
+        // Often enough that the other device never shows the run out of reach.
+        #expect(LiveRunLink.unwatchedInterval < LiveRunLink.quietAfter)
+    }
+
+    @Test func theFirstBeatOfARunAlwaysGoes() {
+        #expect(LiveRunLink.sendsOnBeat(status(.running), lastSent: nil, lastSentAt: nil, watched: false, at: now))
+        #expect(LiveRunLink.sendsOnBeat(status(.running), lastSent: status(.running, id: UUID()), lastSentAt: now, watched: false, at: now))
+    }
+
+    @Test func aPausedRunIsNotSentAgainOnEachBeat() {
+        let sent = now.addingTimeInterval(-30)
+        #expect(!LiveRunLink.sendsOnBeat(status(.paused), lastSent: status(.paused), lastSentAt: sent, watched: true, at: now))
+        #expect(LiveRunLink.sendsOnBeat(status(.paused), lastSent: status(.running), lastSentAt: now, watched: false, at: now))
+    }
+
+    @Test func theShowingDeviceSaysItIsLookingBeforeItLapses() {
+        #expect(Double(LiveRunLink.watchingRefresh.components.seconds) < LiveRunLink.watchingLasts)
+    }
+}

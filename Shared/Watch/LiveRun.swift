@@ -79,8 +79,8 @@ nonisolated enum LiveRunCommand: String, Codable, Sendable {
 
 /// Shows a run recorded on one device live on the other, and passes Pause, Resume and Finish back.
 ///
-/// The recording device sends a status every couple of seconds over Watch Connectivity while the other is
-/// reachable, and once more when the run ends. Starting a run on the iPhone also opens Wind Run on the
+/// The recording device sends a status over Watch Connectivity while the other is reachable: every second
+/// while the run is on screen there, every ten seconds otherwise, and once more when the run ends. Starting a run on the iPhone also opens Wind Run on the
 /// watch, through Health, which is the only way an iPhone app can open its watch app.
 @Observable
 final class LiveRunLink {
@@ -95,9 +95,20 @@ final class LiveRunLink {
     static let quietAfter: TimeInterval = 15
     /// No word for this long and it's dropped.
     static let dropAfter: TimeInterval = 10 * 60
-    /// How often the recording device sends its status: once a second, as often as GPS gives a new
-    /// distance. In between, the showing device counts the time and distance on itself.
+    /// How often the recording device sends its status while the other device has the run on screen: once a
+    /// second, as often as GPS gives a new distance. In between, the showing device counts the time and
+    /// distance on itself.
     static let sendInterval: Duration = .seconds(1)
+    /// How often it's sent while nobody is looking at it there, such as with the iPhone in a pocket. Often
+    /// enough that the other device never shows it out of reach (`quietAfter`), without a message, and on
+    /// the iPhone a wake of the app, every second of a long run that nobody sees. Pause, Resume and the end
+    /// still go at once.
+    static let unwatchedInterval: TimeInterval = 10
+    /// The showing device says it's still looking this often, while it is.
+    static let watchingRefresh: Duration = .seconds(10)
+    /// With no word that the other device is still looking for this long, it's taken as not looking, in
+    /// case its last word was lost.
+    static let watchingLasts: TimeInterval = 25
     /// How long a Pause or Resume pressed here waits for the other device to agree before a reading that
     /// still says otherwise is believed again.
     static let commandSettle: TimeInterval = 3
@@ -106,6 +117,13 @@ final class LiveRunLink {
     @ObservationIgnored private weak var recorder: RunRecorder?
     @ObservationIgnored private var sendTask: Task<Void, Never>?
     @ObservationIgnored private var lastSent: LiveRunStatus?
+    /// When the last status went, by this device's clock.
+    @ObservationIgnored private var lastSentAt: Date?
+    /// Until when the other device is taken as having the run on screen, or nil when it isn't.
+    @ObservationIgnored private var watchedUntil: Date?
+    /// The run from the other device that's on screen here, while it is, and what tells it so.
+    @ObservationIgnored private var showingRunID: UUID?
+    @ObservationIgnored private var showingTask: Task<Void, Never>?
     @ObservationIgnored private var dropTask: Task<Void, Never>?
     /// Pause or Resume pressed here and not yet confirmed: readings sent before it arrived are ignored, so
     /// the button doesn't flick back.
@@ -139,6 +157,8 @@ final class LiveRunLink {
     func started(_ recorder: RunRecorder) {
         self.recorder = recorder
         lastSent = nil
+        lastSentAt = nil
+        watchedUntil = nil
         // A run here replaces showing one from the other device.
         clearRemote()
         #if os(iOS)
@@ -183,15 +203,45 @@ final class LiveRunLink {
         }
         self.recorder = nil
         lastSent = nil
+        lastSentAt = nil
+        watchedUntil = nil
+    }
+
+    /// The other device has this run on screen, or stopped having it. While it does, the run goes every
+    /// second; otherwise every `unwatchedInterval`.
+    func otherDeviceWatching(_ watching: Bool, runID: UUID, at date: Date = .now) {
+        guard let run = recorder?.run, run.runID == runID else { return }
+        let was = isWatched(at: date)
+        watchedUntil = watching ? date.addingTimeInterval(Self.watchingLasts) : nil
+        if watching != was {
+            Trace.log(.watch, "Other device watching the live run", ["watching": watching])
+        }
+        // Just looked: it gets the run now rather than at the next beat.
+        if watching, !was { sendStatus(force: true) }
+    }
+
+    private func isWatched(at date: Date) -> Bool {
+        watchedUntil.map { date < $0 } ?? false
+    }
+
+    /// Whether a beat sends the status. Pause, Resume and asks from the other device are sent whatever this
+    /// says. A paused run doesn't change, so it isn't sent again every beat; nor is a running one every
+    /// second when nobody is looking at it on the other device.
+    static func sendsOnBeat(_ status: LiveRunStatus, lastSent: LiveRunStatus?, lastSentAt: Date?, watched: Bool, at date: Date) -> Bool {
+        if status.state == .paused, lastSent?.state == .paused, lastSent?.runID == status.runID { return false }
+        guard !watched, let lastSentAt, lastSent?.runID == status.runID else { return true }
+        // A beat is a little over or under a second apart, so half a second's grace.
+        return date.timeIntervalSince(lastSentAt) >= unwatchedInterval - 0.5
     }
 
     private func sendStatus(force: Bool = false) {
         guard let recorder, let run = recorder.run, !run.isFinished,
               var status = Self.status(for: run, recorder: recorder) else { return }
-        // A paused run doesn't change, so it isn't sent again every beat.
-        if !force, status.state == .paused, lastSent?.state == .paused, lastSent?.runID == status.runID { return }
+        let now = Date.now
+        if !force, !Self.sendsOnBeat(status, lastSent: lastSent, lastSentAt: lastSentAt, watched: isWatched(at: now), at: now) { return }
         lastSent = status
-        status.sentAt = .now
+        lastSentAt = now
+        status.sentAt = now
         // Only the end is queued for later: a reading that arrives late would show a run that's moved on.
         send(status, queuedIfAway: false)
     }
@@ -261,6 +311,8 @@ final class LiveRunLink {
         }
         if remote != status { remote = status }
         receivedAt = readingTime
+        // A new run from the other device in place of the one on screen: it's the one being looked at now.
+        if let showingRunID, showingRunID != status.runID { showing(true) }
         #if os(watchOS)
         keepWatchAwake(for: status)
         #endif
@@ -306,7 +358,39 @@ final class LiveRunLink {
         clearRemote()
     }
 
+    /// The other device's run is on screen here and someone can see it, or it stopped being. The other
+    /// device is told, and told again every `watchingRefresh` while it lasts, so it sends every second only
+    /// while someone is looking.
+    func showing(_ isShowing: Bool) {
+        let runID = isShowing ? remote?.runID : nil
+        guard runID != showingRunID else { return }
+        let previous = showingRunID
+        showingRunID = runID
+        showingTask?.cancel()
+        showingTask = nil
+        if let runID {
+            showingTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    self?.sendWatching(true, runID: runID)
+                    try? await Task.sleep(for: Self.watchingRefresh)
+                }
+            }
+        } else if let previous, remote?.runID == previous {
+            sendWatching(false, runID: previous)
+        }
+    }
+
+    private func sendWatching(_ watching: Bool, runID: UUID) {
+        SettingsSync.shared.sendLive([
+            SettingsSync.liveRunWatchingField: watching,
+            SettingsSync.liveRunIDField: runID.uuidString,
+        ], queuedIfAway: false)
+    }
+
     private func clearRemote() {
+        showingTask?.cancel()
+        showingTask = nil
+        showingRunID = nil
         dropTask?.cancel()
         dropTask = nil
         remote = nil
