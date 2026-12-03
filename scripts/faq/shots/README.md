@@ -15,7 +15,8 @@ The pictures in Settings › FAQ are simulator screenshots with the control the 
    `FAQShotsUITests` skips itself without `FAQ_SHOTS_DIR`, so CI never runs it. It writes `<name>.png` and
    `<name>.json` (the circled control's frame and the screen size, in points) for each shot, or only the
    shots named in `TEST_RUNNER_FAQ_SHOTS` (comma separated). Watch shots are taken with `simctl io
-   screenshot`, with a `<name>.json` written by hand.
+   screenshot`, with a `<name>.json` written by hand: launch the watch app with `-ageCheck adult` for the home
+   screen, or `-watchScreenDemo goal`, `settings`, `controls` or `summary` for the others.
 2. `python3 scripts/faq/shots/annotate.py /path/to/raw` circles each control, crops round it and saves it
    into `WindRun/Assets.xcassets/FAQ/`.
 3. Stamp the answers you've checked: `python3 scripts/faq/faq_code.py stamp "Question?"`.
