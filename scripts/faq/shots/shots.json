@@ -1,0 +1,457 @@
+[
+ {
+  "name": "active-menu",
+  "device": "iphone",
+  "screen": "Active run, running",
+  "circle": "••• More button top right (optionally the open menu)",
+  "caption": "The ••• menu at the top right."
+ },
+ {
+  "name": "active-notice",
+  "device": "iphone",
+  "screen": "Active run with -runNoticeDemo",
+  "circle": "the notice row",
+  "caption": "A notice under the numbers."
+ },
+ {
+  "name": "active-paused",
+  "device": "iphone",
+  "screen": "Active run, paused (-runScreenDemo or a real run in the sim, then Pause)",
+  "circle": "the Discard / Resume / Finish row",
+  "caption": "Paused: Discard, Resume and Finish."
+ },
+ {
+  "name": "active-steps",
+  "device": "iphone",
+  "screen": "Active run of an interval workout",
+  "circle": "the workout steps list/strip",
+  "caption": "The steps of your workout."
+ },
+ {
+  "name": "builder-icon",
+  "device": "iphone",
+  "screen": "Workout builder",
+  "circle": "icon button (Choose workout icon)",
+  "caption": "Tap the icon to choose your own."
+ },
+ {
+  "name": "builder-pace",
+  "device": "iphone",
+  "screen": "Workout builder",
+  "circle": "Add target pace row",
+  "caption": "Add target pace, in the workout builder."
+ },
+ {
+  "name": "builder-type",
+  "device": "iphone",
+  "screen": "Workout builder (New Workout)",
+  "circle": "Workout Type picker",
+  "caption": "Workout Type, in the workout builder."
+ },
+ {
+  "name": "coach-change-workout",
+  "device": "iphone",
+  "screen": "Coach tab → a run in this week (BuildWorkoutDetailView)",
+  "circle": "Make this run 25% shorter / Change workout control",
+  "caption": "The run's page, from your week."
+ },
+ {
+  "name": "coach-move-long-run",
+  "device": "iphone",
+  "screen": "Coach tab with plan",
+  "circle": "Move this week's long run menu",
+  "caption": "Move this week's long run."
+ },
+ {
+  "name": "coach-plan-settings",
+  "device": "iphone",
+  "screen": "Coach tab, -seedCoachPlan",
+  "circle": "Plan settings button",
+  "caption": "Plan settings, on the Coach tab."
+ },
+ {
+  "name": "coach-report-injury",
+  "device": "iphone",
+  "screen": "Coach tab with plan",
+  "circle": "Report injury button",
+  "caption": "Report injury, on the Coach tab."
+ },
+ {
+  "name": "coach-start",
+  "device": "iphone",
+  "screen": "Coach tab with no plan",
+  "circle": "Go further and Go faster cards (one outline)",
+  "caption": "Go further or Go faster, on the Coach tab."
+ },
+ {
+  "name": "displays-list",
+  "device": "iphone",
+  "screen": "Workout ••• → Displays, -seedDisplays, one row swiped",
+  "circle": "the swipe actions (Make Default / Delete)",
+  "caption": "Swipe a display for Make Default or Delete."
+ },
+ {
+  "name": "edit-display-device",
+  "device": "iphone",
+  "screen": "Edit Display",
+  "circle": "Preview device picker (iPhone/Watch/Lock Screen)",
+  "caption": "Switch the preview between devices."
+ },
+ {
+  "name": "edit-display-spot",
+  "device": "iphone",
+  "screen": "Workout ••• → Displays → a display (Edit Display)",
+  "circle": "one of the six spots in the preview",
+  "caption": "Tap a spot to change it."
+ },
+ {
+  "name": "first-open-setup",
+  "device": "iphone",
+  "screen": "Fresh install, first-open setup page",
+  "circle": "Continue button",
+  "caption": "Continue saves your choices. Not Now skips them."
+ },
+ {
+  "name": "map-history",
+  "device": "iphone",
+  "screen": "Map tab, sample runs",
+  "circle": "History card",
+  "caption": "The History card opens Search."
+ },
+ {
+  "name": "plan-settings-stop",
+  "device": "iphone",
+  "screen": "Plan settings sheet scrolled to bottom",
+  "circle": "Stop this plan button",
+  "caption": "Stop this plan, at the bottom of Plan settings."
+ },
+ {
+  "name": "return-pill",
+  "device": "iphone",
+  "screen": "Active run minimized (back button tapped)",
+  "circle": "Return to Run pill at the top",
+  "caption": "Tap the pill to go back to your run."
+ },
+ {
+  "name": "run-chips",
+  "device": "iphone",
+  "screen": "Run tab with -readyChipsDemo",
+  "circle": "the row of GPS / heart rate / steps chips",
+  "caption": "The chips under the start buttons."
+ },
+ {
+  "name": "run-detail-chart",
+  "device": "iphone",
+  "screen": "Run detail scrolled to a chart",
+  "circle": "the chart's expand button",
+  "caption": "Open a chart full screen."
+ },
+ {
+  "name": "run-detail-compare",
+  "device": "iphone",
+  "screen": "Run detail ••• menu open",
+  "circle": "Compare item",
+  "caption": "Compare, from a run's page."
+ },
+ {
+  "name": "run-detail-more",
+  "device": "iphone",
+  "screen": "Run detail",
+  "circle": "More actions ••• button",
+  "caption": "Delete is in the run's ••• menu."
+ },
+ {
+  "name": "run-detail-recording",
+  "device": "iphone",
+  "screen": "Run detail scrolled to bottom",
+  "circle": "Recording details disclosure",
+  "caption": "Recording details, at the foot of the page."
+ },
+ {
+  "name": "run-detail-route",
+  "device": "iphone",
+  "screen": "Run detail",
+  "circle": "route color name pill / key on the map",
+  "caption": "The map's coloring and its key."
+ },
+ {
+  "name": "run-detail-sensors",
+  "device": "iphone",
+  "screen": "Run detail scrolled to bottom",
+  "circle": "Sensors section",
+  "caption": "Sensors, at the foot of the page."
+ },
+ {
+  "name": "run-detail-share",
+  "device": "iphone",
+  "screen": "Run detail",
+  "circle": "Share button",
+  "caption": "Share, at the top right."
+ },
+ {
+  "name": "run-detail-top",
+  "device": "iphone",
+  "screen": "Run detail of a sample run (-runDetailDemo)",
+  "circle": "the stat grid (or no circle: rect = map)",
+  "caption": "A run's page."
+ },
+ {
+  "name": "run-detail-weather",
+  "device": "iphone",
+  "screen": "Run detail of a run with weather",
+  "circle": "weather pill on map",
+  "caption": "The weather, on the run's map."
+ },
+ {
+  "name": "run-start",
+  "device": "iphone",
+  "screen": "Run tab, sample runs seeded",
+  "circle": "Start Run circle",
+  "caption": "Start Run starts a run straight away."
+ },
+ {
+  "name": "run-trends",
+  "device": "iphone",
+  "screen": "Run tab with sample runs",
+  "circle": "Trends link above History",
+  "caption": "Trends, above your runs."
+ },
+ {
+  "name": "search-filters",
+  "device": "iphone",
+  "screen": "Search with e.g. 'fastest runs this year'",
+  "circle": "the filter chips row",
+  "caption": "The chips under the search bar."
+ },
+ {
+  "name": "search-trends",
+  "device": "iphone",
+  "screen": "Search page, empty query",
+  "circle": "Workout trends and comparisons row",
+  "caption": "Workout trends and comparisons."
+ },
+ {
+  "name": "settings-appearance",
+  "device": "iphone",
+  "screen": "-settingsDemo appearance",
+  "circle": "Appearance picker",
+  "caption": "Appearance."
+ },
+ {
+  "name": "settings-apple-intelligence",
+  "device": "iphone",
+  "screen": "-settingsDemo personalization",
+  "circle": "Use Apple Intelligence for search toggle",
+  "caption": "Use Apple Intelligence for search."
+ },
+ {
+  "name": "settings-auto-pause",
+  "device": "iphone",
+  "screen": "-settingsDemo health",
+  "circle": "Auto-pause toggle",
+  "caption": "Auto-pause, in Health & Motion."
+ },
+ {
+  "name": "settings-callouts",
+  "device": "iphone",
+  "screen": "-settingsDemo personalization",
+  "circle": "Voice Call-outs row",
+  "caption": "Voice Call-outs, in Personalization."
+ },
+ {
+  "name": "settings-check-sensors",
+  "device": "iphone",
+  "screen": "-settingsDemo health",
+  "circle": "Check Sensors row",
+  "caption": "Check Sensors, in Health & Motion."
+ },
+ {
+  "name": "settings-clear-cache",
+  "device": "iphone",
+  "screen": "-settingsDemo data",
+  "circle": "Clear Cache row",
+  "caption": "Clear Cache, in Your Data."
+ },
+ {
+  "name": "settings-color-blind",
+  "device": "iphone",
+  "screen": "-settingsDemo appearance",
+  "circle": "Color Blind toggle",
+  "caption": "Color Blind, in Appearance."
+ },
+ {
+  "name": "settings-export",
+  "device": "iphone",
+  "screen": "-settingsDemo data",
+  "circle": "Export Runs row",
+  "caption": "Export Runs, in Your Data."
+ },
+ {
+  "name": "settings-haptics",
+  "device": "iphone",
+  "screen": "-settingsDemo personalization scrolled to Haptics",
+  "circle": "Buzz on / Pattern / Feel a sample (one outline)",
+  "caption": "Haptics, in Personalization."
+ },
+ {
+  "name": "settings-health",
+  "device": "iphone",
+  "screen": "-settingsDemo health",
+  "circle": "Save workouts to Health toggle",
+  "caption": "Save workouts to Health, in Health & Motion."
+ },
+ {
+  "name": "settings-heart-rate",
+  "device": "iphone",
+  "screen": "-settingsDemo health",
+  "circle": "Heart rate toggle",
+  "caption": "Heart rate, in Health & Motion."
+ },
+ {
+  "name": "settings-icloud",
+  "device": "iphone",
+  "screen": "-settingsDemo data",
+  "circle": "iCloud Sync toggle",
+  "caption": "iCloud Sync, in Your Data."
+ },
+ {
+  "name": "settings-label-searches",
+  "device": "iphone",
+  "screen": "-settingsDemo developer",
+  "circle": "Label empty searches toggle",
+  "caption": "Label empty searches, in Developer Tool."
+ },
+ {
+  "name": "settings-search",
+  "device": "iphone",
+  "screen": "Settings top (-settingsDemo top)",
+  "circle": "Search Settings and FAQ field",
+  "caption": "Search Settings and FAQ."
+ },
+ {
+  "name": "settings-starting-point",
+  "device": "iphone",
+  "screen": "-settingsDemo data",
+  "circle": "Starting Point row",
+  "caption": "Starting Point, in Your Data."
+ },
+ {
+  "name": "settings-steps",
+  "device": "iphone",
+  "screen": "-settingsDemo health",
+  "circle": "Steps and cadence toggle",
+  "caption": "Steps and cadence, in Health & Motion."
+ },
+ {
+  "name": "settings-trace",
+  "device": "iphone",
+  "screen": "-settingsDemo developer",
+  "circle": "Trace logging toggle",
+  "caption": "Trace logging, in Developer Tool."
+ },
+ {
+  "name": "settings-units",
+  "device": "iphone",
+  "screen": "-settingsDemo personalization",
+  "circle": "Units picker",
+  "caption": "Units, in Personalization."
+ },
+ {
+  "name": "settings-version",
+  "device": "iphone",
+  "screen": "-settingsDemo top scrolled to bottom",
+  "circle": "Version row",
+  "caption": "Version, under About."
+ },
+ {
+  "name": "settings-weather",
+  "device": "iphone",
+  "screen": "-settingsDemo data",
+  "circle": "Weather for Runs toggle",
+  "caption": "Weather for Runs, in Your Data."
+ },
+ {
+  "name": "settings-weight",
+  "device": "iphone",
+  "screen": "-settingsDemo personalization",
+  "circle": "Weight row",
+  "caption": "Weight, in Personalization."
+ },
+ {
+  "name": "watch-controls",
+  "device": "watch",
+  "screen": "Watch active run, controls page",
+  "circle": "Pause button",
+  "caption": "The controls page."
+ },
+ {
+  "name": "watch-goal",
+  "device": "watch",
+  "screen": "Watch Distance Run goal page",
+  "circle": "minus/plus buttons",
+  "caption": "Turn the Digital Crown or tap minus and plus."
+ },
+ {
+  "name": "watch-home",
+  "device": "watch",
+  "screen": "Watch app home (46mm)",
+  "circle": "the start rows (Free run)",
+  "caption": "Tap a workout to start it."
+ },
+ {
+  "name": "watch-settings",
+  "device": "watch",
+  "screen": "Watch Settings",
+  "circle": "Units picker",
+  "caption": "Settings, at the bottom of the watch app."
+ },
+ {
+  "name": "watch-summary",
+  "device": "watch",
+  "screen": "Watch run summary not yet synced",
+  "circle": "Waiting to sync label",
+  "caption": "Waiting to sync, on a run's summary."
+ },
+ {
+  "name": "waypoint-planner",
+  "device": "iphone",
+  "screen": "Workout builder → waypoint legs planner",
+  "circle": "Add waypoint button",
+  "caption": "Add waypoint, then place it on the map."
+ },
+ {
+  "name": "workouts-builtins",
+  "device": "iphone",
+  "screen": "Workout tab",
+  "circle": "Distance Run, Timed Run and Free Run rows (one outline)",
+  "caption": "The ready-made workouts."
+ },
+ {
+  "name": "workouts-more",
+  "device": "iphone",
+  "screen": "Workout tab",
+  "circle": "••• More button top right",
+  "caption": "Displays, in the Workout tab's ••• menu."
+ },
+ {
+  "name": "workouts-new",
+  "device": "iphone",
+  "screen": "Workout tab",
+  "circle": "New Workout row",
+  "caption": "New Workout, on the Workout tab."
+ },
+ {
+  "name": "workouts-swipe",
+  "device": "iphone",
+  "screen": "Workout tab with saved workouts, one row swiped left",
+  "circle": "Edit and Delete swipe buttons",
+  "caption": "Swipe left for Edit and Delete."
+ },
+ {
+  "name": "workouts-treadmill",
+  "device": "iphone",
+  "screen": "Workout tab",
+  "circle": "Treadmill row",
+  "caption": "Treadmill, on the Workout tab."
+ }
+]
