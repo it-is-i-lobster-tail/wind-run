@@ -301,16 +301,18 @@ struct ActiveRunView: View {
         return steps
     }
 
+    /// While running, only Pause, centered (with Skip beside it when a workout's step can be skipped);
+    /// Finish lives in the "…" menu. Paused, it splits into Discard (red), Resume and Finish (green).
     private func controls(for run: Run) -> some View {
         let isPaused = run.status == .paused
         let steps = isPaused ? nil : skippableSteps
-        let layout = steps != nil
-            ? AnyLayout(ZStackLayout(alignment: .bottomTrailing))
-            : AnyLayout(HStackLayout(alignment: .bottom, spacing: LayoutMetrics.sectionSpacing))
+        let layout = isPaused
+            ? AnyLayout(HStackLayout(alignment: .bottom, spacing: LayoutMetrics.sectionSpacing))
+            : AnyLayout(ZStackLayout(alignment: .bottomTrailing))
         return GlassEffectContainer(spacing: LayoutMetrics.sectionSpacing) {
             layout {
                 if isPaused {
-                    RoundControl(title: "Discard", systemImage: "trash") {
+                    RoundControl(title: "Discard", systemImage: "trash", tint: .red) {
                         ask(.discard)
                     }
                 }
@@ -319,14 +321,14 @@ struct ActiveRunView: View {
                              prominent: true) {
                     if isPaused { recorder.resume() } else { recorder.pause() }
                 }
-                .frame(maxWidth: steps != nil ? .infinity : nil)
+                .frame(maxWidth: isPaused ? nil : .infinity)
 
                 if let steps {
                     RoundControl(title: "Skip", systemImage: "forward.end.fill") {
                         advanceStep(at: steps.index)
                     }
-                } else {
-                    RoundControl(title: "Finish", systemImage: "flag.checkered", prominent: !isPaused) {
+                } else if isPaused {
+                    RoundControl(title: "Finish", systemImage: "flag.checkered", tint: .green) {
                         askToFinish(run)
                     }
                 }
@@ -747,9 +749,17 @@ private struct RoundControl: View {
     let title: String
     let systemImage: String
     var prominent = false
+    /// A colored button that isn't the main one: red Discard and green Finish while paused.
+    var tint: Color?
     let action: () -> Void
 
     private var size: CGFloat { prominent ? 96 : 72 }
+
+    private var glass: Glass {
+        if prominent { return .regular.tint(.accentColor).interactive() }
+        if let tint { return .regular.tint(tint).interactive() }
+        return .regular.interactive()
+    }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -759,15 +769,12 @@ private struct RoundControl: View {
             } label: {
                 Image(systemName: systemImage)
                     .font(prominent ? .largeTitle : .title2)
-                    .foregroundStyle(prominent ? .onAccent : .primary)
+                    .foregroundStyle(prominent ? .onAccent : (tint != nil ? .white : .primary))
                     .frame(width: size, height: size)
                     .contentShape(.circle)
             }
             .buttonStyle(.plain)
-            .glassEffect(
-                prominent ? .regular.tint(.accentColor).interactive() : .regular.interactive(),
-                in: .circle
-            )
+            .glassEffect(glass, in: .circle)
             .accessibilityLabel(title)
 
             Text(title)
