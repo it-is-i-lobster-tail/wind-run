@@ -315,14 +315,20 @@ final class SettingsSync: NSObject {
     }
 
     fileprivate func receiveCoachToday(_ data: Data) {
+        // Unchanged, it isn't written again, so screens showing it don't redraw for nothing.
+        guard defaults.data(forKey: Self.coachTodayKey) != data else { return }
         defaults.set(data, forKey: Self.coachTodayKey)
     }
 
     fileprivate func receiveSavedWorkouts(_ data: Data) {
+        // Unchanged, it isn't written again, so screens showing it don't redraw for nothing.
+        guard defaults.data(forKey: Self.savedWorkoutsKey) != data else { return }
         defaults.set(data, forKey: Self.savedWorkoutsKey)
     }
 
     fileprivate func receivePowerJackRuns(_ data: Data) {
+        // Unchanged, it isn't written again, so screens showing it don't redraw for nothing.
+        guard defaults.data(forKey: Self.powerJackRunsKey) != data else { return }
         defaults.set(data, forKey: Self.powerJackRunsKey)
     }
     #endif
@@ -580,8 +586,9 @@ final class SettingsSync: NSObject {
         receive(parts)
         sendPendingRuns()
         sendUnsentHealthIDs()
-        LiveRunLink.shared.askForRemote()
         #endif
+        // A run already going on the other device shows at once, rather than at its next reading.
+        LiveRunLink.shared.askForRemote()
         send()
     }
 
@@ -720,7 +727,10 @@ extension SettingsSync: WCSessionDelegate {
     /// The watch app came on screen: it gets the run under way here at once, not at the next beat.
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
         guard session.isReachable else { return }
-        Task { @MainActor in LiveRunLink.shared.sendNow() }
+        Task { @MainActor in
+            LiveRunLink.shared.sendNow()
+            LiveRunLink.shared.askForRemote()
+        }
     }
 
     /// The watch app was just installed, or the runner paired a watch. Catch it up.
