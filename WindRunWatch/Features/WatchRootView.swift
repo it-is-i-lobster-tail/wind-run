@@ -362,10 +362,13 @@ struct WatchRootView: View {
                 let access = await HeartRateMonitor.requestSessionAccess()
                 Trace.log(.health, "Workout access asked before the first run", ["allowed": access == .allowed])
             }
-            // The session kept while showing the iPhone's run ends first: only one can run at a time.
+            // The session kept while showing the iPhone's run ends first: only one can run at a time. Until
+            // the run's own session has started, a reading from the iPhone can't open it again.
+            LiveRunLink.shared.isStartingOwnRun = true
             await LiveRunLink.shared.releaseCompanionSession()
             isAskingHealth = false
             start()
+            LiveRunLink.shared.isStartingOwnRun = false
         }
     }
 }
