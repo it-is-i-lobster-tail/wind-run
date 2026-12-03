@@ -329,9 +329,10 @@ struct WaypointEditor: View {
                 .font(.headline)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
-                .minimumScaleFactor(0.8)
                 .truncationMode(.tail)
                 .padding(.horizontal, 14)
+                // A two-line name grows the pill instead of touching its edges.
+                .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, minHeight: Self.headerHeight)
                 .glassEffect(in: .capsule)
                 .accessibilityAddTraits(.isHeader)
