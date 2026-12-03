@@ -185,3 +185,15 @@ extension CoachWorkout {
         }
     }
 }
+
+extension CoachWorkout {
+    /// The session's distance target, for the run screen and the goal. A zero or negative target means none.
+    var positiveTargetMeters: Double? {
+        targetMeters.flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    /// The session's time target, for the run screen and the goal. A zero or negative target means none.
+    var positiveTargetSeconds: TimeInterval? {
+        targetSeconds.flatMap { $0 > 0 ? $0 : nil }
+    }
+}
