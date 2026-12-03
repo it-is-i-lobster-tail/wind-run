@@ -206,9 +206,9 @@ extension FAQ {
             Entry(
                 question: "Where are my plan's settings?",
                 answer: [
-                    "On the Coach tab, tap Plan settings. Change your run days and your usual long run day, choose how easy weeks are planned, and set heart rate coaching.",
+                    "On the Coach tab, tap the settings button at the top right. Plan settings lets you change your run days and your usual long run day, choose how easy weeks are planned, and set heart rate coaching.",
                     "Runs you've done this week stay where they are. What's left of the week is shared over your new days.",
-                    shot("coach-plan-settings", "Plan settings, on the Coach tab."),
+                    shot("coach-plan-settings", "The settings button opens Plan settings."),
                 ]
             ),
             Entry(
@@ -461,7 +461,8 @@ extension FAQ {
             Entry(
                 question: "Can I change settings on my watch?",
                 answer: [
-                    "Units can be changed in the watch app's Settings. Everything else, like call-outs, haptics and displays, is set on your iPhone and passed to your watch.",
+                    "Yes. The watch app's Settings has units, voice call-outs and haptics, which stay in step with your iPhone, and Save workouts to Health, heart rate and steps, which each device keeps for the runs it records.",
+                    "Displays, workouts and the coach are set on your iPhone and passed to your watch.",
                     shot("watch-settings", "Settings, at the bottom of the watch app."),
                 ]
             ),

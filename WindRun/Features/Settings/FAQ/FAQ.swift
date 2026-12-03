@@ -251,11 +251,11 @@ extension FAQ {
             Entry(
                 question: "What happens if I get hurt?",
                 answer: [
-                    "Tap Report injury on the Coach tab and pick how bad it is. The coach never diagnoses anything: it only changes your plan.",
+                    "Tap the bandage button at the top of the Coach tab, or Report injury on a run's page, and pick how bad it is. The coach never diagnoses anything: it only changes your plan.",
                     .figure(.injury),
                     "After an injury, the plan builds again from the shorter weeks you ran, not from your mileage before it. You can change the weeks back to suit you.",
                     "The coach only changes your training. If pain is severe or doesn't go away, stop and see a doctor or physio.",
-                    shot("coach-report-injury", "Report injury, on the Coach tab."),
+                    shot("coach-report-injury", "The bandage button reports an injury."),
                 ]
             ),
             Entry(
