@@ -23,7 +23,9 @@ struct LiveRunView: View {
     }
 
     var body: some View {
-        TimelineView(.periodic(from: receivedAt, by: 1)) { context in
+        // Ticks as the running time reaches each whole second, not a second after each reading came, so
+        // the time turns over here when it does on the other device.
+        TimelineView(.periodic(from: secondsStart, by: 1)) { context in
             content(at: context.date)
         }
         // Centered, like the run screen's own questions.
@@ -36,6 +38,12 @@ struct LiveRunView: View {
         } message: {
             Text("It's saved on your \(deviceName).")
         }
+    }
+
+    /// When the running time was last a whole number of seconds, which the clock here ticks from.
+    private var secondsStart: Date {
+        let elapsed = status.elapsed(at: receivedAt, receivedAt: receivedAt)
+        return receivedAt.addingTimeInterval(-(elapsed - elapsed.rounded(.down)))
     }
 
     private func content(at date: Date) -> some View {
@@ -55,7 +63,7 @@ struct LiveRunView: View {
 
                 Grid(horizontalSpacing: 16, verticalSpacing: 8) {
                     GridRow {
-                        reading("Distance", RunFormat.distance(status.meters, unit: unit))
+                        reading("Distance", RunFormat.distance(status.meters(at: date, receivedAt: receivedAt), unit: unit))
                         reading("Pace", RunFormat.pace(status.currentPace ?? status.averagePace, unit: unit))
                     }
                     if status.beatsPerMinute != nil {
