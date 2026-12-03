@@ -471,14 +471,7 @@ final class WorkoutSearchIndex {
     private static let version = 1
 
     nonisolated private static func file() throws -> URL {
-        let manager = FileManager.default
-        let support = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        var folder = support.appendingPathComponent("WorkoutSearch", isDirectory: true)
-        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try folder.setResourceValues(values)
-        return folder.appendingPathComponent("index.json")
+        try LocalFolder.unbackedUp("WorkoutSearch").appendingPathComponent("index.json")
     }
 
     private func load() {

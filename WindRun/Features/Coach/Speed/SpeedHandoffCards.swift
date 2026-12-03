@@ -31,9 +31,7 @@ struct SpeedHandoffCards: View {
             } icon: {
                 Image(systemName: "stopwatch").foregroundStyle(.tint)
             }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .windRunGlassCard()
+            .windRunCard()
             .onAppear { Trace.log(.coach, "Hand-back card shown") }
         }
     }
@@ -70,9 +68,7 @@ struct SpeedHandoffCards: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .windRunGlassCard()
+        .windRunCard()
         .onAppear { Trace.log(.coach, "Distance coach card shown", ["week": state.weeks.count]) }
     }
 
@@ -87,8 +83,6 @@ struct SpeedHandoffCards: View {
         } icon: {
             Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(.tint)
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .windRunGlassCard()
+        .windRunCard()
     }
 }

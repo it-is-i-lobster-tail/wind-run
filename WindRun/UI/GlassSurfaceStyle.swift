@@ -11,6 +11,13 @@ extension Color {
 }
 
 extension View {
+    /// A padded, full-width glass card with its content on the leading edge.
+    func windRunCard() -> some View {
+        padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .windRunGlassCard()
+    }
+
     func windRunGlassCard(interactive: Bool = false) -> some View {
         glassEffect(
             .regular

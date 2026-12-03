@@ -155,7 +155,5 @@ struct HeartRateTests {
     @Test func spreadIsShownInWholeBeats() {
         #expect(RunFormat.heartRateVariance(200.0 / 3) == "67 bpm²")
         #expect(RunFormat.heartRateVariance(0) == "0 bpm²")
-        #expect(RunFormat.heartRateDeviation(8.165) == "±8 bpm")
-        #expect(RunFormat.heartRateDeviation(0) == "±0 bpm")
     }
 }

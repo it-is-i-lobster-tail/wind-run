@@ -976,9 +976,7 @@ private struct RunSensorsSection: View {
                         SensorRowView(row: row, screen: screen)
                     }
                 }
-                .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .windRunGlassCard()
+                .windRunCard()
             }
             Button("Check Sensors Now", systemImage: "stethoscope") {
                 Trace.tap(screen, "Check Sensors Now")

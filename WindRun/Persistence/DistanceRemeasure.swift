@@ -28,33 +28,21 @@ enum DistanceRemeasure {
         defer { isRunning = false }
         let settled = now.addingTimeInterval(-RouteMigration.settlingTime)
         let speedMethod: String? = DistanceEstimator.speedMethod
-        var descriptor = FetchDescriptor<Run>(
-            predicate: #Predicate { $0.distanceMethodValue == speedMethod && $0.endDateValue != nil },
-            sortBy: [SortDescriptor(\.startDateValue, order: .reverse)]
-        )
-        descriptor.includePendingChanges = false
-        guard let ids = try? context.fetchIdentifiers(descriptor), !ids.isEmpty else { return 0 }
+        let ids = RunBackfill.finishedRunIDs(matching: #Predicate { $0.distanceMethodValue == speedMethod && $0.endDateValue != nil }, in: context)
+        guard !ids.isEmpty else { return 0 }
         let started = ContinuousClock.now
         var measured = 0
         var metersBefore = 0.0
         var metersAfter = 0.0
-        var sinceSave = 0
-        for id in ids {
-            if Task.isCancelled || isRecording(in: context) { break }
-            guard let run = context.model(for: id) as? Run, let end = run.endDate, end < settled else { continue }
+        await RunBackfill.walk(ids, in: context, saveEvery: saveEvery, pause: pause) { run in
+            guard let end = run.endDate, end < settled else { return false }
             let before = run.distanceMeters
-            guard run.remeasureDistance() else { continue }
+            guard run.remeasureDistance() else { return false }
             measured += 1
             metersBefore += before
             metersAfter += run.distanceMeters
-            sinceSave += 1
-            if sinceSave >= saveEvery {
-                context.saveQuietly()
-                sinceSave = 0
-            }
-            try? await Task.sleep(for: pause)
+            return true
         }
-        if sinceSave > 0 { context.saveQuietly() }
         // Counts and totals only.
         Trace.log(.app, "Distances measured again", [
             "runs": measured,
@@ -62,11 +50,5 @@ enum DistanceRemeasure {
             "ms": Int((ContinuousClock.now - started) / .milliseconds(1)),
         ])
         return measured
-    }
-
-    /// Only this device's own run counts. An unfinished run synced from another device, which recovery
-    /// leaves alone for a day, would otherwise hold the work off here too.
-    private static func isRecording(in context: ModelContext) -> Bool {
-        RunRecovery.recordingRunID() != nil
     }
 }
