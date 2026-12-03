@@ -178,7 +178,8 @@ struct ReturnToRunPill: View {
                         .font(.headline.weight(.bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                    Spacer(minLength: 8)
+                    // A gap between the name and the time, as on PowerJack's rest timer, which fits its words.
+                    Color.clear.frame(width: 12, height: 1)
                     if isPaused {
                         Text("Paused")
                             .font(.subheadline.weight(.semibold))
@@ -192,7 +193,6 @@ struct ReturnToRunPill: View {
                 .foregroundStyle(.tint)
                 .padding(.horizontal, 18)
                 .frame(minHeight: 44)
-                .frame(maxWidth: 340)
                 .background(.black, in: .capsule)
                 .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
                 .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
