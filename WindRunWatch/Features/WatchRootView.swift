@@ -245,6 +245,22 @@ struct WatchRootView: View {
                 LiveRunLink.shared.askForRemote()
             }
         }
+        #if DEBUG
+        // `-watchScreenDemo goal`, `settings` or `controls` opens that screen, for simulator screenshots.
+        .onAppear {
+            switch WatchScreenDemo.page {
+            case "goal":
+                let meters = DistanceGoalOptions.startingMeters(lastMeters: lastDistance, unit: unit)
+                path = [.goal(.distance(meters: meters))]
+            case "settings":
+                path = [.settings]
+            case "controls":
+                startRun()
+            default:
+                break
+            }
+        }
+        #endif
         .onChange(of: coachToday, initial: true) { sessions = WatchCoachSession.decode(coachToday) }
         .onChange(of: savedWorkouts, initial: true) { workouts = WatchSavedWorkout.decode(savedWorkouts) }
         .onChange(of: [powerJackRunsData, iCloudPowerJackRunsData], initial: true) {
@@ -353,12 +369,21 @@ struct WatchRootView: View {
 
     /// Only a workout session keeps the run going with the wrist down, and it needs workouts allowed in
     /// Health. The first run asks, even with heart rate off; after that the run starts at once.
+    /// A demo's run starts without Health asking first, so screenshots show the run, not the prompt.
+    private static var skipsHealthAsk: Bool {
+        #if DEBUG
+        WatchScreenDemo.page != nil
+        #else
+        false
+        #endif
+    }
+
     private func whenHealthHasAsked(_ start: @escaping () -> Void) {
         guard recorder == nil, !isPickingUpRun, !isAskingHealth else { return }
         // Buttons stay off until the run starts, so a second tap can't start a second run.
         isAskingHealth = true
         Task {
-            if HealthSync.shared.isAvailable, HealthSync.shared.access == .notDetermined {
+            if HealthSync.shared.isAvailable, HealthSync.shared.access == .notDetermined, !Self.skipsHealthAsk {
                 let access = await HeartRateMonitor.requestSessionAccess()
                 Trace.log(.health, "Workout access asked before the first run", ["allowed": access == .allowed])
             }
