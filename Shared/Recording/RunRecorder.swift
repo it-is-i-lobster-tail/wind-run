@@ -468,11 +468,6 @@ final class RunRecorder {
         return sunEvent
     }
 
-    /// Steps taken while running, for the run screen, or nil when step counting is off.
-    var footstepCount: Double? {
-        savesFootsteps && motion != nil ? footsteps?.total : nil
-    }
-
     /// Steps a minute right now, for the run screen, or nil when step counting is off or the sensor hasn't said.
     var cadence: Double? {
         savesFootsteps ? motion?.cadence : nil

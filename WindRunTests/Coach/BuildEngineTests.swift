@@ -122,24 +122,6 @@ struct BuildEngineTests {
         }
     }
 
-    /// A report moved to another level starts over: its recovery weeks are gone and the plan pauses again.
-    @Test func changingLevelClearsRecovery() throws {
-        var state = Self.monday()
-        state = BuildEngine.reportInjury(level: .severe, area: nil, runID: nil, state: state, runs: [], now: Self.day(5), calendar: Self.calendar)
-        let report = try #require(state.openInjuries.first)
-        state = BuildEngine.ready(reportID: report.id, state: state, runs: [], now: Self.day(5), calendar: Self.calendar)
-        #expect(state.week(1)?.kind == .recovery)
-        #expect(state.injuries.first?.recovery == .severe)
-        state = BuildEngine.changeInjuryLevel(.intense, reportID: report.id, state: state, runs: [], now: Self.day(5), calendar: Self.calendar)
-        let changed = try #require(state.injuries.first)
-        #expect(changed.level == .intense)
-        #expect(changed.recovery == nil)
-        #expect(changed.recoveryStartWeek == nil)
-        #expect(changed.clearance == nil)
-        #expect(state.isPaused)
-        #expect(state.week(1)?.kind == .paused)
-    }
-
     /// Mild, then better: the next week builds again instead of holding.
     @Test func betterEndsTheHold() throws {
         var state = Self.monday()

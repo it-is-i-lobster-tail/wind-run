@@ -37,23 +37,22 @@ struct DisplayModelTests {
 
     @Test func resetPutsStandardBackAndKeepsTheNameAndId() {
         var screen = hills
-        #expect(!screen.hasStandardSpots)
+        #expect(screen.metrics != DisplayScreen.standard.metrics)
 
         screen.reset()
 
         #expect(screen.id == hills.id)
         #expect(screen.name == "Hills")
-        #expect(screen.hasStandardSpots)
         #expect(screen.metrics == DisplayScreen.standard.metrics)
     }
 
     @Test func placingOneMetricLeavesStandard() {
         var screen = DisplayScreen.standard
-        #expect(screen.hasStandardSpots)
+        #expect(screen.metrics == DisplayScreen.standard.metrics)
 
         screen.place(.grade, in: .tile(0))
 
-        #expect(!screen.hasStandardSpots)
+        #expect(screen.metrics != DisplayScreen.standard.metrics)
     }
 
     @Test func noTilesFillFromTheStandardGrid() {

@@ -70,7 +70,8 @@ final class Run {
     var healthWorkoutIDValue: UUID?
     /// A stable id the coach refers to the run by.
     var runIDValue: UUID = UUID()
-    /// The runner's answers after the run (how hard it felt and so on), as the coach's JSON.
+    /// The runner's answers after the run (how hard it felt and so on), as the coach's JSON. Nothing reads or
+    /// writes it any more; it stays so the store and its CloudKit schema keep the same fields.
     var checkInDataValue: Data?
     /// For a structured run, each step as it was actually run, as JSON.
     var stepLogDataValue: Data?
@@ -196,7 +197,6 @@ extension Run {
     var coachWorkout: CoachWorkout? { coachWorkoutValue }
     var healthWorkoutID: UUID? { healthWorkoutIDValue }
     var runID: UUID { runIDValue }
-    var checkInData: Data? { checkInDataValue }
 
     /// The route in the order it was recorded.
     var route: [RouteSample] {
@@ -297,10 +297,6 @@ extension Run {
     var heartRateTimeline: [HeartRatePoint] {
         let clock = pauseClock
         return heartRateReadings.map { HeartRatePoint(activeTime: clock.activeTime(at: $0.timestamp), beatsPerMinute: $0.beatsPerMinute) }
-    }
-
-    func heartRatePoint(_ sample: HeartRateSample) -> HeartRatePoint {
-        HeartRatePoint(activeTime: activeTime(at: sample.timestamp), beatsPerMinute: sample.beatsPerMinute)
     }
 
     /// When the run last recorded a GPS fix, heart rate, steps or a barometer height, or nil if it never did.
@@ -419,11 +415,6 @@ extension Run {
         }
         endDateValue = date
         statusValue = .discarded
-    }
-
-    /// Stores the runner's after-run answers for the coach.
-    func saveCheckIn(_ data: Data?) {
-        checkInDataValue = data
     }
 
     /// Each step of a structured run as it was run, in order. Empty for other runs.
