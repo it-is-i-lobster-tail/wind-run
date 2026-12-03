@@ -24,6 +24,8 @@ struct FAQ {
     enum Part: Hashable, ExpressibleByStringLiteral {
         case text(String)
         case figure(Figure)
+        /// A screenshot from the app with the control the answer talks about circled.
+        case image(Screenshot)
 
         init(stringLiteral text: String) {
             self = .text(text)
@@ -37,6 +39,15 @@ struct FAQ {
         case buildUp
         case weekSplit
         case injury
+    }
+
+    /// A screenshot in the asset catalog's FAQ folder, and a line saying what's circled in it.
+    struct Screenshot: Hashable {
+        let name: String
+        let caption: String
+
+        /// The image's name in the asset catalog.
+        var assetName: String { "FAQ/" + name }
     }
 
     struct Source: Hashable {
@@ -55,7 +66,10 @@ extension FAQ {
         return questions.compactMap { byQuestion[$0] }
     }
 
-    static let topics: [Topic] = [
+    /// Every topic, in the order the page shows them: the big picture first, then screen by screen.
+    static let topics: [Topic] = coreTopics + controlTopics
+
+    static let coreTopics: [Topic] = [
         Topic(title: "About Wind Run", entries: [
             Entry(
                 question: "What is Wind Run?",
@@ -103,6 +117,7 @@ extension FAQ {
                     "The main workout can be a time, a distance, a free run or intervals. A distance can be a race distance, like a 5K or a half marathon, to the meter. Add a target pace if you want one.",
                     "Each interval step ends after a time, after a distance, at a waypoint, or when you tap Next on the run screen, the Lock Screen or your watch. So \"10 min warm-up, 5 × (3 min hard, 2 min easy), 10 min cooldown\" takes a few taps.",
                     "Swipe a workout to edit or delete it.",
+                    shot("workouts-new", "New Workout, on the Workout tab."),
                 ]
             ),
             Entry(
@@ -118,6 +133,7 @@ extension FAQ {
                     "Yes. A display is two big numbers and four smaller ones, and it's what your iPhone, Apple Watch and Lock Screen show during a workout.",
                     "Open the Workout tab's ••• menu and tap Displays to make your own, edit one, or pick your default. There are nearly 30 things to show, like pace, heart rate, splits, climb, grade and time of day.",
                     "Each workout can have its own display too. Pick it when you edit the workout. Rides and hikes start with displays made for them.",
+                    shot("workouts-more", "Displays, in the Workout tab's ••• menu."),
                 ]
             ),
             Entry(
@@ -126,6 +142,7 @@ extension FAQ {
                     "Turn them on in Settings › Personalization › Voice Call-outs. Pick a split, every distance from ¼ mi to 5 mi (or 250 m to 5 km) or every stretch of time from 30 sec to 30 min, and what you'd like to hear.",
                     "You can hear the pace of the split you just ran, your last mile or kilometer, your average, and your pace right now. Rides call out speed instead. Running and cycling keep their own choices.",
                     "The voice is recorded into the app, so it works with no signal and nothing is sent anywhere. The speaker button on the run screen mutes it for that run.",
+                    shot("settings-callouts", "Voice Call-outs, in Personalization."),
                 ]
             ),
             Entry(
@@ -133,6 +150,7 @@ extension FAQ {
                 answer: [
                     "Yes. In Settings › Personalization › Haptics, pick which devices buzz and how strongly. They buzz when a step changes, a goal is reached, an open step has gone on a while, or auto-pause stops or starts the clock.",
                     "Each device buzzes during the runs it records, so a run on your iPhone doesn't buzz your watch.",
+                    shot("settings-haptics", "Haptics, in Personalization."),
                 ]
             ),
             Entry(
@@ -140,6 +158,7 @@ extension FAQ {
                 answer: [
                     "It stops the clock when you stop, such as at a crossing, and starts it again when you move. Turn it on in Settings › Health & Motion.",
                     "With Motion & Fitness allowed, it waits for your footsteps and GPS to agree that you've stopped, so GPS drift can't keep the clock going, and only your footsteps start it again.",
+                    shot("settings-auto-pause", "Auto-pause, in Health & Motion."),
                 ]
             ),
             Entry(
@@ -154,6 +173,7 @@ extension FAQ {
                 answer: [
                     "Open the run and delete it from its page. If the run was saved to Apple Health, you can delete it from Health too, or keep it there.",
                     "If the run counted toward a coach plan, the coach simply takes it out of that week.",
+                    shot("run-detail-more", "Delete is in the run's ••• menu."),
                 ]
             ),
         ]),
@@ -173,6 +193,7 @@ extension FAQ {
                     "A timeline under the form shows when you'd reach your peak week, at 10% a week and at 5% a week, and redraws as you change anything.",
                     "If even 10% a week can't get you there, the plan still starts. It says your goal is ambitious and that you may need to walk some of your event.",
                     "Once the plan starts, only runs recorded with Wind Run count toward each week.",
+                    shot("coach-start", "Go further or Go faster, on the Coach tab."),
                 ]
             ),
             Entry(
@@ -230,10 +251,11 @@ extension FAQ {
             Entry(
                 question: "What happens if I get hurt?",
                 answer: [
-                    "Tap Report injury on the Coach tab and pick how bad it is. The coach never diagnoses anything: it only changes your plan.",
+                    "Tap the bandage button at the top of the Coach tab, or Report injury on a run's page, and pick how bad it is. The coach never diagnoses anything: it only changes your plan.",
                     .figure(.injury),
                     "After an injury, the plan builds again from the shorter weeks you ran, not from your mileage before it. You can change the weeks back to suit you.",
                     "The coach only changes your training. If pain is severe or doesn't go away, stop and see a doctor or physio.",
+                    shot("coach-report-injury", "The bandage button reports an injury."),
                 ]
             ),
             Entry(
@@ -278,6 +300,7 @@ extension FAQ {
                 answer: [
                     "Open the Map tab and tap Search. Type the way you'd say it: \"runs in Forest Park\", \"fastest 5K this year\", \"morning runs over 5 miles\", \"rainy runs\", or \"intervals last month\".",
                     "Search knows places, dates, times of day, distances, your best efforts, the weather and runs that went the same way. Close spellings still match, and if nothing matches exactly, it shows what comes close and why.",
+                    shot("map-history", "The History card opens Search."),
                 ]
             ),
             Entry(
@@ -293,12 +316,14 @@ extension FAQ {
                 answer: [
                     "Turn on Weather for Runs in Settings › Your Data. After each run, Wind Run asks Apple Weather once for its temperature, sky, wind and humidity.",
                     "It sends only the middle of a square about 5 km across that your run started in, and the time, never your route or where you started. The weather shows on the run's map, and you can search by it.",
+                    shot("settings-weather", "Weather for Runs, in Your Data."),
                 ]
             ),
             Entry(
                 question: "Can I compare runs?",
                 answer: [
                     "Yes. On the Search page, open Workout trends and comparisons to see how your runs, rides and workouts stack up over time.",
+                    shot("search-trends", "Workout trends and comparisons."),
                 ]
             ),
         ]),
@@ -340,6 +365,7 @@ extension FAQ {
                 answer: [
                     "An Apple Watch, AirPods Pro 3, Powerbeats Pro 2, or a Bluetooth chest strap paired in iOS Settings. Turn on heart rate in Settings › Health & Motion. It's off until you do.",
                     "Each run shows your heart rate live, and charts it over the whole run afterwards.",
+                    shot("settings-heart-rate", "Heart rate, in Health & Motion."),
                 ]
             ),
             Entry(
@@ -347,6 +373,7 @@ extension FAQ {
                 answer: [
                     "Open Settings › Health & Motion › Check Sensors. It shows what's set up and what's missing, with a way to fix each one.",
                     "Its live test runs for a minute so you can see readings come in. Nothing from the test is saved to Health or your runs, and GPS shows only how accurate it is, never where you are.",
+                    shot("settings-check-sensors", "Check Sensors, in Health & Motion."),
                 ]
             ),
         ]),
@@ -363,6 +390,7 @@ extension FAQ {
                 answer: [
                     "Yes, if you'd like. Turn on Save workouts to Health in Settings › Health & Motion. Each finished run or ride is added to Health with its distance, pauses, route and calories.",
                     "It's off until you turn it on. Turning it off stops new runs from being saved, and workouts already in Health stay there.",
+                    shot("settings-health", "Save workouts to Health, in Health & Motion."),
                 ]
             ),
             Entry(
@@ -379,6 +407,7 @@ extension FAQ {
                 answer: [
                     "Turn on iCloud Sync in Settings › Your Data. Your runs, routes, plans and settings are kept in your own private iCloud, so a new iPhone picks up where you left off. Only your Apple Account can read that copy.",
                     "Turning iCloud Sync off asks whether to delete that copy or keep it. Your runs stay on your iPhone.",
+                    shot("settings-icloud", "iCloud Sync, in Your Data."),
                 ]
             ),
             Entry(
@@ -386,6 +415,7 @@ extension FAQ {
                 answer: [
                     "Yes. Settings › Your Data › Export Runs saves spreadsheet files of your runs and their GPS readings, for looking at them yourself.",
                     "They say nothing about where or when you ran, or who you are: no locations, dates, times, heart rate, names or weight. GPS readings near where each run starts and finishes are left out too.",
+                    shot("settings-export", "Export Runs, in Your Data."),
                 ]
             ),
             Entry(
@@ -393,6 +423,7 @@ extension FAQ {
                 answer: [
                     "It chooses what your exports hide, so they can't lead anyone to your home. Hide the first and last stretch of every run, anywhere from 100 m to 1 km, or pin places on a map to hide, such as home or work.",
                     "Find it in Settings › Your Data. Pins never go in an export.",
+                    shot("settings-starting-point", "Starting Point, in Your Data."),
                 ]
             ),
             Entry(
@@ -400,6 +431,7 @@ extension FAQ {
                 answer: [
                     "A tool for reporting a problem, in Settings › Developer Tool. While it's on, Wind Run records what happens in the app to files on your iPhone, so you can share them with a bug report.",
                     "Leave it off unless you need it. The files leave out places, clock times, typed words, names, heart rate and weight, and they never leave your iPhone unless you share them. Turning it off deletes them.",
+                    shot("settings-trace", "Trace logging, in Developer Tool."),
                 ]
             ),
         ]),

@@ -163,6 +163,9 @@ private struct FAQAnswer: View {
                     FAQFigure(figure: figure)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.vertical, LayoutMetrics.compactSpacing)
+                    case .image(let screenshot):
+                    FAQScreenshotView(screenshot: screenshot)
+                        .padding(.vertical, LayoutMetrics.compactSpacing)
                 }
             }
 
@@ -183,6 +186,37 @@ private struct FAQAnswer: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A screenshot from the app with the control circled, and what's circled under it. A missing image shows
+/// nothing, so a renamed asset can't leave a blank box (FAQTests checks every one is there).
+private struct FAQScreenshotView: View {
+    let screenshot: FAQ.Screenshot
+
+    var body: some View {
+        if let image = UIImage(named: screenshot.assetName) {
+            VStack(spacing: 6) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 340, maxHeight: 380)
+                    .clipShape(.rect(cornerRadius: LayoutMetrics.curvedCornerRadius))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: LayoutMetrics.curvedCornerRadius)
+                            .strokeBorder(.separator)
+                    }
+                    .accessibilityLabel(Text("Screenshot: \(screenshot.caption)"))
+                    .accessibilityAddTraits(.isImage)
+                Text(screenshot.caption)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity)
+        }
     }
 }
 
