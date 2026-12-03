@@ -129,7 +129,7 @@ struct BuildService {
         let plan = CoachPlan(flavor: Self.flavor, startDate: state.planCalendar.firstStart, eventDate: state.goalDate, goalDistanceMeters: settings.goal.meters)
         context.insert(plan)
         save(state, to: plan, now: now)
-        Trace.log(.coach, "Plan started", ["weeks": state.planCalendar.count, "event": settings.goal.event.rawValue, "runDays": settings.runDays.count])
+        Trace.log(.coach, "Plan started", ["coach": settings.isSpeed ? "speed" : "distance", "weeks": state.planCalendar.count, "event": settings.goal.event.rawValue, "runDays": settings.runDays.count])
         return plan
     }
 
@@ -149,8 +149,21 @@ struct BuildService {
     /// At app open, after each saved run, and when the day changes.
     @discardableResult
     func refresh(_ plan: CoachPlan, now: Date = .now) -> BuildPlanState? {
-        perform(on: plan, now: now) { state, runs, now, calendar in
-            BuildEngine.refresh(state, runs: runs, now: now, calendar: calendar)
+        let context = context
+        return perform(on: plan, now: now) { state, runs, now, calendar in
+            var state = BuildEngine.refresh(state, runs: runs, now: now, calendar: calendar)
+            // A distance plan working up to a Speed goal goes back to the Speed coach once a run covers it.
+            if SpeedHandoff.handBackIfCovered(&state, runs: runs, now: now) {
+                Trace.log(.coach, "Plan handed back to the Speed coach", ["week": state.planCalendar.number(on: now, calendar: calendar)])
+                state = BuildEngine.refresh(state, runs: runs, now: now, calendar: calendar)
+            }
+            // A Speed plan's finished time trial sets or raises its paces, then the week's sessions take them.
+            let paces = state.settings.speed?.nowSeconds
+            SpeedTrialReader.count(in: &state, context: context, calendar: calendar)
+            if state.settings.speed?.nowSeconds != paces {
+                state = BuildEngine.refresh(state, runs: runs, now: now, calendar: calendar)
+            }
+            return state
         }
     }
 
@@ -225,7 +238,7 @@ enum BuildProjection {
                 longRunSeconds: nil,
                 outcome: planned.outcomeName
             )
-            sync(planned, into: week, in: context, calendar: calendar)
+            sync(planned, into: week, speed: state.settings.speed, hasDate: state.settings.hasDate, in: context, calendar: calendar)
         }
         for week in plan.weeks where !orders.contains(week.order) && !week.workouts.contains(where: \.isDone) {
             plan.removeWeek(week)
@@ -275,7 +288,7 @@ enum BuildProjection {
         }
     }
 
-    private static func sync(_ planned: BuildWeek, into week: CoachWeek, in context: ModelContext, calendar: Calendar) {
+    private static func sync(_ planned: BuildWeek, into week: CoachWeek, speed: SpeedGoal?, hasDate: Bool, in context: ModelContext, calendar: Calendar) {
         var ids = Set<UUID>()
         // A planned run with nothing left in the week for it is a rest day, so it isn't shown.
         let shown = planned.sessions.filter { !$0.status.isPlanned || $0.isToDo }
@@ -285,8 +298,15 @@ enum BuildProjection {
             let workout = week.workout(withSessionID: session.id)
                 ?? week.addWorkout(sessionID: session.id, kind: session.kind.rawValue, dayOffset: dayOffset)
             let practice = session.easyInstead == true ? nil : session.practice
-            let pace = practice == nil ? nil : session.practicePace
-            syncSteps(practice, meters: session.target.meters, pace: pace, workout: workout, context: context)
+            let speedWorkout = speed?.workout(for: session)
+            let pace = practice == nil ? speedWorkout?.mainPace : session.practicePace
+            if let speedWorkout {
+                syncSpeedSteps(speedWorkout, workout: workout, context: context)
+            } else {
+                syncSteps(practice, meters: session.target.meters, pace: pace, workout: workout, context: context)
+            }
+            let eventTitle = speed.map { $0.hasRaceDate ? "Race" : "Time trial" } ?? (hasDate ? session.kind.name : "Distance check")
+            let title = speedWorkout?.kind.title ?? practice?.title ?? (session.kind == .event ? eventTitle : session.kind.name)
             workout.update(
                 kind: session.kind.rawValue,
                 dayOffset: dayOffset,
@@ -295,16 +315,17 @@ enum BuildProjection {
                 status: session.status.rawName,
                 // The climb is shown from the plan, in the unit each screen uses, so none is kept here.
                 target: CoachWorkoutTarget(
-                    title: practice?.title ?? session.kind.name,
-                    detail: practice?.summary ?? "",
+                    title: title,
+                    detail: speedWorkout?.kind.why ?? practice?.summary ?? "",
                     notes: "",
-                    meters: session.target.meters,
+                    // A speed session runs as long as its steps take, even when the week's share left is less.
+                    meters: max(session.target.meters, speedWorkout.map { $0.estimatedMeters(easyPace: speed?.paces.map { ($0.easy.lowerBound + $0.easy.upperBound) / 2 } ?? 390) } ?? 0),
                     seconds: nil,
                     pace: pace,
                     effort: nil,
                     runWalk: nil,
                     isKeySession: session.kind != .easy,
-                    isQuality: practice != nil
+                    isQuality: practice != nil || speedWorkout?.kind.isQuality == true
                 )
             )
         }
@@ -314,6 +335,36 @@ enum BuildProjection {
             context.delete(workout)
         }
     }
+    /// A Speed plan session's steps, as a workout the run screen and the watch can follow. The work steps' pace is
+    /// the workout's target pace. Kept when nothing about the session changed.
+    private static func syncSpeedSteps(_ session: SpeedWorkout, workout: CoachWorkout, context: ModelContext) {
+        let signature = session.signature
+        guard signature != workout.stepsSignature || workout.intervalPlan == nil else { return }
+        let previous = workout.intervalPlan
+        let plan = IntervalPlan(name: session.kind.title)
+        context.insert(plan)
+        plan.targetPace = session.mainPace
+        for (index, group) in session.groups.enumerated() {
+            let block = plan.addBlock(repeatCount: group.repeats)
+            for step in group.steps {
+                let goal: IntervalGoal = if let seconds = step.seconds {
+                    .time(seconds)
+                } else if let meters = step.meters {
+                    .distance(meters: meters)
+                } else {
+                    .open
+                }
+                block.addStep(step.kind.intervalKind(first: index == 0), goal: goal)
+            }
+        }
+        workout.setIntervalPlan(plan)
+        workout.setStepsSignature(signature)
+        if let previous, previous.isCustomValue == nil, previous.runs.isEmpty,
+           (previous.coachWorkoutsValue ?? []).allSatisfy({ $0 === workout }) {
+            context.delete(previous)
+        }
+    }
+
     /// Keep the steps a recorded run used when an upcoming prescription changes.
     private static func syncSteps(_ practice: BuildPractice?, meters: Double, pace: ClosedRange<Double>?, workout: CoachWorkout, context: ModelContext) {
         let signature = practice.map { "\($0.rawValue)-\(meters)-\(pace?.lowerBound ?? 0)-\(pace?.upperBound ?? 0)" } ?? ""

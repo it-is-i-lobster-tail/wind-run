@@ -35,7 +35,7 @@ struct TermsAcceptance: Equatable {
         #if DEBUG
         // A `-seedCoachPlan` screenshot launch counts as accepted without keeping it, so the next ordinary
         // launch on that device still shows the terms.
-        if defaults == .standard, WindRunSeed.plansRequested { return true }
+        if defaults == .standard, WindRunSeed.plansRequested || CoachDemo.page != nil { return true }
         #endif
         return stored(in: defaults)?.version == currentVersion
     }

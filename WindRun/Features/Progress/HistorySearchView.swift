@@ -454,7 +454,7 @@ private struct HistorySearchContent: View {
                         .font(.body.weight(.medium))
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
-                    TextField("Place, date, distance, or workout", text: queryBinding)
+                    TextField("Place, date or distance", text: queryBinding)
                         .focused($searchFocused)
                         .submitLabel(.search)
                         .onSubmit {

@@ -14,6 +14,8 @@ struct ActiveRunView: View {
     @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
 
     let recorder: RunRecorder
+    /// Back: hides the run screen and leaves the run going, with a "Return to …" pill to come back.
+    var minimize: (() -> Void)?
 
     /// The question on screen: discard, finish, or finish a run that looks started by mistake.
     @State private var confirmation = Confirmation.discard
@@ -31,6 +33,12 @@ struct ActiveRunView: View {
             // Finished from the watch: the summary shows, as after Finish here.
             .onChange(of: recorder.run?.status) { _, status in
                 if status == .complete, !isShowingSummary {
+                    showSummary()
+                }
+            }
+            // Finished from the watch while this screen was hidden: the summary shows on the way back.
+            .onAppear {
+                if recorder.run?.status == .complete, !isShowingSummary {
                     showSummary()
                 }
             }
@@ -60,10 +68,15 @@ struct ActiveRunView: View {
             // and the Watch, which count from the same start.
             TimelineView(.periodic(from: run.clockStart(), by: 1)) { context in
                 let notices = notices(for: run, at: context.date)
-                // Fits the screen when it can, with the numbers in the middle. A coach session with steps
-                // on a small phone or at a large text size scrolls instead, so nothing is squeezed.
+                // Fits the screen when it can, with the numbers in the middle. A workout with steps on a small
+                // phone tries smaller numbers next. At a large text size it scrolls instead.
                 ViewThatFits(in: .vertical) {
                     content(for: run, notices: notices, at: context.date, fills: true)
+                    // A workout's steps on a small phone: smaller numbers keep the step's time or distance
+                    // left above the controls rather than scrolled under them.
+                    if recorder.steps != nil {
+                        content(for: run, notices: notices, at: context.date, fills: true, compact: true)
+                    }
                     ScrollView {
                         content(for: run, notices: notices, at: context.date, fills: false)
                     }
@@ -77,6 +90,15 @@ struct ActiveRunView: View {
             }
             .clipped()
             controls(for: run)
+        }
+        // Centered over the whole screen, not pinned to a button with an arrow, so it reads the same from
+        // Finish, Discard and the "…" menu.
+        .alert(confirmation.title(for: run.sport), isPresented: $isConfirming) {
+            confirmationActions(for: run)
+        } message: {
+            if let message = confirmation.message(for: run, unit: displayUnit(for: run)) {
+                Text(message)
+            }
         }
         .traceScreen("Active run")
         // Setup only: the run's workout session is the one reading heart rate, so no live test here.
@@ -95,22 +117,18 @@ struct ActiveRunView: View {
         #endif
     }
 
-    /// The mute button on the left and a "…" menu on the right, as ordinary navigation bar buttons, so they
-    /// get the system's glass.
+    /// Back on the left and a "…" menu on the right, as ordinary navigation bar buttons, so they get the
+    /// system's 44 pt glass.
     @ToolbarContentBuilder
     private func toolbar(for run: Run) -> some ToolbarContent {
-        if recorder.speaksAloud {
+        if let minimize {
             ToolbarItem(placement: .topBarLeading) {
-                Button(
-                    recorder.isVoiceMuted ? "Unmute voice" : "Mute voice",
-                    systemImage: recorder.isVoiceMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
-                ) {
-                    Trace.tap("Active run", recorder.isVoiceMuted ? "Unmute voice" : "Mute voice")
-                    recorder.setVoiceMuted(!recorder.isVoiceMuted)
+                Button("Back", systemImage: "chevron.backward") {
+                    Trace.tap("Active run", "Back")
+                    minimize()
                 }
                 .labelStyle(.iconOnly)
-                .accessibilityHint(recorder.isVoiceMuted ? "Call-outs are muted for this run." : "Mutes call-outs for this run.")
-                .sensoryFeedback(.selection, trigger: recorder.isVoiceMuted)
+                .accessibilityHint("Goes back to the app. The \(run.sport.noun) keeps going.")
             }
         }
         // Between the two buttons, as tall as they are.
@@ -129,6 +147,15 @@ struct ActiveRunView: View {
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
+                if recorder.speaksAloud {
+                    Button(
+                        recorder.isVoiceMuted ? "Unmute voice" : "Mute voice",
+                        systemImage: recorder.isVoiceMuted ? "speaker.wave.2.fill" : "speaker.slash.fill"
+                    ) {
+                        Trace.tap("Active run", recorder.isVoiceMuted ? "Menu: Unmute voice" : "Menu: Mute voice")
+                        recorder.setVoiceMuted(!recorder.isVoiceMuted)
+                    }
+                }
                 if run.status == .paused, let steps = skippableSteps {
                     Button("Skip step", systemImage: "forward.end.fill") {
                         advanceStep(at: steps.index)
@@ -147,8 +174,9 @@ struct ActiveRunView: View {
         }
     }
 
-    private func content(for run: Run, notices: [RunNotice], at date: Date, fills: Bool) -> some View {
-        VStack(spacing: LayoutMetrics.sectionSpacing) {
+    private func content(for run: Run, notices: [RunNotice], at date: Date, fills: Bool, compact: Bool = false) -> some View {
+        let runUnit = displayUnit(for: run)
+        return VStack(spacing: LayoutMetrics.sectionSpacing) {
             if run.status == .paused, recorder.isAutoPaused {
                 Text("Starts again when you move.")
                     .font(.subheadline.weight(.medium))
@@ -163,28 +191,28 @@ struct ActiveRunView: View {
                 } : nil)
             }
             if let workout = run.coachWorkout {
-                CoachSessionBanner(target: workout.target, unit: unit, compact: true)
+                CoachSessionBanner(target: workout.target, unit: runUnit, compact: true)
             }
 
             if fills { Spacer(minLength: 0) }
 
             VStack(spacing: LayoutMetrics.sectionSpacing * 1.5) {
                 // The runner's display screen, the same six readings as the Watch and the Lock Screen.
-                if let snapshot = recorder.snapshot(at: date, unit: unit) {
+                if let snapshot = recorder.snapshot(at: date, unit: runUnit) {
                     RunDisplayScreenView(
                         readings: recorder.displayScreen.readings(snapshot),
-                        compact: recorder.waypointProgress?.target != nil
+                        compact: compact || recorder.waypointProgress?.target != nil
                     )
                 }
                 if let steps = recorder.steps {
                     VStack(spacing: LayoutMetrics.compactSpacing) {
                         if !steps.isFinished {
-                            StepPreviewStrip(steps: steps, route: recorder.waypointProgress, unit: unit)
+                            StepPreviewStrip(steps: steps, route: recorder.waypointProgress, unit: runUnit)
                         }
                         if let route = recorder.waypointProgress {
                             ActiveWaypointLeg(progress: route)
                         } else {
-                            StepPanel(steps: steps, elapsed: run.activeDuration(at: date), meters: run.distanceMeters, unit: unit)
+                            StepPanel(steps: steps, elapsed: run.activeDuration(at: date), meters: run.distanceMeters, unit: runUnit)
                         }
                     }
                 }
@@ -194,6 +222,12 @@ struct ActiveRunView: View {
         }
         .padding([.horizontal, .top])
         .animation(.snappy, value: run.status)
+    }
+
+    /// A saved workout runs in its own unit, as on its ready screen and the Watch; any other run in the
+    /// runner's.
+    private func displayUnit(for run: Run) -> DistanceUnit {
+        run.intervalPlan?.distanceUnit ?? unit
     }
 
     /// What the screen has to say beside the numbers, most important first.
@@ -267,16 +301,18 @@ struct ActiveRunView: View {
         return steps
     }
 
+    /// While running, only Pause, centered (with Skip beside it when a workout's step can be skipped);
+    /// Finish lives in the "…" menu. Paused, it splits into Discard (red), Resume and Finish (green).
     private func controls(for run: Run) -> some View {
         let isPaused = run.status == .paused
         let steps = isPaused ? nil : skippableSteps
-        let layout = steps != nil
-            ? AnyLayout(ZStackLayout(alignment: .bottomTrailing))
-            : AnyLayout(HStackLayout(alignment: .bottom, spacing: LayoutMetrics.sectionSpacing))
+        let layout = isPaused
+            ? AnyLayout(HStackLayout(alignment: .bottom, spacing: LayoutMetrics.sectionSpacing))
+            : AnyLayout(ZStackLayout(alignment: .bottomTrailing))
         return GlassEffectContainer(spacing: LayoutMetrics.sectionSpacing) {
             layout {
                 if isPaused {
-                    RoundControl(title: "Discard", systemImage: "trash") {
+                    RoundControl(title: "Discard", systemImage: "trash", tint: .discardFill) {
                         ask(.discard)
                     }
                 }
@@ -285,14 +321,14 @@ struct ActiveRunView: View {
                              prominent: true) {
                     if isPaused { recorder.resume() } else { recorder.pause() }
                 }
-                .frame(maxWidth: steps != nil ? .infinity : nil)
+                .frame(maxWidth: isPaused ? nil : .infinity)
 
                 if let steps {
                     RoundControl(title: "Skip", systemImage: "forward.end.fill") {
                         advanceStep(at: steps.index)
                     }
-                } else {
-                    RoundControl(title: "Finish", systemImage: "flag.checkered", prominent: !isPaused) {
+                } else if isPaused {
+                    RoundControl(title: "Finish", systemImage: "flag.checkered", tint: .finishFill) {
                         askToFinish(run)
                     }
                 }
@@ -300,15 +336,6 @@ struct ActiveRunView: View {
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: steps != nil)
         .animation(.snappy, value: run.status)
-        // On the buttons, so the question opens beside Finish or Discard, where the runner's thumb already
-        // is, rather than at the top of the screen over the Paused pill and any notice.
-        .confirmationDialog(confirmation.title(for: run.sport), isPresented: $isConfirming, titleVisibility: .visible) {
-            confirmationActions(for: run)
-        } message: {
-            if let message = confirmation.message(for: run, unit: unit) {
-                Text(message)
-            }
-        }
         .frame(maxWidth: .infinity)
         .padding(.horizontal)
         .padding(.top, LayoutMetrics.compactSpacing)
@@ -331,6 +358,9 @@ struct ActiveRunView: View {
             Button("Discard \(run.sport.noun)", role: .destructive) {
                 Trace.tap("Active run", "Discard this run?: Discard run")
                 discard()
+            }
+            Button("Cancel", role: .cancel) {
+                Trace.tap("Active run", "Discard this run?: Cancel")
             }
         case .finish:
             Button("Finish \(run.sport.noun)") {
@@ -719,9 +749,17 @@ private struct RoundControl: View {
     let title: String
     let systemImage: String
     var prominent = false
+    /// A colored button that isn't the main one: red Discard and green Finish while paused.
+    var tint: Color?
     let action: () -> Void
 
     private var size: CGFloat { prominent ? 96 : 72 }
+
+    private var glass: Glass {
+        if prominent { return .regular.tint(.accentColor).interactive() }
+        if let tint { return .regular.tint(tint).interactive() }
+        return .regular.interactive()
+    }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -731,15 +769,12 @@ private struct RoundControl: View {
             } label: {
                 Image(systemName: systemImage)
                     .font(prominent ? .largeTitle : .title2)
-                    .foregroundStyle(prominent ? .onAccent : .primary)
+                    .foregroundStyle(prominent || tint != nil ? .onAccent : .primary)
                     .frame(width: size, height: size)
                     .contentShape(.circle)
             }
             .buttonStyle(.plain)
-            .glassEffect(
-                prominent ? .regular.tint(.accentColor).interactive() : .regular.interactive(),
-                in: .circle
-            )
+            .glassEffect(glass, in: .circle)
             .accessibilityLabel(title)
 
             Text(title)

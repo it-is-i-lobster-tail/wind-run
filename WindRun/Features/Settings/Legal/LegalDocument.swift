@@ -23,7 +23,7 @@ struct LegalDocument: Hashable {
 extension LegalDocument {
     static let privacyPolicy = LegalDocument(
         title: "Privacy Policy",
-        lastUpdated: "November 29, 2026",
+        lastUpdated: "December 1, 2026",
         sections: [
             Section(
                 heading: "The Short Version",
@@ -43,7 +43,11 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Apple Health",
-                body: "Apple Health is optional and off until you turn it on. With Save workouts to Health on, Wind Run adds each finished run or ride to Health as a workout with its distance, route and calories. With your permission it reads heart rate, resting heart rate, steps, distance, running power, and cycling cadence and power during a workout, your weight for calories, and your last 4 weeks of workouts when you set up the coach. Health data is used only to show and measure your runs inside Wind Run. It is never used for advertising, never sold, and never shared with anyone. Deleting a run can also remove its workout from Health when you ask. You can change what Wind Run may read or save at any time in the Health app or in iOS Settings."
+                body: "Apple Health is optional and off until you turn it on. With Save workouts to Health on, Wind Run adds each finished run or ride to Health as a workout with its distance, route and calories. With your permission it reads heart rate, resting heart rate, steps, distance, running power, and cycling cadence and power during a workout, your weight for calories, your date of birth and sex for race comparisons, and your last 4 weeks of workouts when you set up the coach. Health data is used only to show and measure your runs inside Wind Run. It is never used for advertising, never sold, and never shared with anyone. Deleting a run can also remove its workout from Health when you ask. You can change what Wind Run may read or save at any time in the Health app or in iOS Settings."
+            ),
+            Section(
+                heading: "Age and Sex for Race Comparisons",
+                body: "The Speed coach can compare a race time with other finishers, and that works without anything about you. To compare you with runners your own age and sex instead, you can add your birthday and sex in the comparison card. With your permission, Wind Run fills them in from Apple Health, and you can change them by hand at any time or leave them out. They are used only for this comparison, which is worked out on your iPhone from summary tables built into the app. They are kept only on your iPhone and are never sent to the developer or anyone else. They are left out of iCloud Sync, your Apple Watch, exports and trace logs. You can remove them in the comparison card."
             ),
             Section(
                 heading: "Heart Rate Devices",
@@ -83,7 +87,7 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Age and Children",
-                body: "Wind Run is intended only for adults 18 and older. Where Apple says an age law applies to you, Wind Run asks Apple on iPhone, through Declared Age Range, whether you are 18 or older. Apple works out whether a law applies from where you are and your Apple Account; Wind Run only learns the yes or no, never where you are. Apple shows its own sheet, and you choose whether to share. Wind Run only learns whether you are 18 or older, never your birthday or exact age, and keeps only that you passed, or that no check was needed, on your iPhone and your paired Apple Watch. It never keeps an age. It is never sent to the developer, to iCloud or to anyone else, and it isn't written to trace logs. If Apple says you are under 18, Wind Run can't be used, and where a law applies it can't be used until you share your age range. Where no law applies, or Apple can't say, Wind Run doesn't ask, and it checks again each time it opens. Once you pass, you aren't asked again on that iPhone."
+                body: "Wind Run is intended only for adults 18 and older. Where Apple says an age law applies to you, Wind Run asks Apple on iPhone, through Declared Age Range, whether you are 18 or older. Apple works out whether a law applies from where you are and your Apple Account; Wind Run only learns the yes or no, never where you are. Apple shows its own sheet, and you choose whether to share. Wind Run only learns whether you are 18 or older, never your birthday or exact age, and keeps only that you passed, or that no check was needed, on your iPhone and your paired Apple Watch. The age check never keeps an age. Its answer is never sent to the developer, to iCloud or to anyone else, and it isn't written to trace logs. If Apple says you are under 18, Wind Run can't be used, and where a law applies it can't be used until you share your age range. Where no law applies, or Apple can't say, Wind Run doesn't ask, and it checks again each time it opens. Once you pass, you aren't asked again on that iPhone."
             ),
             Section(
                 heading: "Public Source Code",
@@ -98,7 +102,7 @@ extension LegalDocument {
 
     static let termsAndConditions = LegalDocument(
         title: "Terms and Conditions",
-        lastUpdated: "November 29, 2026",
+        lastUpdated: "December 1, 2026",
         sections: [
             Section(
                 heading: "Agreement",
@@ -135,6 +139,10 @@ extension LegalDocument {
             Section(
                 heading: "The Coach",
                 body: "Coach plans are general and built only from what you tell the app and from your runs. The coach does not know your health, and its plans may not suit you. You decide whether to run each workout, and you can ease off, skip or stop at any time. Reporting an injury in the app only changes your plan. It is not a substitute for medical care."
+            ),
+            Section(
+                heading: "Race Comparisons",
+                body: "When the coach compares a race time with other runners, it uses published race statistics: Compare Running Finish Times and The State of US Marathons 2025 from RunRepeat, and What's a Good 5K Time? by Brian Rock in Outside (2025). Those figures belong to their authors, and Wind Run is not affiliated with or endorsed by them. Settings › FAQ links to each source. Comparisons are rough estimates for motivation, not rankings or official results."
             ),
             Section(
                 heading: "No Guarantees",
