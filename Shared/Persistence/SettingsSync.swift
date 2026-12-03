@@ -64,6 +64,8 @@ final class SettingsSync: NSObject {
     nonisolated static let liveRunIDField = "liveRunID"
     /// Asks the other device for its live run, such as when the watch app has just opened.
     nonisolated static let liveRunHelloField = "liveRunHello"
+    /// Sent by the device showing the other's run while it's on screen there, true, and when it stops, false.
+    nonisolated static let liveRunWatchingField = "liveRunWatching"
     /// Marks a message that carries the whole application context, sent as well while the other device is
     /// awake, so a change shows there at once instead of whenever the system passes the context on.
     nonisolated static let contextNowField = "contextNow"
@@ -274,6 +276,11 @@ final class SettingsSync: NSObject {
             guard let command = LiveRunCommand(rawValue: value),
                   let id = (message[Self.liveRunIDField] as? String).flatMap(UUID.init(uuidString:)) else { return true }
             Task { @MainActor in LiveRunLink.shared.perform(command, runID: id) }
+            return true
+        }
+        if let watching = message[Self.liveRunWatchingField] as? Bool {
+            guard let id = (message[Self.liveRunIDField] as? String).flatMap(UUID.init(uuidString:)) else { return true }
+            Task { @MainActor in LiveRunLink.shared.otherDeviceWatching(watching, runID: id) }
             return true
         }
         if message[Self.liveRunHelloField] != nil {

@@ -608,7 +608,8 @@ extension Run {
             steps: stepTotal,
             hasBarometer: !barometricAltitude.isEmpty,
             countsSteps: sport != .cycling,
-            recordedOnWatch: devices?.recorder.kind == .appleWatch
+            recordedOnWatch: devices?.recorder.kind == .appleWatch,
+            runSeconds: endDate.map { $0.timeIntervalSince(startDate) }
         )
     }
 

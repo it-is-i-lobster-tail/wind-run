@@ -92,7 +92,12 @@ final class RunRecorder {
     private var lastCheckedElapsed: TimeInterval = 0
     /// When footsteps and the barometer were last written to the run, so a run the app is closed in keeps them.
     private var sensorsSavedAt: Date?
-    private static let sensorSaveInterval: TimeInterval = 60
+    /// How long between those writes `seconds` into a run: a minute at first, stretching to five as the
+    /// run goes on. Each write encodes every footstep and barometer reading so far, so on a long hike a
+    /// minute apart would write the same thousands of readings again and again for little gain.
+    static func sensorSaveInterval(after seconds: TimeInterval) -> TimeInterval {
+        min(5 * 60, max(60, seconds / 12))
+    }
     /// Times the location stream has been started again this run after it ended on its own.
     private var locationRestarts = 0
     private static let maximumLocationRestarts = 5
@@ -122,6 +127,8 @@ final class RunRecorder {
     /// Climb and drop from the barometer, for elevation and calories, or nil without one or without
     /// Motion & Fitness allowed.
     private var altimeter: AltimeterMonitor?
+    /// The battery through this run, for its sensor report and the trace.
+    private var battery: RunBatteryLog?
     /// Stops and starts the run on its own, or nil when auto-pause is off.
     private var autoPause: AutoPause?
     /// True while the run is paused because the runner stood still, not because they tapped Pause.
@@ -292,6 +299,7 @@ final class RunRecorder {
         }
         hasNoStepDistance = !usesGPS && motion == nil && !asksForMotion && workoutSession == nil
         saveSensorReport(for: run, measuresHeartRate: measuresHeartRate, countsSteps: countsSteps)
+        startBatteryLog(for: run)
         // What actually started, which can differ from what was asked for: no motion without Motion &
         // Fitness, no barometer on some devices, no heart rate without Health workouts allowed.
         Trace.log(.run, "Sensors", [
@@ -487,8 +495,11 @@ final class RunRecorder {
         stopMotion()
         stopClock()
         let barometer = stopAltimeter()
+        let batteryReport = battery?.finish()
+        battery = nil
         guard let run else { return }
         settleSensorReport(for: run)
+        if let batteryReport { run.updateSensorReport { $0.battery = batteryReport } }
         run.saveStepCounts(keptStepCounts)
         if let barometer { run.saveBarometricAltitude(barometer) }
         if var tracker = steps {
@@ -541,6 +552,8 @@ final class RunRecorder {
         stopLiveActivity()
         stopClock()
         stopAltimeter()
+        battery?.stop()
+        battery = nil
         speaker.stop()
         RunRecovery.markRecording(nil)
         SensorCheck.runEnded()
@@ -597,6 +610,7 @@ final class RunRecorder {
         }
         if usesGPS { startAltimeterAndClimb(continuing: run.barometricAltitude) }
         readRunnerProfile()
+        startBatteryLog(for: run)
         let monitor = makeWorkoutSession()
         monitor.recover(session, readsHeartRate: measuresHeartRate && HealthSync.shared.access == .allowed)
         workoutSession = monitor
@@ -733,11 +747,11 @@ final class RunRecorder {
         ])
     }
 
-    /// Writes the footsteps and barometer readings so far to the run about once a minute. They're otherwise
+    /// Writes the footsteps and barometer readings so far to the run every minute or few. They're otherwise
     /// only kept at a pause or the finish, and a run the app is closed in would lose them.
     private func saveSensorsIfDue(at date: Date) {
         guard let run, !run.isFinished, savesFootsteps || altimeter != nil || !stepCounts.isEmpty else { return }
-        if let sensorsSavedAt, date.timeIntervalSince(sensorsSavedAt) < Self.sensorSaveInterval { return }
+        if let sensorsSavedAt, date.timeIntervalSince(sensorsSavedAt) < Self.sensorSaveInterval(after: date.timeIntervalSince(run.startDate)) { return }
         sensorsSavedAt = date
         run.saveStepCounts(keptStepCounts)
         if let altimeter { run.saveBarometricAltitude(altimeter.samples) }
@@ -792,6 +806,15 @@ final class RunRecorder {
         if workoutSession == nil {
             heartRateBlocked = .couldNotStart
         }
+    }
+
+    /// Notes the battery from the run's start, or carries on from what a run picked up again already had.
+    private func startBatteryLog(for run: Run) {
+        battery?.stop()
+        let log = RunBatteryLog(continuing: run.sensorReport?.battery, startedAt: run.startDate)
+        battery = log
+        log.start()
+        run.updateSensorReport { $0.battery = log.report }
     }
 
     /// Keeps what was set up and what started, so the finished run can say why something is missing.
