@@ -74,10 +74,10 @@ enum DistanceGoalOptions {
 
     /// Race distances to the meter, so a half marathon's goal buzz comes at 21.1 km, not at 21.
     static let races = [
-        Race(name: "5K", spokenName: "5K", meters: 5_000),
-        Race(name: "10K", spokenName: "10K", meters: 10_000),
-        Race(name: "Half", spokenName: "Half marathon", meters: 21_097.5),
-        Race(name: "Marathon", spokenName: "Marathon", meters: 42_195),
+        Race(name: "5K", spokenName: "5K", meters: RaceDistance.fiveK),
+        Race(name: "10K", spokenName: "10K", meters: RaceDistance.tenK),
+        Race(name: "Half", spokenName: "Half marathon", meters: RaceDistance.halfMarathon),
+        Race(name: "Marathon", spokenName: "Marathon", meters: RaceDistance.marathon),
     ]
 
     /// Last time's distance in whole units of this unit, or 5 km or 3 mi the first time.

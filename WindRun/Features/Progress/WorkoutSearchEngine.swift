@@ -748,7 +748,7 @@ private struct SearchParser {
         for match in take(Self.measurement) { addQuantity(match) }
         for match in take(Self.raceDistance) {
             let half = match[1].lowercased().hasPrefix("half")
-            intent.append(.distance(.about, half ? 21_097.5 : 42_195, half ? "Half marathon" : "Marathon"))
+            intent.append(.distance(.about, half ? RaceDistance.halfMarathon : RaceDistance.marathon, half ? "Half marathon" : "Marathon"))
         }
         if intent.filters.contains(where: { if case .duration = $0 { true } else { false } }) {
             _ = take(Self.activeTime)
@@ -900,8 +900,8 @@ private struct SearchParser {
     private mutating func addEffort(_ typed: String) {
         let word = typed.lowercased()
         let meters: Double?
-        if word.hasPrefix("half") { meters = 21_097.5 }
-        else if word.hasPrefix("marathon") { meters = 42_195 }
+        if word.hasPrefix("half") { meters = RaceDistance.halfMarathon }
+        else if word.hasPrefix("marathon") { meters = RaceDistance.marathon }
         else if word.contains("mi") && !word.contains("m ") && word.range(of: #"\d\s*m(?:et|$)"#, options: .regularExpression) == nil {
             let count = word.hasPrefix("2") || word.hasPrefix("two") ? 2.0 : (word.hasPrefix("10") || word.hasPrefix("ten") ? 10.0 : 1.0)
             meters = WorkoutSearchEfforts.standard(near: count * DistanceUnit.miles.meters)
@@ -1207,7 +1207,7 @@ private struct SearchParser {
             intent.append(.calories(op, value, text))
         } else {
             let feet = unit.hasPrefix("f") || (unit.isEmpty && self.feet)
-            intent.append(.climb(op, feet ? value * 0.3048 : value, text))
+            intent.append(.climb(op, feet ? value * DistanceUnit.metersPerFoot : value, text))
         }
     }
 }

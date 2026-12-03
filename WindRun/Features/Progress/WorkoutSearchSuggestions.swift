@@ -65,8 +65,8 @@ enum WorkoutSearchSuggestions {
         }
         // A best effort the history has, the longest of 5K, 10K and the half that most runs reach.
         let efforts: [(Double, String)] = unit == .miles
-            ? [(21_097.5, "Fastest half marathon"), (10_000, "Fastest 10K"), (5_000, "Fastest 5K"), (1_609.344, "Fastest mile")]
-            : [(21_097.5, "Fastest half marathon"), (10_000, "Fastest 10K"), (5_000, "Fastest 5K"), (1_000, "Fastest 1K")]
+            ? [(RaceDistance.halfMarathon, "Fastest half marathon"), (RaceDistance.tenK, "Fastest 10K"), (RaceDistance.fiveK, "Fastest 5K"), (DistanceUnit.miles.meters, "Fastest mile")]
+            : [(RaceDistance.halfMarathon, "Fastest half marathon"), (RaceDistance.tenK, "Fastest 10K"), (RaceDistance.fiveK, "Fastest 5K"), (DistanceUnit.kilometers.meters, "Fastest 1K")]
         if let effort = efforts.first(where: { effort in
             records.filter { $0.bestEfforts?[WorkoutSearchEfforts.key(effort.0)] != nil }.count >= 3
         }) {

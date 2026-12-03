@@ -108,25 +108,10 @@ struct SpeedSetupView: View {
     }
 
     private var startBar: some View {
-        VStack(spacing: 6) {
-            if let problem = model.startProblem {
-                Text(problem)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            Button {
-                Trace.tap("Speed setup", "Start my plan", ["distance": model.distance.rawValue, "runDays": model.days.runDays.count, "trial": model.startsWithTrial, "covered": model.isCovered])
-                if model.isCovered { start() } else { asksAboutDistance = true }
-            } label: {
-                Text("Start my plan").frame(maxWidth: .infinity)
-            }
-            .prominentAccentButton()
-            .font(.headline)
-            .controlSize(.extraLarge)
-            .disabled(!model.canStart)
+        StartPlanBar(problem: model.startProblem, canStart: model.canStart) {
+            Trace.tap("Speed setup", "Start my plan", ["distance": model.distance.rawValue, "runDays": model.days.runDays.count, "trial": model.startsWithTrial, "covered": model.isCovered])
+            if model.isCovered { start() } else { asksAboutDistance = true }
         }
-        .padding()
     }
 
     private func start() {

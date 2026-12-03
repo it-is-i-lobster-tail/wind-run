@@ -32,7 +32,8 @@ SOURCES = ["WorkoutSearchEngine.swift", "WorkoutSearchVocabulary.swift", "Workou
 def build(work):
     binary = work / "harness"
     product = ROOT / "WindRun/Features/Progress"
-    files = [str(product / name) for name in SOURCES] + [str(HERE / "Stubs.swift"), str(HERE / "main.swift")]
+    shared = [ROOT / "Shared/Models/RaceDistance.swift", ROOT / "Shared/Display/DistanceUnitHeight.swift"]
+    files = [str(product / name) for name in SOURCES] + [str(path) for path in shared] + [str(HERE / "Stubs.swift"), str(HERE / "main.swift")]
     subprocess.run(["swiftc", "-O", "-swift-version", "5", "-enable-bare-slash-regex", "-default-isolation", "MainActor", *files, "-o", str(binary)], check=True)
     return binary
 
