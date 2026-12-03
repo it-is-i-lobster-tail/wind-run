@@ -14,6 +14,8 @@ struct ActiveRunView: View {
     @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
 
     let recorder: RunRecorder
+    /// Back: hides the run screen and leaves the run going, with a "Return to …" pill to come back.
+    var minimize: (() -> Void)?
 
     /// The question on screen: discard, finish, or finish a run that looks started by mistake.
     @State private var confirmation = Confirmation.discard
@@ -31,6 +33,12 @@ struct ActiveRunView: View {
             // Finished from the watch: the summary shows, as after Finish here.
             .onChange(of: recorder.run?.status) { _, status in
                 if status == .complete, !isShowingSummary {
+                    showSummary()
+                }
+            }
+            // Finished from the watch while this screen was hidden: the summary shows on the way back.
+            .onAppear {
+                if recorder.run?.status == .complete, !isShowingSummary {
                     showSummary()
                 }
             }
@@ -109,22 +117,18 @@ struct ActiveRunView: View {
         #endif
     }
 
-    /// The mute button on the left and a "…" menu on the right, as ordinary navigation bar buttons, so they
-    /// get the system's glass.
+    /// Back on the left and a "…" menu on the right, as ordinary navigation bar buttons, so they get the
+    /// system's 44 pt glass.
     @ToolbarContentBuilder
     private func toolbar(for run: Run) -> some ToolbarContent {
-        if recorder.speaksAloud {
+        if let minimize {
             ToolbarItem(placement: .topBarLeading) {
-                Button(
-                    recorder.isVoiceMuted ? "Unmute voice" : "Mute voice",
-                    systemImage: recorder.isVoiceMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
-                ) {
-                    Trace.tap("Active run", recorder.isVoiceMuted ? "Unmute voice" : "Mute voice")
-                    recorder.setVoiceMuted(!recorder.isVoiceMuted)
+                Button("Back", systemImage: "chevron.backward") {
+                    Trace.tap("Active run", "Back")
+                    minimize()
                 }
                 .labelStyle(.iconOnly)
-                .accessibilityHint(recorder.isVoiceMuted ? "Call-outs are muted for this run." : "Mutes call-outs for this run.")
-                .sensoryFeedback(.selection, trigger: recorder.isVoiceMuted)
+                .accessibilityHint("Goes back to the app. The \(run.sport.noun) keeps going.")
             }
         }
         // Between the two buttons, as tall as they are.
@@ -143,6 +147,15 @@ struct ActiveRunView: View {
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
+                if recorder.speaksAloud {
+                    Button(
+                        recorder.isVoiceMuted ? "Unmute voice" : "Mute voice",
+                        systemImage: recorder.isVoiceMuted ? "speaker.wave.2.fill" : "speaker.slash.fill"
+                    ) {
+                        Trace.tap("Active run", recorder.isVoiceMuted ? "Menu: Unmute voice" : "Menu: Mute voice")
+                        recorder.setVoiceMuted(!recorder.isVoiceMuted)
+                    }
+                }
                 if run.status == .paused, let steps = skippableSteps {
                     Button("Skip step", systemImage: "forward.end.fill") {
                         advanceStep(at: steps.index)
@@ -288,16 +301,18 @@ struct ActiveRunView: View {
         return steps
     }
 
+    /// While running, only Pause, centered (with Skip beside it when a workout's step can be skipped);
+    /// Finish lives in the "…" menu. Paused, it splits into Discard (red), Resume and Finish (green).
     private func controls(for run: Run) -> some View {
         let isPaused = run.status == .paused
         let steps = isPaused ? nil : skippableSteps
-        let layout = steps != nil
-            ? AnyLayout(ZStackLayout(alignment: .bottomTrailing))
-            : AnyLayout(HStackLayout(alignment: .bottom, spacing: LayoutMetrics.sectionSpacing))
+        let layout = isPaused
+            ? AnyLayout(HStackLayout(alignment: .bottom, spacing: LayoutMetrics.sectionSpacing))
+            : AnyLayout(ZStackLayout(alignment: .bottomTrailing))
         return GlassEffectContainer(spacing: LayoutMetrics.sectionSpacing) {
             layout {
                 if isPaused {
-                    RoundControl(title: "Discard", systemImage: "trash") {
+                    RoundControl(title: "Discard", systemImage: "trash", tint: .discardFill) {
                         ask(.discard)
                     }
                 }
@@ -306,14 +321,14 @@ struct ActiveRunView: View {
                              prominent: true) {
                     if isPaused { recorder.resume() } else { recorder.pause() }
                 }
-                .frame(maxWidth: steps != nil ? .infinity : nil)
+                .frame(maxWidth: isPaused ? nil : .infinity)
 
                 if let steps {
                     RoundControl(title: "Skip", systemImage: "forward.end.fill") {
                         advanceStep(at: steps.index)
                     }
-                } else {
-                    RoundControl(title: "Finish", systemImage: "flag.checkered", prominent: !isPaused) {
+                } else if isPaused {
+                    RoundControl(title: "Finish", systemImage: "flag.checkered", tint: .finishFill) {
                         askToFinish(run)
                     }
                 }
@@ -734,9 +749,17 @@ private struct RoundControl: View {
     let title: String
     let systemImage: String
     var prominent = false
+    /// A colored button that isn't the main one: red Discard and green Finish while paused.
+    var tint: Color?
     let action: () -> Void
 
     private var size: CGFloat { prominent ? 96 : 72 }
+
+    private var glass: Glass {
+        if prominent { return .regular.tint(.accentColor).interactive() }
+        if let tint { return .regular.tint(tint).interactive() }
+        return .regular.interactive()
+    }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -746,15 +769,12 @@ private struct RoundControl: View {
             } label: {
                 Image(systemName: systemImage)
                     .font(prominent ? .largeTitle : .title2)
-                    .foregroundStyle(prominent ? .onAccent : .primary)
+                    .foregroundStyle(prominent || tint != nil ? .onAccent : .primary)
                     .frame(width: size, height: size)
                     .contentShape(.circle)
             }
             .buttonStyle(.plain)
-            .glassEffect(
-                prominent ? .regular.tint(.accentColor).interactive() : .regular.interactive(),
-                in: .circle
-            )
+            .glassEffect(glass, in: .circle)
             .accessibilityLabel(title)
 
             Text(title)
