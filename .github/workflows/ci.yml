@@ -33,6 +33,18 @@ jobs:
       - name: Check entitlements against the App ID capabilities
         run: scripts/ci/check-entitlements.sh
 
+  faq-answers:
+    # Each FAQ answer lists the code it explains (docs/faq/faq-code.json). When that code changes, the answer
+    # fails here until someone reviews it and stamps it: python3 scripts/faq/faq_code.py stamp "Question?"
+    name: FAQ answers match their code
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check every FAQ answer against its code
+        run: python3 scripts/faq/faq_code.py check --github
+
   plan:
     # Decides on a cheap Linux runner whether the macOS job has anything new to
     # test. A skipped "Build and test" still counts as passing for the rulesets.
