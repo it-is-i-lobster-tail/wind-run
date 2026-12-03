@@ -157,10 +157,10 @@ extension FAQ {
             Entry(
                 question: "How do I set up waypoint intervals?",
                 answer: [
-                    "In the workout builder, choose waypoints for how intervals end, then tap Add waypoint. Search for a place or address, or tap or hold the map to drop a pin. Pick the effort to each waypoint, and turn on Return to starting point to finish back where you began.",
-                    "Each waypoint can be renamed, moved earlier or later, or removed from its menu. Route examples fills in a ready-made route, and Preview plays the route through before you run it.",
+                    "In the workout builder, pick Waypoint for how a step or the intervals end. Each leg then has Set location on map: tap it, then search for a place or address, or tap or hold the map to drop a pin. You can rename a waypoint, pick the effort to it, or remove it.",
+                    "Turn on Return to starting point to finish back where you began. Once a workout has waypoint legs, Edit waypoint legs lets you add more, reorder them, fill in a ready-made route from Route examples, and Preview the route before you run it.",
                     "Waypoint workouts start from wherever you are when you tap Start.",
-                    shot("waypoint-planner", "Add waypoint, then place it on the map."),
+                    shot("builder-waypoint", "Set location on map, for each waypoint leg."),
                 ]
             ),
             Entry(
@@ -235,9 +235,9 @@ extension FAQ {
             Entry(
                 question: "Can I change a coach workout?",
                 answer: [
-                    "Open the run from your week on the Coach tab. Make this run 25% shorter takes a quarter off it, and Restore planned distance puts it back.",
-                    "On a Go faster plan, Change workout turns a speed session into an easy run, or back again.",
-                    shot("coach-change-workout", "The run's page, from your week."),
+                    "Open a run that's still to come from your week on the Coach tab and tap Change workout. Make this run 25% shorter takes a quarter off it, and Restore planned distance puts it back.",
+                    "For a speed session, Run easy instead turns it into an easy run, and Restore planned effort turns it back.",
+                    shot("coach-change-workout", "Change workout, on a run from your week."),
                 ]
             ),
             Entry(

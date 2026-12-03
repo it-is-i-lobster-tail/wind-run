@@ -413,11 +413,11 @@
   "caption": "Waiting to sync, on a run's summary."
  },
  {
-  "name": "waypoint-planner",
+  "name": "builder-waypoint",
   "device": "iphone",
-  "screen": "Workout builder → waypoint legs planner",
-  "circle": "Add waypoint button",
-  "caption": "Add waypoint, then place it on the map."
+  "screen": "Workout builder with Waypoint chosen for how the main workout or intervals end",
+  "circle": "a \"Set location on map\" row",
+  "caption": "Set location on map, for each waypoint leg."
  },
  {
   "name": "workouts-builtins",

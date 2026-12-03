@@ -231,7 +231,7 @@
     },
     "Does it work on Apple Watch?": {
       "code": {
-        "WindRunWatch/Features/WatchRootView.swift#WatchRootView": "6734952913d1a466",
+        "WindRunWatch/Features/WatchRootView.swift#WatchRootView": "b111442231f6687c",
         "Shared/Watch/WatchSavedWorkout.swift#WatchSavedWorkout": "1e16a65a63a430da",
         "Shared/Persistence/SettingsSync.swift#SettingsSync": "2ef11caa035be4d1"
       }
@@ -339,7 +339,7 @@
       "code": {
         "WindRun/Features/Run/ActiveRunView.swift#ActiveRunView.controls": "c6388158836760aa",
         "WindRun/Features/Run/ActiveRunView.swift#ActiveRunView.toolbar": "cce35d7c06ead29c",
-        "WindRunWatch/Features/WatchActiveRunView.swift#WatchActiveRunView": "86d12fe74f2330ec"
+        "WindRunWatch/Features/WatchActiveRunView.swift#WatchActiveRunView": "9dec8f4c2c7f549d"
       }
     },
     "What are Distance Run, Timed Run and Free Run?": {
@@ -606,7 +606,7 @@
     },
     "What's on the watch app?": {
       "code": {
-        "WindRunWatch/Features/WatchRootView.swift#WatchRootView": "6734952913d1a466"
+        "WindRunWatch/Features/WatchRootView.swift#WatchRootView": "b111442231f6687c"
       }
     },
     "How do I pick a distance or time on my watch?": {
@@ -616,12 +616,12 @@
     },
     "How do I pause or finish on my watch?": {
       "code": {
-        "WindRunWatch/Features/WatchActiveRunView.swift#WatchActiveRunView": "86d12fe74f2330ec"
+        "WindRunWatch/Features/WatchActiveRunView.swift#WatchActiveRunView": "9dec8f4c2c7f549d"
       }
     },
     "What does Waiting to sync mean on my watch?": {
       "code": {
-        "WindRunWatch/Features/WatchRunSummaryView.swift#WatchRunSummaryView": "f9ab21ade57bd381",
+        "WindRunWatch/Features/WatchRunSummaryView.swift#WatchRunSummaryView": "c35ee66adacb7cbb",
         "Shared/Watch/WatchRunHistory.swift": "09f2ee31ab7ddbf4"
       }
     },
