@@ -47,12 +47,20 @@ struct LongHikeLoadTests {
 
         let before = Self.residentMegabytes()
         var hourSeconds: [Double] = []
+        var recordSeconds: [Double] = []
+        var saveSeconds: [Double] = []
         let clock = ContinuousClock()
+        func seconds(_ duration: Duration) -> Double {
+            Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+        }
         // About 1.3 m/s north, with a little GPS wobble, for 12 hours.
         for hour in 0..<12 {
             let began = clock.now
+            var recording = Duration.zero
+            var saving = Duration.zero
             for second in (hour * 3600)..<((hour + 1) * 3600) {
                 let wobble = (second.isMultiple(of: 2) ? 1.5 : -1.5) / 111_111
+                let recordStart = clock.now
                 run.record(RouteSample(
                     timestamp: start.addingTimeInterval(Double(second)),
                     latitude: Double(second) * 1.3 / 111_111,
@@ -63,15 +71,23 @@ struct LongHikeLoadTests {
                     speed: 1.3,
                     speedAccuracy: 0.3
                 ))
+                recording += clock.now - recordStart
                 // Saved about once a minute, as autosave and the sensor saves do on the watch.
-                if second.isMultiple(of: 60) { try context.save() }
+                if second.isMultiple(of: 60) {
+                    let saveStart = clock.now
+                    try context.save()
+                    saving += clock.now - saveStart
+                }
             }
             try context.save()
-            let elapsed = clock.now - began
-            hourSeconds.append(Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
+            hourSeconds.append(seconds(clock.now - began))
+            recordSeconds.append(seconds(recording))
+            saveSeconds.append(seconds(saving))
         }
         let after = Self.residentMegabytes()
         print("[LongHike] seconds per hour of fixes: \(hourSeconds.map { String(format: "%.2f", $0) }.joined(separator: ", "))")
+        print("[LongHike] of which recording fixes: \(recordSeconds.map { String(format: "%.2f", $0) }.joined(separator: ", "))")
+        print("[LongHike] of which saving: \(saveSeconds.map { String(format: "%.2f", $0) }.joined(separator: ", "))")
         print("[LongHike] memory before \(Int(before)) MB, after \(Int(after)) MB, distance \(Int(run.distanceMeters)) m")
 
         #expect(run.routeSamplesValue?.count == 12 * 3600)
