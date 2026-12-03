@@ -86,6 +86,8 @@ struct DeveloperToolView: View {
                 }
             }
 
+            LinkTestSection()
+
             SearchFeedbackSection()
         }
         .navigationTitle(Self.screen)

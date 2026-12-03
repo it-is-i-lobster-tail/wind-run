@@ -72,6 +72,10 @@ struct WindRunApp: App {
             Trace.tap("Live Activity", control, ["handled": handled])
         }
         SettingsSync.shared.start()
+        #if DEBUG
+        ResponsivenessProbe.startIfRequested()
+        LinkProbe.runIfRequested()
+        #endif
         // A run can't outlive the app, so a run still going, and its heart rate Live Activity,
         // are left over from a run the app was closed in the middle of.
         // Over the real store only: on the empty fallback after a failed open they'd clear the recording mark
@@ -105,6 +109,7 @@ struct WindRunApp: App {
             } else {
                 WindRunAppContent()
                     .environment(Self.store)
+                    .onAppear { ResponsivenessProbe.firstFrame("iPhone home") }
             }
             #else
             WindRunAppContent()

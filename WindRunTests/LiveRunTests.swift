@@ -50,6 +50,65 @@ struct LiveRunTests {
         #expect(link.remote == nil)
     }
 
+    @Test func distanceCountsOnAtThePaceBetweenReadings() {
+        let received = Date(timeIntervalSinceReferenceDate: 1_000)
+        // 300 s per km is 3.33 m a second.
+        #expect(abs(status(.running).meters(at: received.addingTimeInterval(0.6), receivedAt: received) - 202) < 0.001)
+        // Never guesses more than a few seconds on.
+        #expect(abs(status(.running).meters(at: received.addingTimeInterval(60), receivedAt: received) - 210) < 0.001)
+        #expect(status(.paused).meters(at: received.addingTimeInterval(5), receivedAt: received) == 200)
+    }
+
+    @Test func timeOnTheWayIsAddedBack() {
+        let arrived = Date(timeIntervalSinceReferenceDate: 1_000)
+        var sent = status(.running)
+        sent.sentAt = arrived.addingTimeInterval(-0.12)
+        #expect(abs(sent.readingTime(arrivedAt: arrived).timeIntervalSince(arrived) + 0.12) < 0.0001)
+        // A clock far out is not believed.
+        sent.sentAt = arrived.addingTimeInterval(-30)
+        #expect(sent.readingTime(arrivedAt: arrived) == arrived.addingTimeInterval(-1.5))
+        sent.sentAt = arrived.addingTimeInterval(5)
+        #expect(sent.readingTime(arrivedAt: arrived) == arrived)
+        sent.sentAt = nil
+        #expect(sent.readingTime(arrivedAt: arrived) == arrived)
+    }
+
+    @Test func pauseHereIsNotUndoneByAReadingAlreadyOnItsWay() {
+        let link = LiveRunLink()
+        let id = UUID()
+        link.receive(status(.running, id: id), at: .now)
+        link.send(.pause)
+        #expect(link.remote?.state == .paused)
+        // Sent before the Pause arrived.
+        link.receive(status(.running, id: id), at: .now)
+        #expect(link.remote?.state == .paused)
+        // The other device agrees.
+        link.receive(status(.paused, id: id), at: .now)
+        #expect(link.remote?.state == .paused)
+        // From then on readings are believed again.
+        link.receive(status(.running, id: id), at: .now)
+        #expect(link.remote?.state == .running)
+    }
+
+    @Test func pendingPauseGivesWayAfterAWhile() {
+        let link = LiveRunLink()
+        let id = UUID()
+        link.receive(status(.running, id: id), at: .now)
+        link.send(.pause)
+        link.receive(status(.running, id: id), at: .now.addingTimeInterval(LiveRunLink.commandSettle + 1))
+        #expect(link.remote?.state == .running)
+    }
+
+    @Test func linkTestPercentiles() {
+        let stats = LinkProbeStats(channel: .message, samples: [40, 10, 30, 20, 50, 60, 70, 80, 90, 100], lost: 1)
+        #expect(stats.minimum == 10)
+        #expect(stats.maximum == 100)
+        #expect(stats.average == 55)
+        #expect(stats.median == 50)
+        #expect(stats.p95 == 100)
+        #expect(LinkProbeStats.percentile(0.5, of: []) == nil)
+    }
+
     @Test func quietAfterNoWord() {
         let link = LiveRunLink()
         let now = Date.now
