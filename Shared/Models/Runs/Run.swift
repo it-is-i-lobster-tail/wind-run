@@ -127,6 +127,8 @@ final class Run {
 
     /// The newest fix, cached so recording doesn't re-sort the whole route every second.
     @Transient private var lastSample: RouteSample? = nil
+    /// Fixes recorded but not yet in the store, added together every `routeBatchSize` fixes.
+    @Transient private var pendingRoute: [RouteSample] = []
     @Transient private var lastHeartRateSample: HeartRateSample? = nil
     /// Measures distance as fixes arrive. Rebuilt from the newest fix if the app was closed mid-run.
     @Transient private var distanceEstimator: DistanceEstimator? = nil
@@ -200,7 +202,8 @@ extension Run {
 
     /// The route in the order it was recorded.
     var route: [RouteSample] {
-        (routeSamplesValue ?? []).sorted { $0.timestamp < $1.timestamp }
+        flushRoute()
+        return (routeSamplesValue ?? []).sorted { $0.timestamp < $1.timestamp }
     }
 
     /// The route in the order it was recorded, each fix read out of the store once. Much quicker than
@@ -218,6 +221,7 @@ extension Run {
 
     /// The fixes from their own records, in order, each read once.
     var sampleReadings: [RouteReading] {
+        flushRoute()
         var readings = (routeSamplesValue ?? []).map(RouteReading.init)
         readings.sort { $0.timestamp < $1.timestamp }
         return readings
@@ -305,9 +309,10 @@ extension Run {
 
     /// When the run last recorded a GPS fix, heart rate, steps or a barometer height, or nil if it never did.
     var lastRecordedDate: Date? {
+        flushRoute()
         let lastFix = routeSamplesValue?.map(\.timestamp).max()
         let lastReading = heartRateSamplesValue?.map(\.timestamp).max()
-        // Steps and barometer heights are saved every minute too, so a run with no GPS and no heart rate,
+        // Steps and barometer heights are saved every few minutes too, so a run with no GPS and no heart rate,
         // such as one indoors or with Precise Location off, still has an end to be finished at.
         let lastSteps = stepCounts.map(\.end).max()
         let lastHeight = barometricAltitude.map(\.timestamp).max()
@@ -380,6 +385,7 @@ extension Run {
             Trace.log(.run, "Ignored pause", ["status": status.rawValue])
             return
         }
+        flushRoute()
         statusValue = .paused
         pausesValue = (pausesValue ?? []) + [RunPause(startDate: date)]
     }
@@ -401,6 +407,7 @@ extension Run {
             return
         }
         pausesValue?.first { $0.endDate == nil }?.end(at: date)
+        flushRoute()
         endDateValue = date
         statusValue = .complete
         // Every fix is in by now: recording stops at the finish.
@@ -494,15 +501,32 @@ extension Run {
         lastSample = sample
     }
 
-    /// Adds a fix to the route from its own side, so a long run doesn't copy its whole route each second.
-    /// Outside a store, as in some tests, it's added to the list.
+    /// How many fixes wait to go into the store together. Each change to the route makes SwiftData read
+    /// and walk every fix the run already has, whichever side of the link it's made from, so one change a
+    /// second grew dearer through a long run until a 12 hour hike spent several seconds a minute on it.
+    /// One change every 30 fixes costs a thirtieth of that. A run the app is closed in loses at most
+    /// these last fixes.
+    static let routeBatchSize = 30
+
+    /// Adds a fix to the route. In a store it waits with the next few, which go in together. Outside a
+    /// store, as in some tests, it's added to the list.
     private func attach(_ sample: RouteSample) {
-        if let modelContext {
-            modelContext.insert(sample)
-            sample.runValue = self
-        } else {
+        guard modelContext != nil else {
             routeSamplesValue = (routeSamplesValue ?? []) + [sample]
+            return
         }
+        pendingRoute.append(sample)
+        if pendingRoute.count >= Self.routeBatchSize { flushRoute() }
+    }
+
+    /// Puts fixes waiting to go into the store there now, as one change to the route. Reading the route,
+    /// pausing, finishing and the recorder's saves all do this first.
+    func flushRoute() {
+        guard !pendingRoute.isEmpty, let modelContext else { return }
+        let batch = pendingRoute
+        pendingRoute = []
+        for sample in batch { modelContext.insert(sample) }
+        routeSamplesValue = (routeSamplesValue ?? []) + batch
     }
 
     private func attach(_ sample: HeartRateSample) {
