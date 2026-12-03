@@ -753,6 +753,7 @@ final class RunRecorder {
         guard let run, !run.isFinished, savesFootsteps || altimeter != nil || !stepCounts.isEmpty else { return }
         if let sensorsSavedAt, date.timeIntervalSince(sensorsSavedAt) < Self.sensorSaveInterval(after: date.timeIntervalSince(run.startDate)) { return }
         sensorsSavedAt = date
+        run.flushRoute()
         run.saveStepCounts(keptStepCounts)
         if let altimeter { run.saveBarometricAltitude(altimeter.samples) }
         modelContext.saveQuietly()
