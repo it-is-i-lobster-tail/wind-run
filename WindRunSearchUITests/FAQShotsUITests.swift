@@ -224,17 +224,17 @@ final class FAQShotsUITests: XCTestCase {
             settle()
             return [type.frame]
         },
-        Shot(name: "waypoint-planner", arguments: ["-workoutsDemo", "edit-main"]) { app in
-            // Intervals that end at waypoints: the legs planner, with its Add waypoint button.
+        Shot(name: "builder-waypoint", arguments: ["-workoutsDemo", "edit-main"]) { app in
+            // Intervals that end at waypoints: each leg gets a Set location on map row.
             try button(app, "Intervals").tap()
             settle()
             // The second Waypoint choice is how each interval ends; the first is the main part's kind.
             let ends = app.buttons.matching(NSPredicate(format: "label == 'Waypoint'")).element(boundBy: 1)
             try wait(ends, "interval ends picker", timeout: 5).tap()
             settle()
-            let add = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Add waypoint'")).firstMatch
-            try scroll(to: add, in: app, what: "Add waypoint")
-            return [add.frame]
+            let set = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Set location on map'")).firstMatch
+            try scroll(to: set, in: app, what: "Set location on map")
+            return [set.frame]
         },
 
         // Coach
