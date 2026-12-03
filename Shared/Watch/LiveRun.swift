@@ -229,7 +229,8 @@ final class LiveRunLink {
     /// second when nobody is looking at it on the other device.
     static func sendsOnBeat(_ status: LiveRunStatus, lastSent: LiveRunStatus?, lastSentAt: Date?, watched: Bool, at date: Date) -> Bool {
         if status.state == .paused, lastSent?.state == .paused, lastSent?.runID == status.runID { return false }
-        guard !watched, let lastSentAt, lastSent?.runID == status.runID else { return true }
+        // A new run, or one that paused or carried on since the last send, goes at once.
+        guard !watched, let lastSentAt, lastSent?.runID == status.runID, lastSent?.state == status.state else { return true }
         // A beat is a little over or under a second apart, so half a second's grace.
         return date.timeIntervalSince(lastSentAt) >= unwatchedInterval - 0.5
     }
