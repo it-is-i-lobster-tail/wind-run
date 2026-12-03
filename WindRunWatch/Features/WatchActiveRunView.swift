@@ -20,10 +20,20 @@ struct WatchActiveRunView: View {
     /// Called with any other run finished here, so its summary shows once the run screen has closed.
     var finished: ((Run) -> Void)?
     @State private var confirmsDiscard = false
+    /// The page showing: the run screen, then the controls under it.
+    @State private var page = Self.firstPage
+
+    private static var firstPage: Int {
+        #if DEBUG
+        WatchScreenDemo.opensControls ? 1 : 0
+        #else
+        0
+        #endif
+    }
 
     var body: some View {
         if let run = recorder.run {
-            TabView {
+            TabView(selection: $page) {
                 // Ticks as each second of running time turns over, like the iPhone and the Lock Screen. With the
                 // wrist down the screen redraws once a minute, and the elapsed time counts by itself.
                 TimelineView(.periodic(from: run.clockStart(), by: isLuminanceReduced ? 60 : 1)) { context in
@@ -37,8 +47,10 @@ struct WatchActiveRunView: View {
                     }
                 }
                 .watchRunBackground(dimmed: isLuminanceReduced)
+                .tag(0)
                 controls(for: run)
                     .watchRunBackground(dimmed: isLuminanceReduced)
+                    .tag(1)
             }
             .tabViewStyle(.verticalPage)
             // A run ends with Finish or Discard, never by closing the screen and leaving GPS on.
