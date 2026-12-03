@@ -312,7 +312,7 @@ struct ActiveRunView: View {
         return GlassEffectContainer(spacing: LayoutMetrics.sectionSpacing) {
             layout {
                 if isPaused {
-                    RoundControl(title: "Discard", systemImage: "trash", tint: .red) {
+                    RoundControl(title: "Discard", systemImage: "trash", tint: .discardFill) {
                         ask(.discard)
                     }
                 }
@@ -328,7 +328,7 @@ struct ActiveRunView: View {
                         advanceStep(at: steps.index)
                     }
                 } else if isPaused {
-                    RoundControl(title: "Finish", systemImage: "flag.checkered", tint: .green) {
+                    RoundControl(title: "Finish", systemImage: "flag.checkered", tint: .finishFill) {
                         askToFinish(run)
                     }
                 }
@@ -769,7 +769,7 @@ private struct RoundControl: View {
             } label: {
                 Image(systemName: systemImage)
                     .font(prominent ? .largeTitle : .title2)
-                    .foregroundStyle(prominent ? .onAccent : (tint != nil ? .white : .primary))
+                    .foregroundStyle(prominent || tint != nil ? .onAccent : .primary)
                     .frame(width: size, height: size)
                     .contentShape(.circle)
             }
