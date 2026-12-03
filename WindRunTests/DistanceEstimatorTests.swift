@@ -196,6 +196,8 @@ struct DistanceEstimatorTests {
         for second in 0...10 {
             run.record(RouteSample(timestamp: start.addingTimeInterval(Double(second)), latitude: Double(second) * 3 / 111_111, longitude: 0, horizontalAccuracy: 5, speed: 3, speedAccuracy: 0.3))
         }
+        // Fixes go into the store a chunk at a time; these few are written as a pause would.
+        run.writePendingRoute()
         try container.mainContext.save()
         let id = run.runID
         let fresh = ModelContext(container)
