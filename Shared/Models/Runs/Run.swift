@@ -126,7 +126,11 @@ final class Run {
     var coachWorkoutValue: CoachWorkout?
 
     /// The newest fix, cached so recording doesn't re-sort the whole route every second.
-    @Transient private var lastSample: RouteSample? = nil
+    @Transient private var lastReading: RouteReading? = nil
+    /// Fixes recorded since the last `RouteChunk` was written, which go into the next one.
+    @Transient private var pendingRoute: [RouteReading] = []
+    /// The index the next chunk takes, once known.
+    @Transient private var nextChunkIndex: Int? = nil
     @Transient private var lastHeartRateSample: HeartRateSample? = nil
     /// Measures distance as fixes arrive. Rebuilt from the newest fix if the app was closed mid-run.
     @Transient private var distanceEstimator: DistanceEstimator? = nil
@@ -200,7 +204,8 @@ extension Run {
 
     /// The route in the order it was recorded.
     var route: [RouteSample] {
-        (routeSamplesValue ?? []).sorted { $0.timestamp < $1.timestamp }
+        let recording = recordingReadings.map(RouteSample.init)
+        return ((routeSamplesValue ?? []) + recording).sorted { $0.timestamp < $1.timestamp }
     }
 
     /// The route in the order it was recorded, each fix read out of the store once. Much quicker than
@@ -218,7 +223,7 @@ extension Run {
 
     /// The fixes from their own records, in order, each read once.
     var sampleReadings: [RouteReading] {
-        var readings = (routeSamplesValue ?? []).map(RouteReading.init)
+        var readings = (routeSamplesValue ?? []).map(RouteReading.init) + recordingReadings
         readings.sort { $0.timestamp < $1.timestamp }
         return readings
     }
@@ -240,6 +245,7 @@ extension Run {
     /// place only when it's the earliest yet.
     var startLocation: CLLocation? {
         if let packed = packedRoute { return Self.startLocation(in: packed) }
+        if !isFinished { return Self.startLocation(in: sampleReadings) }
         var first: (date: Date, sample: RouteSample)?
         for sample in routeSamplesValue ?? [] {
             let date = sample.timestampValue
@@ -305,7 +311,7 @@ extension Run {
 
     /// When the run last recorded a GPS fix, heart rate, steps or a barometer height, or nil if it never did.
     var lastRecordedDate: Date? {
-        let lastFix = routeSamplesValue?.map(\.timestamp).max()
+        let lastFix = ((routeSamplesValue ?? []).map(\.timestamp) + [recordingReadings.last?.timestamp].compactMap { $0 }).max()
         let lastReading = heartRateSamplesValue?.map(\.timestamp).max()
         // Steps and barometer heights are saved every minute too, so a run with no GPS and no heart rate,
         // such as one indoors or with Precise Location off, still has an end to be finished at.
@@ -380,6 +386,7 @@ extension Run {
             Trace.log(.run, "Ignored pause", ["status": status.rawValue])
             return
         }
+        writePendingRoute()
         statusValue = .paused
         pausesValue = (pausesValue ?? []) + [RunPause(startDate: date)]
     }
@@ -401,6 +408,7 @@ extension Run {
             return
         }
         pausesValue?.first { $0.endDate == nil }?.end(at: date)
+        foldRecordingIntoRoute()
         endDateValue = date
         statusValue = .complete
         // Every fix is in by now: recording stops at the finish.
@@ -419,6 +427,7 @@ extension Run {
         }
         endDateValue = date
         statusValue = .discarded
+        deleteRecordingChunks()
     }
 
     /// Stores the runner's after-run answers for the coach.
@@ -473,7 +482,7 @@ extension Run {
             Logger.run.warning("Can't add route samples to a finished run.")
             return
         }
-        let last = lastSample ?? routeSamplesValue?.max { $0.timestamp < $1.timestamp }
+        let last = lastReading ?? latestStoredReading
         if let last, sample.timestamp <= last.timestamp {
             Logger.run.debug("Ignoring an out-of-order route sample.")
             droppedOutOfOrder += 1
@@ -491,18 +500,70 @@ extension Run {
             gpsTrackMetersValue = (gpsTrackMetersValue ?? 0) + step.gap
         }
         attach(sample)
-        lastSample = sample
+        lastReading = RouteReading(sample)
     }
 
-    /// Adds a fix to the route from its own side, so a long run doesn't copy its whole route each second.
-    /// Outside a store, as in some tests, it's added to the list.
+    /// How many fixes go in a `RouteChunk`: about a minute's worth. A run the app is closed in loses at most
+    /// the fixes not yet in one.
+    static let chunkSize = 60
+
+    /// Adds a fix to the route. In a store it waits for the next `RouteChunk`, which isn't linked to the run,
+    /// so adding it costs the same however long the run has gone on. Outside a store, as in some tests, it
+    /// goes straight on the route.
     private func attach(_ sample: RouteSample) {
-        if let modelContext {
-            modelContext.insert(sample)
-            sample.runValue = self
-        } else {
+        guard let modelContext else {
             routeSamplesValue = (routeSamplesValue ?? []) + [sample]
+            return
         }
+        pendingRoute.append(RouteReading(sample))
+        if pendingRoute.count >= Self.chunkSize { writeRouteChunk(in: modelContext) }
+    }
+
+    /// Writes the fixes waiting for a chunk into one now, such as at a pause or before a save.
+    func writePendingRoute() {
+        guard let modelContext else { return }
+        writeRouteChunk(in: modelContext)
+    }
+
+    private func writeRouteChunk(in context: ModelContext) {
+        guard !pendingRoute.isEmpty, let data = PackedRoute.encode(pendingRoute) else { return }
+        let index = nextChunkIndex ?? ((try? context.fetchCount(RouteChunk.descriptor(for: runIDValue))) ?? 0)
+        context.insert(RouteChunk(runID: runIDValue, index: index, count: pendingRoute.count, data: data))
+        nextChunkIndex = index + 1
+        pendingRoute = []
+    }
+
+    /// The fixes recorded so far that are still in chunks or waiting for one, in order. Empty once the run
+    /// has finished and they're on its route.
+    var recordingReadings: [RouteReading] {
+        guard let modelContext, !isFinished else { return pendingRoute }
+        let chunks = (try? modelContext.fetch(RouteChunk.descriptor(for: runIDValue))) ?? []
+        return chunks.flatMap { PackedRoute.decode($0.dataValue) ?? [] } + pendingRoute
+    }
+
+    /// The newest fix already recorded, read from the store, for a run picked up after the app was closed.
+    private var latestStoredReading: RouteReading? {
+        if let recorded = recordingReadings.last { return recorded }
+        return routeSamplesValue?.max { $0.timestamp < $1.timestamp }.map(RouteReading.init)
+    }
+
+    /// Puts the fixes from the chunks on the run's route, all in one change, and deletes the chunks. One
+    /// change costs about what a single fix used to, so finishing even a long run stays quick.
+    private func foldRecordingIntoRoute() {
+        guard let modelContext else { return }
+        let readings = recordingReadings
+        deleteRecordingChunks()
+        guard !readings.isEmpty else { return }
+        let samples = readings.map(RouteSample.init)
+        for sample in samples { modelContext.insert(sample) }
+        routeSamplesValue = (routeSamplesValue ?? []) + samples
+    }
+
+    private func deleteRecordingChunks() {
+        pendingRoute = []
+        nextChunkIndex = nil
+        guard let modelContext, let chunks = try? modelContext.fetch(RouteChunk.descriptor(for: runIDValue)) else { return }
+        for chunk in chunks { modelContext.delete(chunk) }
     }
 
     private func attach(_ sample: HeartRateSample) {
@@ -555,7 +616,7 @@ extension Run {
 
     /// True while there's no GPS fix yet, and the distance is Apple's.
     private var usesAppleDistance: Bool {
-        guard lastSample == nil, routeSamplesValue?.isEmpty ?? true else { return false }
+        guard lastReading == nil, routeSamplesValue?.isEmpty ?? true, recordingReadings.isEmpty else { return false }
         return distanceMethodValue == DistanceEstimator.method || distanceMethodValue == DistanceEstimator.appleMethod
     }
 

@@ -533,7 +533,7 @@ final class RunRecorder {
             "status": run.status.rawValue,
             "meters": run.distanceMeters,
             "activeSeconds": run.activeDuration(),
-            "fixes": run.route.count,
+            "fixes": run.routeReadings.count,
             "pauses": run.pauses.count,
         ]
     }
@@ -588,11 +588,12 @@ final class RunRecorder {
         latestHeartRate = nil
         heartRateExpectedSince = .now
         heartRateOff = !measuresHeartRate
-        if let fix = run.route.first { firstLocation = CLLocation(latitude: fix.latitudeValue, longitude: fix.longitudeValue) }
+        let recorded = run.routeReadings
+        if let fix = recorded.first { firstLocation = CLLocation(latitude: fix.latitudeValue, longitude: fix.longitudeValue) }
         if let timeline = run.intervalPlanValue?.timeline, !timeline.isEmpty {
             steps = StepTracker(timeline: timeline, resumingFrom: run.stepLog)
             if let route = run.intervalPlanValue?.waypointRoute {
-                let start = run.route.first.map { RoutePoint(latitude: $0.latitudeValue, longitude: $0.longitudeValue) }
+                let start = recorded.first.map { RoutePoint(latitude: $0.latitudeValue, longitude: $0.longitudeValue) }
                 waypointProgress = WaypointProgress(workout: route, start: start, completedLegs: steps?.index ?? 0)
             }
         }
@@ -620,7 +621,7 @@ final class RunRecorder {
         Trace.log(.run, "Carried on after the app was closed", [
             "status": run.status.rawValue,
             "activeSeconds": elapsed,
-            "fixes": run.route.count,
+            "fixes": run.routeReadings.count,
             "step": steps.map { $0.index + 1 } ?? 0,
             "heartRate": heartRate != nil,
         ])

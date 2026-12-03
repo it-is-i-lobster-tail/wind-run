@@ -34,9 +34,15 @@ final class SummaryLoadBenchmarkTests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// Empties the folder both stores live in, for the next run of the benchmark.
+    private func resetStores() {
+        let folder = storeURL.deletingLastPathComponent()
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
     private func openContainer() throws -> ModelContainer {
-        let configuration = ModelConfiguration(schema: WindRunSchema.schema, url: storeURL, cloudKitDatabase: .none)
-        return try ModelContainer(for: WindRunSchema.schema, configurations: configuration)
+        try WindRunSchema.openContainer(in: storeURL.deletingLastPathComponent())
     }
 
     private func report(_ label: String, _ ms: Double) {
@@ -213,7 +219,7 @@ final class SummaryLoadBenchmarkTests: XCTestCase {
                 buildSummary(unpacked, prefix: "240min.unpacked.open1")
                 buildSummary(unpacked, prefix: "240min.unpacked.open2")
             }
-            try? FileManager.default.removeItem(at: storeURL)
+            resetStores()
         }
     }
 
@@ -243,7 +249,7 @@ final class SummaryLoadBenchmarkTests: XCTestCase {
             _ = render("\(minutes)min.heartChartOnly", HeartRateChart(points: heart, mean: stats?.mean ?? 150, duration: run.activeDuration()).frame(height: 200))
             let routes = Run.coloredRoutes(fixes: fixes, track: run.altitudeTrack(for: fixes), cadence: run.cadenceSeries(buffers: buffers).map)
             _ = render("\(minutes)min.mapOnly", RouteMapCard(routes: routes))
-            try? FileManager.default.removeItem(at: storeURL)
+            resetStores()
         }
     }
 

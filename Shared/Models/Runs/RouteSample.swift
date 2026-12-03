@@ -64,6 +64,21 @@ final class RouteSample {
 }
 
 extension RouteSample {
+    /// A fix to store, from one read out of a packed route or a chunk.
+    convenience init(_ reading: RouteReading) {
+        self.init(
+            timestamp: reading.timestamp,
+            latitude: reading.latitudeValue,
+            longitude: reading.longitudeValue,
+            altitude: reading.altitudeValue,
+            horizontalAccuracy: reading.horizontalAccuracyValue,
+            verticalAccuracy: reading.verticalAccuracyValue,
+            speed: reading.speedValue,
+            course: reading.courseValue,
+            speedAccuracy: reading.speedAccuracyValue
+        )
+    }
+
     var timestamp: Date { timestampValue }
 
     var coordinate: CLLocationCoordinate2D {
