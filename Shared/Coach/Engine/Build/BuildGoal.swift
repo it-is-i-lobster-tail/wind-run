@@ -18,10 +18,10 @@ enum GoalEvent: String, Codable, CaseIterable, Hashable {
     /// The event's distance in meters, or nil for a custom one.
     var meters: Double? {
         switch self {
-        case .fiveK: 5_000
-        case .tenK: 10_000
-        case .halfMarathon: 21_097.5
-        case .marathon: 42_195
+        case .fiveK: RaceDistance.fiveK
+        case .tenK: RaceDistance.tenK
+        case .halfMarathon: RaceDistance.halfMarathon
+        case .marathon: RaceDistance.marathon
         case .fiftyK: 50_000
         case .custom: nil
         }

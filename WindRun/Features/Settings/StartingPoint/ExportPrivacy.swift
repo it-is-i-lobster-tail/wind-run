@@ -157,7 +157,7 @@ nonisolated struct ExportPrivacy: Equatable, Sendable {
         case .kilometers:
             "\(Int(meters.rounded()).formatted()) m"
         case .miles:
-            "\((Int((meters / 0.3048 / 10).rounded()) * 10).formatted()) ft"
+            "\((Int((meters / DistanceUnit.metersPerFoot / 10).rounded()) * 10).formatted()) ft"
         }
     }
 

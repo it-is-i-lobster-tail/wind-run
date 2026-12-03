@@ -11,15 +11,7 @@ struct WorkoutSearchFeedback: Codable, Identifiable {
     let expectedWorkout: UUID?
 
     private static func file() throws -> URL {
-        let manager = FileManager.default
-        let support = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                      appropriateFor: nil, create: true)
-        var folder = support.appendingPathComponent("SearchFeedback", isDirectory: true)
-        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try folder.setResourceValues(values)
-        return folder.appendingPathComponent("labels.json")
+        try LocalFolder.unbackedUp("SearchFeedback").appendingPathComponent("labels.json")
     }
 
     static func load() throws -> [Self] {

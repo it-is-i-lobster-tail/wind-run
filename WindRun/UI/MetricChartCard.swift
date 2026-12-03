@@ -73,9 +73,7 @@ struct MetricChartCard<Legend: View, Timeline: View>: View {
                 .font(.caption).foregroundStyle(.secondary)
             graph(expanded: false)
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .windRunGlassCard()
+        .windRunCard()
         .contentShape(.rect)
         .task {
             try? await Task.sleep(for: .milliseconds(400))

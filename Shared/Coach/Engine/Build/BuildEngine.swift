@@ -487,18 +487,6 @@ enum BuildEngine {
         return refresh(state, runs: runs, now: now, calendar: calendar)
     }
 
-    /// A report moved to another level. Back to its pause, or its hold, with nothing set up yet.
-    static func changeInjuryLevel(_ level: InjuryLevel, reportID: UUID, state: BuildPlanState, runs: [CoachRun], now: Date, calendar: Calendar) -> BuildPlanState {
-        var state = state
-        guard let index = state.injuries.firstIndex(where: { $0.id == reportID && $0.isOpen }) else { return state }
-        state.injuries[index].level = level
-        state.injuries[index].clearance = nil
-        state.injuries[index].recovery = nil
-        state.injuries[index].recoveryStartWeek = nil
-        replanCurrentWeek(&state, runs: runs, now: now, calendar: calendar, keepTarget: false)
-        return refresh(state, runs: runs, now: now, calendar: calendar)
-    }
-
     /// "Are you medically cleared to keep training?" Yes starts the recovery weeks this week.
     static func answerClearance(_ answer: ClearanceAnswer, reportID: UUID, state: BuildPlanState, runs: [CoachRun], now: Date, calendar: Calendar) -> BuildPlanState {
         var state = state
