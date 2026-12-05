@@ -42,9 +42,9 @@ struct WorkoutSearchPersonalBestsTests {
         let imperial = RunningRecordKind.catalog(unit: .miles)
         #expect(metric.count == 17)
         #expect(metric.contains(.time(1000)) && !metric.contains(.time(1609.344)))
-        #expect(imperial.contains(.adjustedPace(1609.344)) && !imperial.contains(.time(1000)))
+        #expect(imperial.contains(.adjustedTime(1609.344)) && !imperial.contains(.time(1000)))
         for distance in [50000.0, 100000.0] {
-            #expect(metric.contains(.adjustedPace(distance)))
+            #expect(metric.contains(.adjustedTime(distance)))
             #expect(WorkoutSearchEfforts.best(times: [0, 40000], meters: [0, 100000], stretches: [0, 0],
                                                totalMeters: 100000)[Int(distance)] == distance * 0.4)
         }
@@ -57,6 +57,17 @@ struct WorkoutSearchPersonalBestsTests {
         #expect(ranked.attempts.map(\.id) == [winner.id, tied.id, near.id, slow.id])
         #expect(ranked.isNew(at: day(2026, 11, 29)))
         #expect(!ranked.isNew(at: day(2026, 12, 1)))
+    }
+
+    @Test func adjustedRecordUsesTotalSecondsInBothUnitSystems() {
+        let record = RunningRecordKind.adjustedTime(5000)
+        let session = run(day(2026, 11, 1), km: 6, minutes: 33)
+        let segment = AdjustedRecordSegment(seconds: 1530, gain: 80, loss: 45)
+        #expect(record.value(session, adjusted: [5000: segment]) == 1530)
+        for unit in [DistanceUnit.kilometers, .miles] {
+            #expect(record.format(1530, unit: unit) == "25:30")
+            #expect(record.gain(15, unit: unit) == "0:15 faster")
+        }
     }
 
     @Test func closestAttemptsExcludeWinnerAndStopAtTen() {

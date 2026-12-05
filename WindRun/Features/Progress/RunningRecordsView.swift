@@ -1,17 +1,17 @@
 import SwiftUI
 
 enum RunningRecordKind: Hashable {
-    case time(Double), adjustedPace(Double), elevation, duration, distance
+    case time(Double), adjustedTime(Double), elevation, duration, distance
 
     static func catalog(unit: DistanceUnit) -> [Self] {
         let targets: [Double] = [unit.meters, 5_000, 10_000, 21_097.5, 42_195, 50_000, 100_000]
-        return targets.flatMap { [Self.time($0), .adjustedPace($0)] } + [.elevation, .duration, .distance]
+        return targets.flatMap { [Self.time($0), .adjustedTime($0)] } + [.elevation, .duration, .distance]
     }
 
     var title: String {
         switch self {
         case .time(let meters): return "Fastest " + WorkoutSearchEfforts.name(meters)
-        case .adjustedPace(let meters): return WorkoutSearchEfforts.name(meters) + " adjusted pace"
+        case .adjustedTime(let meters): return WorkoutSearchEfforts.name(meters) + " adjusted time"
         case .elevation: return "Most elevation gain"
         case .duration: return "Longest moving time"
         case .distance: return "Furthest run"
@@ -20,14 +20,14 @@ enum RunningRecordKind: Hashable {
 
     var attemptTitle: String {
         switch self {
-        case .time(let meters), .adjustedPace(let meters): "Other " + WorkoutSearchEfforts.name(meters) + " attempts"
+        case .time(let meters), .adjustedTime(let meters): "Other " + WorkoutSearchEfforts.name(meters) + " attempts"
         default: "Other workouts"
         }
     }
 
     var lowerWins: Bool {
         switch self {
-        case .time, .adjustedPace: true
+        case .time, .adjustedTime: true
         default: false
         }
     }
@@ -35,7 +35,7 @@ enum RunningRecordKind: Hashable {
     func value(_ run: WorkoutSearchRecord, adjusted: [Int: AdjustedRecordSegment]?) -> Double? {
         switch self {
         case .time(let meters): WorkoutSearchPersonalBests.effort(run, key: WorkoutSearchEfforts.key(meters))
-        case .adjustedPace(let meters): adjusted?[WorkoutSearchEfforts.key(meters)].map { $0.seconds * 1000 / meters }
+        case .adjustedTime(let meters): adjusted?[WorkoutSearchEfforts.key(meters)]?.seconds
         case .elevation: WorkoutSearchPersonalBests.value(.climb, of: run)
         case .distance: WorkoutSearchPersonalBests.value(.distance, of: run)
         case .duration: WorkoutSearchPersonalBests.value(.time, of: run)
@@ -45,7 +45,7 @@ enum RunningRecordKind: Hashable {
     func gain(_ delta: Double, unit: DistanceUnit) -> String {
         let suffix: String
         switch self {
-        case .time, .adjustedPace: suffix = "faster"
+        case .time, .adjustedTime: suffix = "faster"
         case .distance: suffix = "further"
         case .duration: suffix = "longer"
         case .elevation: suffix = "more"
@@ -55,8 +55,7 @@ enum RunningRecordKind: Hashable {
 
     func format(_ value: Double, unit: DistanceUnit) -> String {
         switch self {
-        case .time, .duration: RunFormat.duration(value)
-        case .adjustedPace: RunFormat.pace(value, unit: unit)
+        case .time, .duration, .adjustedTime: RunFormat.duration(value)
         case .elevation: RunFormat.elevation(value, unit: unit)
         case .distance: RunFormat.distance(value, unit: unit)
         }
@@ -105,7 +104,7 @@ struct RunningRecordRanking: Identifiable {
                 facts[run.id]?.descent.map { (gain: gain, loss: $0) }
             }
             switch kind {
-            case .adjustedPace(let meters):
+            case .adjustedTime(let meters):
                 elevation = facts[run.id]?.adjustedSegments?[WorkoutSearchEfforts.key(meters)].map { ($0.gain, $0.loss) }
             case .time(let meters):
                 let key = WorkoutSearchEfforts.key(meters)
@@ -210,6 +209,10 @@ private struct RunningRecordDetail: View {
                             Label("Current running PR", systemImage: "star.fill")
                                 .font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
                             Text(ranking.kind.format(best.value, unit: unit)).font(.largeTitle.bold()).monospacedDigit()
+                            if case .adjustedTime(let meters) = ranking.kind {
+                                Text("Adjusted pace · \(RunFormat.pace(best.value * 1000 / meters, unit: unit))")
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                            }
                             Text(best.workout).font(.headline)
                             Text(best.date).font(.subheadline).foregroundStyle(.secondary)
                             best.hills(unit: unit)
@@ -242,8 +245,8 @@ private struct RunningRecordDetail: View {
                     Text("\(ranking.kind.attemptTitle) (\(ranking.closestOthers.count))")
                 }.disabled(ranking.closestOthers.isEmpty)
             } footer: {
-                if case .adjustedPace = ranking.kind {
-                    Text("Elevation-adjusted pace estimates the pace of the same effort on flat ground.")
+                if case .adjustedTime = ranking.kind {
+                    Text("Adjusted time estimates how long this distance would take at the same effort on flat ground.")
                 }
             }
         }.navigationTitle(ranking.kind.title)
