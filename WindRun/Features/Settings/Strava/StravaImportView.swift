@@ -13,6 +13,8 @@ struct StravaImportView: View {
     @State private var export: StravaExport?
     @State private var review: StravaImportReview?
     @State private var selected: Set<UUID> = []
+    @State private var skipped: Set<UUID> = []
+    @State private var pendingOnly = true
     @State private var summariesOnly = false
     @State private var progress = 0
     @State private var saving = false
@@ -25,53 +27,21 @@ struct StravaImportView: View {
 
     var body: some View {
         List {
-            Section {
-                Button("Choose Strava Export…") { choosing = true }
-                    .disabled(busy)
-            } footer: {
-                Text("Choose your Strava account export ZIP to include GPS and heart rate. Choose activities.csv to import workout summaries only.")
+            if review == nil && !busy {
+                Section {
+                    Button("Choose Strava Export", systemImage: "doc") { choosing = true }
+                } footer: {
+                    Text("Choose a ZIP from Files for routes and heart rate, or activities.csv for workout summaries. Review your workouts before saving.")
+                }
             }
             if let message { Section { Text(message) } }
             if busy {
                 ProgressView(saving ? "Importing \(progress) of \(selected.count)…" : "Reading export…")
             } else if let review {
-                Section {
-                    Button("Import Selected (\(selected.count))") {
-                        busy = true
-                        progress = 0
-                        saving = true
-                    }
-                    .disabled(selected.isEmpty || !selected.isDisjoint(with: healthChecks.keys))
-                    if review.alreadyPresent > 0 { Text("Already included or imported: \(review.alreadyPresent)") }
-                    if review.skipped > 0 { Text("Unsupported or incomplete activities skipped: \(review.skipped)") }
-                } footer: {
-                    Text("Check the workouts you want to keep. Similar distances or elapsed times on the same day are flagged so you can compare the recordings.")
-                }
-                Section("Workouts") {
-                    ForEach(review.rows) { row in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Toggle(isOn: Binding(get: { selected.contains(row.id) }, set: { keep in
-                                if keep { selected.insert(row.id) } else { selected.remove(row.id) }
-                            })) {
-                                Text(row.activity.name.isEmpty ? row.activity.sport.name : row.activity.name)
-                                    .font(.headline)
-                            }
-                            Text(summary(row.activity.start, row.activity.meters, row.activity.elapsed))
-                            StravaHealthToggle(enabled: Binding(
-                                get: { healthChecks[row.id] != nil || supplements[row.id] != nil },
-                                set: { setHealth($0, for: row.activity) }
-                            ), status: supplements[row.id]?.summary)
-                            ForEach(row.matches) { match in
-                                Label("Possible duplicate · \(match.saved ? "Wind Run history" : "This export")", systemImage: "square.on.square")
-                                Text("\(match.title) · \(summary(match.date, match.meters, match.seconds))")
-                            }
-                        }
-                        .font(.footnote)
-                    }
-                }
+                reviewSections(review)
             }
         }
-        .navigationTitle("Import from Strava")
+        .navigationTitle("Strava")
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { clearHealthChecks() }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.zip, .commaSeparatedText]) { result in
@@ -94,7 +64,7 @@ struct StravaImportView: View {
                 try Task.checkCancellation()
                 summariesOnly = request.url.pathExtension.lowercased() == "csv"
                 try prepare(source)
-                if summariesOnly { message = "This CSV contains workout summaries. To add GPS or heart rate, choose the ZIP or turn on Apple Health below." }
+
             } catch { message = error.localizedDescription }
             self.request = nil
             busy = false
@@ -106,6 +76,82 @@ struct StravaImportView: View {
             busy = false
         }
         .traceScreen("Import from Strava")
+    }
+
+    @ViewBuilder private func reviewSections(_ review: StravaImportReview) -> some View {
+        let pending = review.rows.count - selected.count - skipped.count
+        Section {
+            Text("Confirm the workouts you want to import. Check possible duplicates against your history or another recording in this export.")
+            Text("\(selected.count) confirmed · \(skipped.count) skipped · \(pending) to review")
+                .monospacedDigit()
+            Button(selected.count == 1 ? "Import 1 workout" : "Import \(selected.count) workouts") {
+                busy = true
+                progress = 0
+                saving = true
+            }
+            .disabled(selected.isEmpty || pending > 0 || !selected.isDisjoint(with: healthChecks.keys))
+        } footer: {
+            if review.alreadyPresent > 0 { Text("Already included or imported: \(review.alreadyPresent)") }
+            if review.skipped > 0 { Text("Unsupported or incomplete activities: \(review.skipped)") }
+        }
+        Section {
+            ForEach(review.rows.filter { !pendingOnly || (!selected.contains($0.id) && !skipped.contains($0.id)) }) { row in
+                workoutRow(row)
+            }
+            if pendingOnly && pending == 0 {
+                Text("Review complete. Turn off “To review only” to change a choice.").foregroundStyle(.secondary)
+            }
+        } header: {
+            HStack {
+                Text("Workouts")
+                Spacer()
+                Toggle("To review only", isOn: $pendingOnly)
+                    .fixedSize().textCase(nil)
+            }
+        }
+        Section {
+            if review.rows.contains(where: { $0.matches.isEmpty && !selected.contains($0.id) && !skipped.contains($0.id) }) {
+                Button("Confirm remaining workouts without matches") {
+                    selected.formUnion(review.rows.filter { $0.matches.isEmpty && !skipped.contains($0.id) }.map(\.id))
+                }
+            }
+            Button("Choose another export", systemImage: "doc") { choosing = true }
+        }
+    }
+
+    private func workoutRow(_ row: StravaImportReview.Row) -> some View {
+        let confirmed = selected.contains(row.id)
+        let omitted = skipped.contains(row.id)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(summariesOnly ? "Strava CSV" : "Strava export").font(.caption).foregroundStyle(.secondary)
+            Text(row.activity.name.isEmpty ? row.activity.sport.name : row.activity.name).font(.headline)
+            Text(summary(row.activity.start, row.activity.meters, row.activity.elapsed)).font(.subheadline)
+            ForEach(row.matches) { match in
+                VStack(alignment: .leading, spacing: 2) {
+                    Label(match.saved ? "Possible duplicate in Wind Run" : "Possible duplicate in this export", systemImage: "square.on.square")
+                        .foregroundStyle(.orange)
+                    Text("\(match.title) · \(summary(match.date, match.meters, match.seconds))").foregroundStyle(.secondary)
+                }.font(.caption)
+            }
+            StravaHealthToggle(enabled: Binding(
+                get: { healthChecks[row.id] != nil || supplements[row.id] != nil },
+                set: { setHealth($0, for: row.activity) }
+            ), status: supplements[row.id]?.summary).font(.footnote)
+            HStack {
+                Button(confirmed ? "Confirmed" : "Confirm", systemImage: confirmed ? "checkmark.circle.fill" : "checkmark") {
+                    skipped.remove(row.id)
+                    selected.insert(row.id)
+                }.tint(.green)
+                Button(omitted ? "Skipped" : "Skip") {
+                    selected.remove(row.id)
+                    skipped.insert(row.id)
+                    setHealth(false, for: row.activity)
+                }.tint(.secondary)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.small)
+        }.padding(.vertical, 3)
     }
 
     @concurrent private static func open(_ url: URL) async throws -> StravaExport { try StravaExport(url: url) }
@@ -146,7 +192,9 @@ struct StravaImportView: View {
                                         saved: try context.fetch(FetchDescriptor<Run>()))
         self.export = source
         self.review = review
-        selected = review.selected
+        selected = []
+        skipped = []
+        pendingOnly = true
     }
 
     private func save(_ source: StravaExport, _ review: StravaImportReview) async {
