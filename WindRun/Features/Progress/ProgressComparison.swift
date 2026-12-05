@@ -18,7 +18,9 @@ private enum ComparisonPalette {
     ]
 
     subscript(_ index: Int) -> Color {
-        (self == .colorBlind ? Self.colorBlindColors : Self.standardColors)[index]
+        let colors = self == .colorBlind ? Self.colorBlindColors : Self.standardColors
+        if index < colors.count { return colors[index] }
+        return Color(hue: (Double(index) * 0.618034).truncatingRemainder(dividingBy: 1), saturation: 0.65, brightness: 0.85)
     }
 }
 
@@ -54,6 +56,7 @@ struct ComparisonSuggestions {
 
 struct ProgressComparison: View {
     let group: ProgressGroup
+    let importLabels: [UUID: String]?
     let runs: [Run]
     @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
     @State private var selected: [UUID] = []
@@ -72,7 +75,8 @@ struct ProgressComparison: View {
     private var mixed: Bool { series.contains { ProgressGroup($0.run) != group } }
 
     init(group: ProgressGroup, runs: [Run], suggestions: ComparisonSuggestions? = nil,
-         initialSeries: [ComparisonSeries] = []) {
+         initialSeries: [ComparisonSeries] = [], importLabels: [UUID: String]? = nil) {
+        self.importLabels = importLabels
         self.group = group
         self.runs = runs
         _suggestions = State(initialValue: suggestions)
@@ -99,15 +103,28 @@ struct ProgressComparison: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: LayoutMetrics.sectionSpacing) {
-                HStack {
-                    Text(mixed ? "Selected workouts" : (group.isOpen ? group.title(unit) : Self.caption(for: group)))
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Change sessions", systemImage: "slider.horizontal.3") {
-                        picking = true
-                    }.font(.subheadline)
+                if let importLabels {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(Array(series.enumerated()), id: \.element.id) { index, session in
+                            HStack(alignment: .firstTextBaseline) {
+                                Text("\(index + 1)").font(.caption.bold().monospacedDigit())
+                                    .frame(width: 24, height: 24).background(.quaternary, in: Circle())
+                                Text(importLabels[session.id] ?? "").font(.subheadline)
+                            }
+                        }
+                    }
+                    summary
+                } else {
+                    HStack {
+                        Text(mixed ? "Selected workouts" : (group.isOpen ? group.title(unit) : Self.caption(for: group)))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Change sessions", systemImage: "slider.horizontal.3") {
+                            picking = true
+                        }.font(.subheadline)
+                    }
                 }
-                routes
+                if importLabels == nil || series.contains(where: { !$0.coordinates.isEmpty }) { routes }
                 if !mixed && group.type == .intervals {
                     Picker("Workout detail", selection: $showsEntireIntervalRun) {
                         Text("Work reps").tag(false)
@@ -115,12 +132,14 @@ struct ProgressComparison: View {
                     }.pickerStyle(.segmented)
                 }
                 ForEach([RunChartMetric.pace, .elevation, .heart, .cadence], id: \.self) { metric in
-                    ComparisonPlot(metric: metric, axis: axis, unit: unit, series: series, palette: palette, cursor: $cursor) { legend }
+                    if importLabels == nil || series.contains(where: { !($0.lines[metric] ?? []).isEmpty }) {
+                        ComparisonPlot(metric: metric, axis: axis, unit: unit, series: series, palette: palette, cursor: $cursor) { legend }
+                    }
                 }
-                summary
+                if importLabels == nil { summary }
             }.padding()
         }
-        .navigationTitle(mixed ? "Compare sessions" : group.title(unit))
+        .navigationTitle(importLabels == nil ? (mixed ? "Compare sessions" : group.title(unit)) : "Workout details")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: axis) { cursor = nil }
         .task {
@@ -160,6 +179,7 @@ struct ProgressComparison: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     sessionLine(index, routes: routes)
+                    if importLabels != nil { Text("#\(index + 1)") }
                     Text(RunFormat.distance(session.run.distanceMeters, unit: unit))
                 }.font(.subheadline.bold())
                 Text(session.run.startDate, format: .dateTime.month().day().hour().minute())
@@ -176,7 +196,7 @@ struct ProgressComparison: View {
             path.move(to: CGPoint(x: 0, y: 3))
             path.addLine(to: CGPoint(x: 20, y: 3))
         }
-        .stroke(palette[index], style: routes ? StrokeStyle(lineWidth: ComparisonRouteLanes.inlineWidth, lineCap: .round) : chartStrokes[index])
+        .stroke(palette[index], style: routes ? StrokeStyle(lineWidth: ComparisonRouteLanes.inlineWidth, lineCap: .round) : chartStrokes[index % chartStrokes.count])
         .frame(width: 20, height: 6)
         .accessibilityHidden(true)
     }
@@ -199,6 +219,7 @@ struct ProgressComparison: View {
                 ForEach(Array(series.enumerated()), id: \.element.id) { index, session in
                     VStack(alignment: .trailing, spacing: 4) {
                         sessionLine(index)
+                        if importLabels != nil { Text("#\(index + 1)") }
                         Text(session.run.startDate, format: .dateTime.month().day())
                         if series.contains(where: { $0.id != session.id && Calendar.current.isDate($0.run.startDate, inSameDayAs: session.run.startDate) }) {
                             Text(session.run.startDate, format: .dateTime.hour().minute()).font(.caption2)
@@ -209,6 +230,11 @@ struct ProgressComparison: View {
             }
             tableHeading("Run totals")
             row("Distance") { RunFormat.distance($0.run.distanceMeters, unit: unit) }
+            if importLabels != nil {
+                row("Elapsed time") { session in
+                    session.run.endDate.map { RunFormat.duration($0.timeIntervalSince(session.run.startDate)) } ?? "—"
+                }
+            }
             row("Moving time") { RunFormat.duration($0.run.activeDuration()) }
             row("Paused") { RunFormat.duration($0.run.pausedDuration()) }
             row("Average pace") { RunFormat.pace($0.run.pace(), unit: unit) }
@@ -226,16 +252,20 @@ struct ProgressComparison: View {
                     }
                 }
             }
-            tableHeading("Heart rate")
-            row("Average") { RunFormat.heartRate($0.heartStats?.mean) }
-            row("Minimum") { RunFormat.heartRate($0.heartStats?.minimum) }
-            row("Maximum") { RunFormat.heartRate($0.heartStats?.maximum) }
-            row("Variance") { $0.heartStats.map { RunFormat.heartRateVariance($0.variance) } ?? "—" }
-            tableHeading("Stride")
-            row("Cadence") { RunFormat.cadence(Run.meanCadence(steps: $0.steps, seconds: $0.run.activeDuration())) }
-            row("Steps") { $0.steps.map { RunFormat.steps($0) } ?? "—" }
+            if importLabels == nil || series.contains(where: { $0.heartStats != nil }) {
+                tableHeading("Heart rate")
+                row("Average") { RunFormat.heartRate($0.heartStats?.mean) }
+                row("Minimum") { RunFormat.heartRate($0.heartStats?.minimum) }
+                row("Maximum") { RunFormat.heartRate($0.heartStats?.maximum) }
+                row("Variance") { $0.heartStats.map { RunFormat.heartRateVariance($0.variance) } ?? "—" }
+            }
+            if importLabels == nil || series.contains(where: { $0.steps != nil }) {
+                tableHeading("Stride")
+                row("Cadence") { RunFormat.cadence(Run.meanCadence(steps: $0.steps, seconds: $0.run.activeDuration())) }
+                row("Steps") { $0.steps.map { RunFormat.steps($0) } ?? "—" }
+            }
             tableHeading("Elevation and energy")
-            row("Climb") { $0.elevation.map { RunFormat.elevation($0.gain, unit: unit) } ?? "—" }
+            row("Climb") { ($0.run.importedClimbMetersValue ?? $0.elevation?.gain).map { RunFormat.elevation($0, unit: unit) } ?? "—" }
             row("Descent") { $0.elevation.map { RunFormat.elevation($0.loss, unit: unit) } ?? "—" }
             row("Calories") { RunFormat.calories($0.calories(bodyWeight: bodyWeight)) }
             row("Hill calories") { session in
@@ -243,12 +273,14 @@ struct ProgressComparison: View {
                 let adjustment = Int((calories * energy.hillShare).rounded())
                 return "\(adjustment.formatted(.number.sign(strategy: .always(includingZero: false)))) kcal"
             }
-            GridRow {
-                Text("Full run").padding(.top, 8)
-                ForEach(series) { session in
-                    NavigationLink("Open") { RunDetailView(run: session.run) }
-                        .padding(.top, 8)
-                        .accessibilityLabel("Open run from \(session.run.startDate.formatted())")
+            if importLabels == nil {
+                GridRow {
+                    Text("Full run").padding(.top, 8)
+                    ForEach(series) { session in
+                        NavigationLink("Open") { RunDetailView(run: session.run) }
+                            .padding(.top, 8)
+                            .accessibilityLabel("Open run from \(session.run.startDate.formatted())")
+                    }
                 }
             }
         }
@@ -574,7 +606,7 @@ private struct ComparisonPlot<Legend: View>: View {
             series.enumerated().map { index, session in
                 DistributionSeries(name: session.run.startDate.formatted(.dateTime.month().day()),
                                    rawValues: datasets[index].map(\.value), metric: metric, unit: unit,
-                                   color: palette[index], dash: chartStrokes[index].dash)
+                                   color: palette[index], dash: chartStrokes[index % chartStrokes.count].dash)
             }
         }, legend: { legend }) { expanded in
             plot(expanded: expanded, datasets: datasets)
@@ -610,7 +642,7 @@ private struct ComparisonPlot<Legend: View>: View {
                                 LineMark(x: .value("Position", x), y: .value(metric.rawValue, y),
                                          series: .value("Session segment", "\(i)-\(p.segment)"))
                                     .foregroundStyle(palette[i])
-                                    .lineStyle(StrokeStyle(lineWidth: 2.2, dash: chartStrokes[i].dash))
+                                    .lineStyle(StrokeStyle(lineWidth: 2.2, dash: chartStrokes[i % chartStrokes.count].dash))
                                 if axis == .rep {
                                     PointMark(x: .value("Rep", x), y: .value(metric.rawValue, y))
                                         .foregroundStyle(palette[i]).symbolSize(30)

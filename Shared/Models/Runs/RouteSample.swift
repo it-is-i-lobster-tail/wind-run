@@ -105,6 +105,9 @@ extension RouteSample {
 /// the charts and the comparisons read each fix once into one of these and work from that. The names match
 /// `RouteSample`'s, so code can take either.
 nonisolated struct RouteReading: Equatable {
+    /// The source supplied an elevation but no vertical accuracy estimate.
+    static let importedElevationWithoutAccuracy = -2.0
+
     let timestamp: Date
     let latitudeValue: Double
     let longitudeValue: Double
