@@ -256,7 +256,7 @@ extension Run {
 
     /// Just the climb, for the coach, without the profile the charts draw. 0 when the run has no heights.
     var climbGain: Double {
-        altitudeTrack.map { Self.climbAndDrop($0).gain } ?? 0
+        importedClimbMetersValue ?? altitudeTrack.map { Self.climbAndDrop($0).gain } ?? 0
     }
 
     /// The climb and the drop along a track, leaving out changes under the noise level.

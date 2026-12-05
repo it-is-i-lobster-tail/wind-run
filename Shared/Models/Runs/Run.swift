@@ -82,6 +82,9 @@ final class Run {
     /// Calories burned, in kilocalories, worked out when the run finished from its climb, pace and the
     /// runner's weight then. Nil when no weight was given.
     var activeCaloriesValue: Double?
+    /// Source totals when an imported workout reports moving time or ascent independently of its samples.
+    var importedMovingSecondsValue: Double?
+    var importedClimbMetersValue: Double?
     /// The weather during the run from Apple Weather, as JSON (`RunWeather`): readings only, no place. Nil
     /// until it's fetched, and for runs with Weather for Runs off.
     var weatherDataValue: Data?
@@ -162,6 +165,8 @@ extension Run {
     var status: RunStatus { statusValue }
     var distanceMeters: Double { distanceMetersValue }
     var distanceMethod: String? { distanceMethodValue }
+    static let stravaDistanceMethod = "strava"
+    var usesDistanceEstimator: Bool { distanceMethod != nil && distanceMethod != Self.stravaDistanceMethod }
     var gpsTrackMeters: Double? { gpsTrackMetersValue }
     var appleDistanceMeters: Double? { appleDistanceMetersValue }
 
@@ -204,6 +209,7 @@ extension Run {
 
     /// The route in the order it was recorded.
     var route: [RouteSample] {
+        if routeSamplesValue?.isEmpty != false, let packedRoute { return packedRoute.map(RouteSample.init) }
         let recording = recordingReadings.map(RouteSample.init)
         return ((routeSamplesValue ?? []) + recording).sorted { $0.timestamp < $1.timestamp }
     }
@@ -328,7 +334,7 @@ extension Run {
 
     /// Time spent running, leaving out pauses.
     func activeDuration(at now: Date = .now) -> TimeInterval {
-        activeTime(at: endDate ?? now)
+        importedMovingSecondsValue ?? activeTime(at: endDate ?? now)
     }
 
     /// The moment the run's clock read 0:00, counting only running time, so a clock that ticks from it lands

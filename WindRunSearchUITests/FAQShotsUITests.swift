@@ -433,6 +433,7 @@ final class FAQShotsUITests: XCTestCase {
         settingSwitch("settings-heart-rate", page: "health", "Heart rate"),
         settingSwitch("settings-steps", page: "health", "Steps and cadence"),
         settingButton("settings-clear-cache", page: "data", "Clear Cache"),
+        settingButton("settings-import-strava", page: "data", "Import from Strava"),
         settingButton("settings-export", page: "data", "Export Runs"),
         settingSwitch("settings-icloud", page: "data", "iCloud Sync"),
         settingButton("settings-starting-point", page: "data", "Starting Point"),
