@@ -59,6 +59,19 @@ struct StravaImportTests {
         #expect(StravaImportReview(activities: [first], skipped: 0, saved: [native]).selected == [first.id])
     }
 
+    @Test func healthReviewUsesTheActivityWindowAcrossMidnight() throws {
+        let start = try Date.ISO8601FormatStyle().parse("2024-07-05T23:58:00Z")
+        let activity = DateInterval(start: start, duration: 1800)
+        func matches(offset: TimeInterval, duration: TimeInterval) -> Bool {
+            StravaHealthReview.matches(DateInterval(start: start.addingTimeInterval(offset), duration: duration), activity: activity)
+        }
+        #expect(matches(offset: 150, duration: 1770))
+        #expect(matches(offset: -90, duration: 1700))
+        #expect(!matches(offset: -300, duration: 310))
+        #expect(!matches(offset: 1800, duration: 1800))
+        #expect(!matches(offset: -3600, duration: 1800))
+    }
+
     @Test func xmlTracksPreserveTimeLocationHeightAndHeart() throws {
         let time = "2026-01-01T12:00:00.250Z"
         let gpx = """

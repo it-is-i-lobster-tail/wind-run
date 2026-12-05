@@ -10,7 +10,7 @@
     "Why was Wind Run made?": {
       "code": {
         "README.md": "7c00a0e07ecfcfe9",
-        "PRIVACY.md": "b91d4faac0883c59"
+        "PRIVACY.md": "fc60ac986c2761a7"
       }
     },
     "Who is Wind Run for?": {
@@ -21,7 +21,7 @@
     },
     "Is my running private?": {
       "code": {
-        "PRIVACY.md": "b91d4faac0883c59"
+        "PRIVACY.md": "fc60ac986c2761a7"
       }
     },
     "How do I start a run?": {
@@ -640,9 +640,10 @@
     "How do I import my Strava workouts?": {
       "code": {
         "WindRun/Features/Settings/Strava/StravaExport.swift": "01893ca31e53902f",
+        "WindRun/Features/Settings/Strava/StravaHealthReview.swift": "f83a3cab07c7a5a6",
         "WindRun/Features/Settings/Strava/StravaFIT.swift": "93d95bf98abb92b6",
         "WindRun/Features/Settings/Strava/StravaImportReview.swift": "6a749d1ec44b2244",
-        "WindRun/Features/Settings/Strava/StravaImportView.swift": "da8ee351031872e9",
+        "WindRun/Features/Settings/Strava/StravaImportView.swift": "ff54ae9ae40d6f4c",
         "WindRun/Features/Settings/Strava/StravaRecording.swift": "897856facb75916c"
       }
     }
