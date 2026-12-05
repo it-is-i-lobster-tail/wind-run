@@ -195,7 +195,7 @@
     },
     "Can I compare runs?": {
       "code": {
-        "WindRun/Features/Progress/ProgressHomeView.swift#ProgressHomeView": "6357c952a7eb12c8",
+        "WindRun/Features/Progress/ProgressHomeView.swift#ProgressHomeView": "4d89cc816da9b260",
         "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchView": "5ac22017a62bcb82"
       }
     },
@@ -300,7 +300,7 @@
     },
     "What are Trends?": {
       "code": {
-        "WindRun/Features/Progress/ProgressHomeView.swift#ProgressHomeView": "6357c952a7eb12c8",
+        "WindRun/Features/Progress/ProgressHomeView.swift#ProgressHomeView": "4d89cc816da9b260",
         "WindRun/Features/Run/RunHomeView.swift#TrendsRoute": "8024086d850bacc4"
       }
     },
