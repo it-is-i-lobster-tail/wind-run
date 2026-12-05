@@ -8,7 +8,7 @@ struct ProgressHomeView: View {
     @AppStorage("workoutTrends.comparisonVisits") private var visitData = Data()
     @State private var visibleOrder = WorkoutOrderCache.shared.saved?.keys ?? []
     @Environment(\.scenePhase) private var scenePhase
-    private var runs: [Run] { history.filter { $0.status == .complete } }
+    private var runs: [Run] { Run.completedSessions(in: history) }
 
     var body: some View {
         let completed = runs

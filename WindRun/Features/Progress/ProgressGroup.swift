@@ -1,6 +1,14 @@
 import Foundation
 import SwiftData
 
+extension Run {
+    /// History is newest first. Rows with the same workout ID represent one selectable session.
+    static func completedSessions(in history: [Run]) -> [Run] {
+        var seen = Set<UUID>()
+        return history.filter { $0.status == .complete && seen.insert($0.runID).inserted }
+    }
+}
+
 enum ProgressGroup: Hashable {
     case goal(RunGoal), plan(IntervalPlan), free, cycling, hiking, treadmill
 
