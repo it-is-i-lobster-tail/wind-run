@@ -37,6 +37,28 @@ struct WorkoutSearchPersonalBestsTests {
          run(day(2026, 11, 26), km: 6, minutes: 36, efforts: [5_000: 1_500]))
     }
 
+    @Test func runningCatalogAndAttempts() {
+        let metric = RunningRecordKind.catalog(unit: .kilometers)
+        let imperial = RunningRecordKind.catalog(unit: .miles)
+        #expect(metric.count == 17)
+        #expect(metric.contains(.time(1000)) && !metric.contains(.time(1609.344)))
+        #expect(imperial.contains(.adjustedPace(1609.344)) && !imperial.contains(.time(1000)))
+        for distance in [50000.0, 100000.0] {
+            #expect(metric.contains(.adjustedPace(distance)))
+            #expect(WorkoutSearchEfforts.best(times: [0, 40000], meters: [0, 100000], stretches: [0, 0],
+                                               totalMeters: 100000)[Int(distance)] == distance * 0.4)
+        }
+        let winner = run(day(2026, 10, 31), km: 7.5, minutes: 41, efforts: [5000: 1422])
+        let tied = run(day(2026, 11, 2), km: 7, minutes: 39, efforts: [5000: 1422])
+        let near = run(day(2026, 11, 1), km: 6, minutes: 32, efforts: [5000: 1441])
+        let slow = run(day(2026, 11, 4), km: 5, minutes: 27)
+        let bike = run(day(2026, 11, 5), km: 5, minutes: 14, sport: "cycling")
+        let ranked = RunningRecordRanking(kind: .time(5000), records: [bike, slow, near, tied, winner], facts: [:])
+        #expect(ranked.attempts.map(\.id) == [winner.id, tied.id, near.id, slow.id])
+        #expect(ranked.isNew(at: day(2026, 11, 29)))
+        #expect(!ranked.isNew(at: day(2026, 12, 1)))
+    }
+
     @Test func barePRWordsListTheBestsOfTheSearchedDates() {
         let h = history
         let all = [h.allTime5K, h.year5K, h.long, h.half, h.easy]

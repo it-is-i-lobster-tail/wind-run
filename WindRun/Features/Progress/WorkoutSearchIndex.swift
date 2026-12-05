@@ -28,6 +28,7 @@ struct WorkoutSearchFacts: Codable, Equatable {
     var placeFromApple: Bool?
     /// The fastest time over each standard distance inside the run, in seconds, keyed by whole meters.
     var bestEfforts: [Int: Double]?
+    var adjustedEfforts: [Int: Double]?
     var profile: WorkoutRouteProfile?
     /// The squares of about 150 m the route went through, for "like this run". Kept only in this file.
     var cells: [Int64]?
@@ -48,6 +49,7 @@ struct WorkoutSearchFacts: Codable, Equatable {
         similarityDistance = run.distanceMeters
         terrain = route.terrain
         climb = route.climb
+        adjustedEfforts = route.adjustedEfforts
         bestEfforts = route.bestEfforts
         profile = route.profile
         cells = route.cells
@@ -62,7 +64,7 @@ struct WorkoutSearchFacts: Codable, Equatable {
         // "2" added best efforts and route squares, "3" stopped a best effort from reading short of its
         // distance. "4" adds kilometer blocks, border memberships and four route landmarks.
         // "5" indexes nearby sections across band boundaries.
-        ["5", run.statusValue.rawValue, String(run.distanceMetersValue),
+        ["6", run.statusValue.rawValue, String(run.distanceMetersValue),
          String(run.endDateValue?.timeIntervalSinceReferenceDate ?? 0), String(run.altitudeDataValue?.count ?? 0),
          String(run.activeCaloriesValue ?? -1), String(run.routePackedCountValue ?? -1)].joined(separator: "|")
     }
@@ -74,6 +76,7 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
     var terrain: Set<WorkoutSearchTerrain>
     var climb: Double?
     var bestEfforts: [Int: Double]
+    var adjustedEfforts: [Int: Double]
     var cells: [Int64]
     var profile: WorkoutRouteProfile?
 
@@ -108,11 +111,13 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
         let readings = input.packed.flatMap(PackedRoute.decode) ?? input.readings
         let fixes = Run.activeRoute(readings, clock: input.clock, usesEstimator: input.usesEstimator, sport: input.sport)
         let barometer = input.barometer.flatMap { try? JSONDecoder().decode([AltitudeSample].self, from: $0) } ?? []
+        let track = Run.altitudeTrack(for: fixes, barometer: barometer)
         return WorkoutSearchRouteFacts(
             terrain: WorkoutSearchGrades.directions(fixes: fixes, barometer: barometer),
-            climb: Run.altitudeTrack(for: fixes, barometer: barometer).map { Run.climbAndDrop($0).gain },
+            climb: track.map { Run.climbAndDrop($0).gain },
             bestEfforts: WorkoutSearchEfforts.best(times: fixes.map(\.time), meters: fixes.map(\.meters),
                                                    stretches: fixes.map(\.stretch), totalMeters: input.meters),
+            adjustedEfforts: input.sport == .running ? adjustedTimes(fixes, track: track, totalMeters: input.meters) : [:],
             cells: WorkoutSearchSimilarity.cells(latitudes: fixes.map(\.sample.latitudeValue),
                                                  longitudes: fixes.map(\.sample.longitudeValue)),
             profile: WorkoutRouteProfile(fixes: fixes.map {
@@ -120,6 +125,31 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
                       meters: $0.meters, stretch: $0.stretch)
             }))
     }
+    /// Integrate flat-equivalent time along the measured route, then find the best
+    /// continuous window independently for each distance. Missing grades split a window.
+    static func adjustedTimes(_ fixes: [ActiveFix], track: AltitudeTrack?, totalMeters: Double) -> [Int: Double] {
+        guard let track, fixes.count > 1 else { return [:] }
+        let grades = Run.grades(along: fixes, heights: Run.smoothedHeights(track, fixes: fixes))
+        let observed = Set(track.points.filter { $0.altitude.isFinite }.map(\.index))
+        var times = [0.0], stretches = [0]
+        var cumulative = 0.0, stretch = 0
+        for i in 1..<fixes.count {
+            let a = fixes[i - 1], b = fixes[i]
+            let dt = b.time - a.time
+            if a.stretch == b.stretch, observed.contains(i - 1), observed.contains(i),
+               dt > 0, dt <= 30, b.meters >= a.meters,
+               let g0 = grades[i - 1], let g1 = grades[i], g0.isFinite, g1.isFinite {
+                cumulative += DisplayMetric.gradeAdjusted(dt, grade: (g0 + g1) / 2)
+            } else {
+                stretch += 1
+            }
+            times.append(cumulative)
+            stretches.append(stretch)
+        }
+        return WorkoutSearchEfforts.best(times: times, meters: fixes.map(\.meters),
+                                         stretches: stretches, totalMeters: totalMeters)
+    }
+
 }
 
 /// Search facts for every finished workout, kept in a file on this iPhone so search opens at once.

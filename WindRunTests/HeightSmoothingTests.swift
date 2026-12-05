@@ -31,6 +31,23 @@ struct HeightSmoothingTests {
         return AltitudeTrack(source: source, points: points)
     }
 
+    @Test func distancePRsRequireContinuousElevationAndUseLocalGrades() {
+        let meters = (0...50).map { Double($0) * 20 }
+        let fixes = meters.map { fix(meters: $0) }
+        let flat = track(.barometer, meters: meters, altitudes: meters.map { _ in 30 })
+        let uphill = track(.barometer, meters: meters, altitudes: meters.map { $0 * 0.06 })
+        func result(_ track: AltitudeTrack?) -> Double? {
+            WorkoutSearchRouteFacts.adjustedTimes(fixes, track: track, totalMeters: 1000)[1000]
+        }
+        #expect(abs((result(flat) ?? 0) - 1000 / 3) < 0.001)
+        #expect((result(uphill) ?? .infinity) < 1000 / 3)
+        #expect(result(nil) == nil)
+        let gap = AltitudeTrack(source: .barometer, points: flat.points.filter { $0.index != 22 })
+        #expect(result(gap) == nil)
+        let paused = meters.map { fix(meters: $0, stretch: $0 >= 500 ? 1 : 0) }
+        #expect(WorkoutSearchRouteFacts.adjustedTimes(paused, track: flat, totalMeters: 1000)[1000] == nil)
+    }
+
     // MARK: Smoothed heights
 
     @Test func smoothedHeightsAverageWithinReach() {

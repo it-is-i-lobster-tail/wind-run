@@ -145,7 +145,7 @@ enum WorkoutSearchClock {
 nonisolated enum WorkoutSearchEfforts {
     /// The distances search keeps a best time for, in meters.
     static let distances: [Double] = [400, 800, 1_000, 1_609.344, 3_218.688, 5_000, 10_000, 15_000,
-                                      16_093.44, 21_097.5, 42_195]
+                                      16_093.44, 21_097.5, 42_195, 50_000, 100_000]
 
     /// The stored key for a distance: whole meters.
     static func key(_ meters: Double) -> Int { Int(meters.rounded()) }
@@ -203,6 +203,8 @@ nonisolated enum WorkoutSearchEfforts {
         case 16_093: "10 miles"
         case 21_098: "Half marathon"
         case 42_195: "Marathon"
+        case 50_000: "50K"
+        case 100_000: "100K"
         default: "\(Int(meters)) m"
         }
     }

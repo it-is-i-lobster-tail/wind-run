@@ -334,6 +334,15 @@ extension FAQ {
                 ]
             ),
             Entry(
+                question: "Where are my running personal records?",
+                answer: [
+                    "Open Map, tap History, then Personal records. A trophy marks a standing record set in the last 30 days.",
+                    "Distance records include your first kilometer or mile according to your units, 5K, 10K, half marathon, marathon, 50K and 100K. Each distance has a fastest time and an elevation-adjusted pace when the route has usable heights. Adjusted pace estimates how fast the same effort would feel on flat ground.",
+                    "You can also see your most elevation gained, longest moving time and furthest run. Open a record and tap its card for the workout summary. Expand Other attempts to see your other workouts ranked closest to the record first.",
+                    shot("running-records", "Running records with recent PRs marked by a trophy."),
+                ]
+            ),
+            Entry(
                 question: "How do search filters work?",
                 answer: [
                     "When you search, chips under the search bar show how Wind Run read it, such as a place, a date or \"Fastest\". Tap a chip to take it out. A word Wind Run didn't understand shows as Not understood.",
