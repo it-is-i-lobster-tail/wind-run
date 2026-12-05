@@ -26,6 +26,7 @@ enum ProgressDemo {
                                 main: .intervals(.init(work: .distance(meters: 400), recovery: .time(90), repeats: 4)),
                                 cooldown: .time(300)).save(replacing: nil, in: context)
         let repeats = [[119, 120, 120, 121], [114, 118, 122, 126], [115, 116, 116, 117], [120, 123, 124, 125]]
+        let sharedID = ProcessInfo.processInfo.arguments.contains("-duplicateComparisonRun") ? UUID() : nil
         for index in repeats.indices {
             let week = index * 7
             let reps = repeats[index]
@@ -36,7 +37,8 @@ enum ProgressDemo {
                 default: return Leg(seconds: 300, meters: 805)
                 }
             }
-            makeRun(context, daysAgo: week + 1, variant: index, legs: intervals, plan: plan)
+            makeRun(context, daysAgo: week + 1, variant: index, legs: intervals, plan: plan,
+                    runID: index < 2 ? sharedID : nil)
             let distanceSeconds: [Double] = [1545, 1590, 1512, 1625]
             makeRun(context, daysAgo: week + 3, variant: index + 3,
                     legs: [Leg(seconds: distanceSeconds[index], meters: 5000)], goal: .distance(meters: 5000))
@@ -74,11 +76,13 @@ enum ProgressDemo {
     }
 
     private static func makeRun(_ context: ModelContext, daysAgo: Int, variant: Int, legs: [Leg],
-                                plan: IntervalPlan? = nil, goal: RunGoal? = nil, grade: Double = 0) {
+                                plan: IntervalPlan? = nil, goal: RunGoal? = nil, runID: UUID? = nil,
+                                grade: Double = 0) {
         let calendar = Calendar.current
         let day = calendar.date(byAdding: .day, value: -daysAgo, to: calendar.startOfDay(for: .now))!
         let start = day.addingTimeInterval(Double(7 + variant % 4) * 3600 + 900)
         let run = Run(kind: plan == nil ? .free : .intervals, startDate: start)
+        if let runID { run.runIDValue = runID }
         run.goal = goal
         run.intervalPlanValue = plan
         let phase = Double(variant)
