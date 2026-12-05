@@ -177,7 +177,7 @@
       "code": {
         "WindRun/Features/Progress/WorkoutSearchEngine.swift#SearchParser": "1f4c1bcbee965ff8",
         "WindRun/Features/Progress/WorkoutSearchVocabulary.swift#WorkoutSearchVocabulary": "5a5bdb6d5bd506e7",
-        "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchView": "5ac22017a62bcb82"
+        "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchView": "a55ec6970f6bdb7c"
       }
     },
     "Does search send my runs anywhere?": {
@@ -195,8 +195,8 @@
     },
     "Can I compare runs?": {
       "code": {
-        "WindRun/Features/Progress/ProgressHomeView.swift#ProgressHomeView": "4d89cc816da9b260",
-        "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchView": "5ac22017a62bcb82"
+        "WindRun/Features/Progress/ProgressHomeView.swift#ProgressHomeView": "318afd9b4b6ece8f",
+        "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchView": "a55ec6970f6bdb7c"
       }
     },
     "How is distance measured?": {
@@ -300,7 +300,7 @@
     },
     "What are Trends?": {
       "code": {
-        "WindRun/Features/Progress/ProgressHomeView.swift#ProgressHomeView": "4d89cc816da9b260",
+        "WindRun/Features/Progress/ProgressHomeView.swift#ProgressHomeView": "318afd9b4b6ece8f",
         "WindRun/Features/Run/RunHomeView.swift#TrendsRoute": "8024086d850bacc4"
       }
     },
@@ -491,12 +491,12 @@
     "What's in a run's ••• menu?": {
       "code": {
         "WindRun/Features/Run/RunDetailView.swift#RunDetailView.scrollingDetails": "c2b812a57dc55659",
-        "WindRun/Features/Run/RunDetailView.swift#RunDetailView.compareButton": "e41b042b6a7c4af1"
+        "WindRun/Features/Run/RunDetailView.swift#RunDetailView.compareButton": "40c338b0571701c4"
       }
     },
     "How do I compare runs?": {
       "code": {
-        "WindRun/Features/Progress/ProgressComparison.swift#ProgressComparison": "cd623fa970831484",
+        "WindRun/Features/Progress/ProgressComparison.swift#ProgressComparison": "39277ef987a943b5",
         "WindRun/Features/Progress/ProgressComparison.swift#SessionPicker": "17a423c2a5c924b0",
         "WindRun/Features/Progress/ProgressComparison.swift#ComparisonSuggestions": "b7f4570def7494bc"
       }
