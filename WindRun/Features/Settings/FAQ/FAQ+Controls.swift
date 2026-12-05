@@ -404,7 +404,7 @@ extension FAQ {
                 answer: [
                     "In Settings › Your Data, choose Import from Strava and select your account export ZIP from Files. The ZIP includes activity recordings for maps and charts. Choosing activities.csv alone imports summaries.",
                     "Review the selected workouts before importing. Wind Run flags similar distances or elapsed times on the same day in your history and in the export. Check both if they are separate workouts. An activity with the same Strava ID is counted once.",
-                    "Tap Check Apple Health beside an activity to see possible workout matches and heart-rate samples in its time window. This optional preview asks for read access and shows which app supplied the data.",
+                    "Turn on Fill gaps from Apple Health for a workout to look for missing GPS and heart rate. Review the available readings before importing. Turn it off to use just the export.",
                     "Imported workouts appear in History and comparisons. Runs count toward the coach, and workouts with GPS appear on the map.",
                     shot("settings-import-strava", "Import from Strava, in Your Data."),
                 ]

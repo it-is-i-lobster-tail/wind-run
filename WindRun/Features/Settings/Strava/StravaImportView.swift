@@ -5,7 +5,8 @@ import UniformTypeIdentifiers
 struct StravaImportView: View {
     @Environment(\.modelContext) private var context
     @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
-    @State private var healthActivity: StravaActivity?
+    @State private var healthChecks: [UUID: Task<Void, Never>] = [:]
+    @State private var supplements: [UUID: StravaHealthSupplement] = [:]
     @State private var choosing = false
     @State private var busy = false
     @State private var message: String?
@@ -40,7 +41,7 @@ struct StravaImportView: View {
                         progress = 0
                         saving = true
                     }
-                    .disabled(selected.isEmpty)
+                    .disabled(selected.isEmpty || !selected.isDisjoint(with: healthChecks.keys))
                     if review.alreadyPresent > 0 { Text("Already included or imported: \(review.alreadyPresent)") }
                     if review.skipped > 0 { Text("Unsupported or incomplete activities skipped: \(review.skipped)") }
                 } footer: {
@@ -56,10 +57,10 @@ struct StravaImportView: View {
                                     .font(.headline)
                             }
                             Text(summary(row.activity.start, row.activity.meters, row.activity.elapsed))
-                            Button("Check Apple Health", systemImage: "heart.text.clipboard") {
-                                healthActivity = row.activity
-                            }
-                            .buttonStyle(.borderless)
+                            StravaHealthToggle(enabled: Binding(
+                                get: { healthChecks[row.id] != nil || supplements[row.id] != nil },
+                                set: { setHealth($0, for: row.activity) }
+                            ), status: supplements[row.id]?.summary)
                             ForEach(row.matches) { match in
                                 Label("Possible duplicate · \(match.saved ? "Wind Run history" : "This export")", systemImage: "square.on.square")
                                 Text("\(match.title) · \(summary(match.date, match.meters, match.seconds))")
@@ -72,11 +73,12 @@ struct StravaImportView: View {
         }
         .navigationTitle("Import from Strava")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $healthActivity) { StravaHealthReview(activity: $0) }
+        .onDisappear { clearHealthChecks() }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.zip, .commaSeparatedText]) { result in
             do {
                 let url = try result.get()
                 busy = true
+                clearHealthChecks()
                 review = nil
                 export = nil
                 message = nil
@@ -92,7 +94,7 @@ struct StravaImportView: View {
                 try Task.checkCancellation()
                 summariesOnly = request.url.pathExtension.lowercased() == "csv"
                 try prepare(source)
-                if summariesOnly { message = "This CSV contains summaries only. To include routes on the map, choose the ZIP before importing." }
+                if summariesOnly { message = "This CSV contains workout summaries. To add GPS or heart rate, choose the ZIP or turn on Apple Health below." }
             } catch { message = error.localizedDescription }
             self.request = nil
             busy = false
@@ -110,6 +112,33 @@ struct StravaImportView: View {
 
     private func summary(_ date: Date, _ meters: Double, _ seconds: Double) -> String {
         "\(date.formatted(date: .abbreviated, time: .shortened)) · \(RunFormat.distance(meters, unit: unit)) · \(RunFormat.duration(seconds))"
+    }
+
+    private func clearHealthChecks() {
+        for task in healthChecks.values { task.cancel() }
+        healthChecks.removeAll()
+        supplements.removeAll()
+    }
+
+    private func setHealth(_ enabled: Bool, for activity: StravaActivity) {
+        let id = activity.id
+        healthChecks.removeValue(forKey: id)?.cancel()
+        supplements.removeValue(forKey: id)
+        guard enabled, let export else { return }
+        healthChecks[id] = Task {
+            let result: StravaHealthSupplement
+            do {
+                let original = summariesOnly ? StravaRecording() : try await export.recording(for: activity)
+                try Task.checkCancellation()
+                result = try await StravaHealthReview.check(activity, missingRoute: original.route.isEmpty && activity.sport.usesGPS,
+                                                           missingHeart: original.heart.isEmpty)
+            } catch {
+                result = StravaHealthSupplement(notes: ["Couldn’t check this activity. Turn off and on to try again."])
+            }
+            guard !Task.isCancelled else { return }
+            supplements[id] = result
+            healthChecks[id] = nil
+        }
     }
 
     private func prepare(_ source: StravaExport) throws {
@@ -140,7 +169,8 @@ struct StravaImportView: View {
                     continue
                 }
                 try Task.checkCancellation()
-                switch try row.save(recording: recording, in: writer) {
+                let completed = supplements[row.id]?.filling(recording) ?? recording
+                switch try row.save(recording: completed, in: writer) {
                 case .inserted: imported += 1
                 case .alreadyImported: break
                 case .needsReview: changed = true
@@ -152,6 +182,7 @@ struct StravaImportView: View {
                 try prepare(source)
                 message = "Imported \(importedCount). Your history changed during import. Review the new possible duplicates before continuing."
             } else {
+                clearHealthChecks()
                 self.export = nil
                 self.review = nil
                 message = "Imported \(importedCount)."
