@@ -409,6 +409,16 @@ extension FAQ {
                 ]
             ),
             Entry(
+                question: "How do I import my Strava workouts?",
+                answer: [
+                    "In Settings › Your Data, open Import Data › Strava and select your account export ZIP from Files. The ZIP includes activity recordings for maps and charts. Choosing activities.csv alone imports summaries.",
+                    "Workouts are ready to import automatically unless Wind Run finds a possible duplicate. Review similar distances or elapsed times on the same day in your history or in the export. Open Details to compare the recordings. Choose Import to queue a separate workout or Skip for an extra copy. Turn off Issues only to revisit your choices. Tap the import button at the top to save the batch. View Imported Data in Your Data lists your saved imports. An activity with the same Strava ID is counted once.",
+                    "Turn on Fill gaps from Apple Health at the top of the review to look for missing GPS and heart rate for every workout you import. Existing Strava readings are kept.",
+                    "Imported workouts appear in History and comparisons. Runs count toward the coach, and workouts with GPS appear on the map.",
+                    shot("settings-import-strava", "Import Data, in Your Data."),
+                ]
+            ),
+            Entry(
                 question: "What does Clear Cache do?",
                 answer: [
                     "It removes what Wind Run worked out to make search and run pages quick, and shows how much space that uses. Your runs and settings aren't touched. Find it in Settings › Your Data.",

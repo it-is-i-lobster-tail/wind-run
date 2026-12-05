@@ -112,7 +112,7 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
                 readings = run.sampleReadings
             }
             clock = run.pauseClock
-            usesEstimator = run.distanceMethod != nil
+            usesEstimator = run.usesDistanceEstimator
             sport = run.sport
             meters = run.distanceMeters
             barometer = run.altitudeDataValue
