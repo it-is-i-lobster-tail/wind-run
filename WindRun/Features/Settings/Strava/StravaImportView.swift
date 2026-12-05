@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct StravaImportView: View {
     @Environment(\.modelContext) private var context
     @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
+    @State private var healthActivity: StravaActivity?
     @State private var choosing = false
     @State private var busy = false
     @State private var message: String?
@@ -55,6 +56,10 @@ struct StravaImportView: View {
                                     .font(.headline)
                             }
                             Text(summary(row.activity.start, row.activity.meters, row.activity.elapsed))
+                            Button("Check Apple Health", systemImage: "heart.text.clipboard") {
+                                healthActivity = row.activity
+                            }
+                            .buttonStyle(.borderless)
                             ForEach(row.matches) { match in
                                 Label("Possible duplicate · \(match.saved ? "Wind Run history" : "This export")", systemImage: "square.on.square")
                                 Text("\(match.title) · \(summary(match.date, match.meters, match.seconds))")
@@ -67,6 +72,7 @@ struct StravaImportView: View {
         }
         .navigationTitle("Import from Strava")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $healthActivity) { StravaHealthReview(activity: $0) }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.zip, .commaSeparatedText]) { result in
             do {
                 let url = try result.get()
