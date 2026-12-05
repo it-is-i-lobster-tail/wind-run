@@ -64,6 +64,14 @@ final class SettingsSync: NSObject {
     nonisolated static let liveRunIDField = "liveRunID"
     /// Asks the other device for its live run, such as when the watch app has just opened.
     nonisolated static let liveRunHelloField = "liveRunHello"
+    /// Sent by the device showing the other's run while it's on screen there, true, and when it stops, false.
+    nonisolated static let liveRunWatchingField = "liveRunWatching"
+    /// Marks a message that carries the whole application context, sent as well while the other device is
+    /// awake, so a change shows there at once instead of whenever the system passes the context on.
+    nonisolated static let contextNowField = "contextNow"
+    /// The largest context also sent as a message. Watch Connectivity takes messages up to about 64 KB;
+    /// anything bigger, such as many saved routes, waits for the context alone.
+    static let contextMessageLimit = 48_000
     /// The Intervals page's saved workouts as JSON: the ones last sent on the iPhone, the ones last received
     /// on the watch. Kept on the device only; the workouts themselves sync through iCloud with the runs.
     static let savedWorkoutsKey = "watchSavedWorkouts"
@@ -91,6 +99,11 @@ final class SettingsSync: NSObject {
     private var runRetry: Task<Void, Never>?
     private static let runRetryInterval: Duration = .seconds(30)
     private nonisolated static let expectsReceiptField = "expectsRunReceipt"
+    /// Runs not to send yet, such as a treadmill run whose distance the runner hasn't confirmed.
+    private var heldRunIDs: Set<UUID> = []
+    /// Health workouts for runs that couldn't be told to the iPhone yet: run ID → workout ID. Kept on the
+    /// watch until Watch Connectivity has taken them.
+    static let unsentHealthIDsKey = "unsentWatchHealthIDs"
     #endif
 
     init(defaults: UserDefaults = .standard) {
@@ -152,11 +165,16 @@ final class SettingsSync: NSObject {
         send()
     }
 
+    /// Sends everything again, such as after the link test put a try in the last context.
+    func resend() { send() }
+
     fileprivate func send() {
         let session = WCSession.default
         guard session.activationState == .activated else { return }
         #if os(iOS)
         guard session.isPaired, session.isWatchAppInstalled else { return }
+        #else
+        guard session.isCompanionAppInstalled else { return }
         #endif
         let context = applicationContext()
         guard !context.isEmpty else { return }
@@ -165,6 +183,24 @@ final class SettingsSync: NSObject {
             try session.updateApplicationContext(context)
         } catch {
             Logger.settings.error("Couldn't send settings to the other device: \(error)")
+            Trace.error("Couldn't send settings to the other device", error)
+        }
+        sendContextNow(context, over: session)
+    }
+
+    /// The context also goes as a message while the other device is awake, which gets there in a fraction
+    /// of a second. The context itself still goes too, for when the message doesn't.
+    private func sendContextNow(_ context: [String: Any], over session: WCSession) {
+        guard session.isReachable else { return }
+        var message = context
+        message[Self.contextNowField] = true
+        guard let size = try? PropertyListSerialization.data(fromPropertyList: message, format: .binary, options: 0).count,
+              size <= Self.contextMessageLimit else {
+            Trace.log(.watch, "Settings too big to send at once; left to the context")
+            return
+        }
+        session.sendMessage(message, replyHandler: nil) { error in
+            Trace.error("Couldn't send settings at once; left to the context", error)
         }
     }
 
@@ -242,6 +278,11 @@ final class SettingsSync: NSObject {
             Task { @MainActor in LiveRunLink.shared.perform(command, runID: id) }
             return true
         }
+        if let watching = message[Self.liveRunWatchingField] as? Bool {
+            guard let id = (message[Self.liveRunIDField] as? String).flatMap(UUID.init(uuidString:)) else { return true }
+            Task { @MainActor in LiveRunLink.shared.otherDeviceWatching(watching, runID: id) }
+            return true
+        }
         if message[Self.liveRunHelloField] != nil {
             Task { @MainActor in LiveRunLink.shared.sendNow() }
             return true
@@ -281,14 +322,20 @@ final class SettingsSync: NSObject {
     }
 
     fileprivate func receiveCoachToday(_ data: Data) {
+        // Unchanged, it isn't written again, so screens showing it don't redraw for nothing.
+        guard defaults.data(forKey: Self.coachTodayKey) != data else { return }
         defaults.set(data, forKey: Self.coachTodayKey)
     }
 
     fileprivate func receiveSavedWorkouts(_ data: Data) {
+        // Unchanged, it isn't written again, so screens showing it don't redraw for nothing.
+        guard defaults.data(forKey: Self.savedWorkoutsKey) != data else { return }
         defaults.set(data, forKey: Self.savedWorkoutsKey)
     }
 
     fileprivate func receivePowerJackRuns(_ data: Data) {
+        // Unchanged, it isn't written again, so screens showing it don't redraw for nothing.
+        guard defaults.data(forKey: Self.powerJackRunsKey) != data else { return }
         defaults.set(data, forKey: Self.powerJackRunsKey)
     }
     #endif
@@ -329,16 +376,37 @@ final class SettingsSync: NSObject {
     }
     #elseif os(watchOS)
     /// Tells the iPhone which Health workout a watch run was saved as, since the run may have gone first.
+    /// Kept until Watch Connectivity is ready to take it, so one saved before it started isn't lost.
     func sendHealthID(_ healthID: UUID, ofRun runID: UUID) {
+        var unsent = defaults.dictionary(forKey: Self.unsentHealthIDsKey) as? [String: String] ?? [:]
+        unsent[runID.uuidString] = healthID.uuidString
+        defaults.set(unsent, forKey: Self.unsentHealthIDsKey)
+        sendUnsentHealthIDs()
+    }
+
+    /// Hands the kept Health workouts to Watch Connectivity, which delivers them even after the app closes.
+    func sendUnsentHealthIDs() {
         let session = WCSession.default
-        guard session.activationState == .activated, session.isCompanionAppInstalled else { return }
-        session.transferUserInfo([Self.runHealthIDField: [runID.uuidString, healthID.uuidString]])
+        guard session.activationState == .activated, session.isCompanionAppInstalled,
+              let unsent = defaults.dictionary(forKey: Self.unsentHealthIDsKey) as? [String: String], !unsent.isEmpty
+        else { return }
+        for (runID, healthID) in unsent {
+            session.transferUserInfo([Self.runHealthIDField: [runID, healthID]])
+        }
+        defaults.removeObject(forKey: Self.unsentHealthIDsKey)
     }
     #endif
 
     #if os(watchOS)
+    /// Keeps a finished run back from the iPhone until `sendRun`, such as while the runner checks a
+    /// treadmill run's distance, so the iPhone doesn't get it with the distance before it was fixed.
+    func holdRun(_ id: UUID) {
+        heldRunIDs.insert(id)
+    }
+
     /// Stages a finished run, including one finished during recovery, even while the phone is offline.
     func sendRun(_ run: Run) {
+        heldRunIDs.remove(run.runID)
         let confirmed = WatchRunHistory.receipts(from: defaults.data(forKey: WatchRunHistory.receiptsKey))
         guard !confirmed.contains(run.runID), let record = WatchRunRecord(run) else { return }
         _ = stage(record)
@@ -383,7 +451,7 @@ final class SettingsSync: NSObject {
             ($0.file.metadata?[Self.runIDField] as? String).flatMap(UUID.init(uuidString:))
         })
         let now = ContinuousClock.now
-        for (id, url) in pending where !underway.contains(id) {
+        for (id, url) in pending where !underway.contains(id) && !heldRunIDs.contains(id) {
             // Older phone apps can still receive coached runs. Other workouts wait for the full importer.
             if !canConfirm {
                 guard let data = try? Data(contentsOf: url), WatchRunRecord.decode(data)?.kind == .coached else { continue }
@@ -524,8 +592,10 @@ final class SettingsSync: NSObject {
         #if os(watchOS)
         receive(parts)
         sendPendingRuns()
-        LiveRunLink.shared.askForRemote()
+        sendUnsentHealthIDs()
         #endif
+        // A run already going on the other device shows at once, rather than at its next reading.
+        LiveRunLink.shared.askForRemote()
         send()
     }
 
@@ -565,6 +635,13 @@ extension SettingsSync: WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         Trace.log(.watch, "Received settings and workouts", ["parts": applicationContext.keys.sorted().joined(separator: "+")])
+        _ = LinkProbe.receive(applicationContext)
+        receiveContext(applicationContext)
+    }
+
+    /// Settings and workouts, from the context or from a message sent at once alongside it. Receiving the
+    /// same ones twice changes nothing the second time.
+    nonisolated private func receiveContext(_ applicationContext: [String: Any]) {
         #if os(watchOS)
         let parts = WorkoutParts(applicationContext)
         Task { @MainActor in self.receive(parts) }
@@ -598,7 +675,7 @@ extension SettingsSync: WCSessionDelegate {
     }
     #elseif os(watchOS)
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
-        if receiveLive(userInfo) { return }
+        if LinkProbe.receive(userInfo) || receiveLive(userInfo) { return }
         guard let value = userInfo[Self.receivedRunField] as? String, let id = UUID(uuidString: value) else { return }
         Task { @MainActor in self.confirmRun(id) }
     }
@@ -627,11 +704,25 @@ extension SettingsSync: WCSessionDelegate {
     #endif
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        if LinkProbe.receive(message) { return }
+        if message[Self.contextNowField] != nil {
+            Trace.log(.watch, "Received settings and workouts at once", ["parts": message.keys.sorted().joined(separator: "+")])
+            receiveContext(message)
+            return
+        }
         _ = receiveLive(message)
+    }
+
+    /// A message that waits for an answer, such as a link test's try.
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+        if LinkProbe.receive(message, replyHandler: replyHandler) { return }
+        _ = receiveLive(message)
+        replyHandler([:])
     }
 
     #if os(iOS)
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        if LinkProbe.receive(userInfo) { return }
         if let ids = userInfo[Self.runHealthIDField] as? [String], ids.count == 2,
            let runID = UUID(uuidString: ids[0]), let healthID = UUID(uuidString: ids[1]) {
             Task { @MainActor in self.receiveHealthID(healthID, ofRun: runID) }
@@ -643,7 +734,10 @@ extension SettingsSync: WCSessionDelegate {
     /// The watch app came on screen: it gets the run under way here at once, not at the next beat.
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
         guard session.isReachable else { return }
-        Task { @MainActor in LiveRunLink.shared.sendNow() }
+        Task { @MainActor in
+            LiveRunLink.shared.sendNow()
+            LiveRunLink.shared.askForRemote()
+        }
     }
 
     /// The watch app was just installed, or the runner paired a watch. Catch it up.

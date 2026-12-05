@@ -25,6 +25,7 @@ struct YourDataSettingsView: View {
     @State private var cacheSize = LocalCache.size()
     @AppStorage(RunWeatherFetcher.enabledKey) private var addsWeather = false
     @AppStorage(RunWeatherFetcher.offerAnsweredKey) private var weatherOfferAnswered = false
+    @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
 
     var body: some View {
         Form {
@@ -70,7 +71,7 @@ struct YourDataSettingsView: View {
                 Toggle(isOn: $addsWeather) {
                     SettingsRowLabel(
                         title: "Weather for Runs",
-                        detail: "Asks Apple Weather for the temperature, sky, wind and humidity on each run. Only a spot rounded to about 5 km from the start and the time are sent, never your route."
+                        detail: "Asks Apple Weather for the temperature, sky, wind and humidity on each run. Only a spot rounded to about \(RunWeatherFetcher.roundingText(unit)) from the start and the time are sent, never your route."
                     ) {
                         Image(systemName: "cloud.sun")
                     }

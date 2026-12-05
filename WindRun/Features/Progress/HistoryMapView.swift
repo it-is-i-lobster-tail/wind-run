@@ -4,8 +4,7 @@ import SwiftData
 import SwiftUI
 
 struct HistoryMapView: View {
-    /// Opens Search history over the tabs.
-    let openSearch: () -> Void
+    @State private var isSearching = false
     @Query(sort: \Run.startDateValue, order: .reverse) private var history: [Run]
 
     var body: some View {
@@ -15,15 +14,11 @@ struct HistoryMapView: View {
                 .safeAreaInset(edge: .bottom) {
                     Button {
                         Trace.tap("Map", "History")
-                        openSearch()
+                        isSearching = true
                     } label: {
                         HStack {
                             Image(systemName: "list.bullet")
-                            VStack(alignment: .leading) {
-                                Text("History").font(.title2.bold())
-                                Text(completed.isEmpty ? "No completed workouts yet" : "\(completed.count) workouts")
-                                    .font(.subheadline).foregroundStyle(.secondary)
-                            }
+                            Text("History").font(.title2.bold())
                             Spacer()
                             Image(systemName: "chevron.right").foregroundStyle(.secondary)
                         }
@@ -31,6 +26,12 @@ struct HistoryMapView: View {
                         .glassEffect(.clear.tint(Color(uiColor: .systemBackground).opacity(0.45)).interactive(), in: .rect(cornerRadius: 22))
                     }.buttonStyle(.plain).padding(.horizontal).padding(.bottom, 6)
                 }
+                .navigationDestination(isPresented: $isSearching) {
+                    HistorySearchView { isSearching = false }
+                }
+        }
+        .task {
+            if WindRunRootView.opensSearchFirst { isSearching = true }
         }
     }
 }

@@ -18,6 +18,13 @@ enum SettingsDemo {
         return arguments.indices.contains(index + 1) ? arguments[index + 1] : "top"
     }
 
+    /// Text typed into Settings search as it opens, for screenshots: `-settingsSearch his`.
+    static var search: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-settingsSearch"), arguments.indices.contains(index + 1) else { return nil }
+        return arguments[index + 1]
+    }
+
     /// The pages pushed in Settings as it opens.
     static var path: [SettingsPage] {
         guard let page = page.flatMap(SettingsPage.init(rawValue:)) else { return [] }

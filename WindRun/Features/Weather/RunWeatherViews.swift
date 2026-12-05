@@ -167,13 +167,14 @@ struct RunWeatherOffer: View {
     var hasWeather = false
     @AppStorage(RunWeatherFetcher.enabledKey) private var isEnabled = false
     @AppStorage(RunWeatherFetcher.offerAnsweredKey) private var isAnswered = false
+    @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
 
     var body: some View {
         if !isEnabled && !isAnswered && !hasWeather {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Add Weather to Runs?", systemImage: "cloud.sun")
                     .font(.headline)
-                Text("Wind Run can ask Apple Weather for the temperature, sky, wind and humidity on each run. Only a spot rounded to about 5 km and the time are sent, never your route.")
+                Text("Wind Run can ask Apple Weather for the temperature, sky, wind and humidity on each run. Only a spot rounded to about \(RunWeatherFetcher.roundingText(unit)) and the time are sent, never your route.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -192,9 +193,14 @@ struct RunWeatherOffer: View {
                     .buttonStyle(.glassProminent)
                 }
             }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .windRunGlassCard()
+            .windRunCard()
         }
+    }
+}
+
+extension RunWeatherFetcher {
+    /// How far the spot sent to Apple Weather is rounded, in the runner's unit: "5 km" or "3 mi".
+    static func roundingText(_ unit: DistanceUnit) -> String {
+        unit == .miles ? "3 mi" : "5 km"
     }
 }

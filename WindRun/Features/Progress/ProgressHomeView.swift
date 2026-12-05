@@ -5,26 +5,29 @@ import SwiftUI
 struct ProgressHomeView: View {
     @Query(sort: \Run.startDateValue, order: .reverse) private var history: [Run]
     @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
-    @State private var minutes = false
-    @State private var expandsHistory = false
-    @State private var selectedWeek: Date?
+    @AppStorage("workoutTrends.comparisonVisits") private var visitData = Data()
+    @State private var visibleOrder = WorkoutOrderCache.shared.saved?.keys ?? []
+    @Environment(\.scenePhase) private var scenePhase
     private var runs: [Run] { Run.completedSessions(in: history) }
 
     var body: some View {
+        let completed = runs
+        let groups = completed.reduce(into: [ProgressGroup: [Run]]()) { groups, run in
+            if let group = ProgressGroup(run) { groups[group, default: []].append(run) }
+        }
+        let input = RepeatWorkoutRanking(groups: groups, completed: completed, unit: unit, visitData: visitData)
         List {
-            if runs.isEmpty {
+            if completed.isEmpty {
                 ContentUnavailableView("No runs yet", systemImage: "chart.bar.xaxis", description: Text("Completed runs will appear here."))
             } else {
-                weeklyHistory
-                let groups = Dictionary(grouping: runs.filter { ProgressGroup($0) != nil }, by: { ProgressGroup($0)! })
+                WeeklyHistorySection(runs: completed, unit: unit)
                 Section("Repeat workouts") {
-                    let keys = groups.keys.filter { !$0.isOpen && (groups[$0]?.count ?? 0) >= 2 }
-                        .sorted { groups[$0]![0].startDate > groups[$1]![0].startDate }
+                    let keys = SavedWorkoutOrder.visible(visibleOrder, groups: groups, unit: unit)
                     if keys.isEmpty { Text("Complete the same workout twice to compare it.").foregroundStyle(.secondary) }
                     ForEach(keys, id: \.self) { group in
                         let attempts = groups[group]!
                         NavigationLink {
-                            ProgressComparison(group: group, runs: attempts)
+                            comparison(group, runs: attempts, input: input)
                         } label: {
                             Label {
                                 VStack(alignment: .leading, spacing: 3) {
@@ -37,22 +40,52 @@ struct ProgressHomeView: View {
                     }
                 }
                 ForEach([ProgressGroup.free, .treadmill, .cycling, .hiking], id: \.self) { group in
-                    if let sessions = groups[group] {
+                    if let sessions = groups[group], sessions.count == 1 {
                         Section(group.title(unit)) {
                             NavigationLink {
-                                ProgressComparison(group: group, runs: sessions)
+                                comparison(group, runs: sessions, input: input)
                             } label: {
                                 Label(group == .free ? "Compare free runs" : "Compare \(group.sport.noun)s", systemImage: group.sport.systemImage)
                             }
-                            Text("\(sessions.count) sessions").font(.footnote).foregroundStyle(.secondary)
+                            Text("1 session").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                 }
             }
         }
+        .onAppear {
+            visibleOrder = WorkoutOrderCache.shared.saved?.keys ?? []
+            WorkoutOrderCache.shared.refresh(input)
+        }
+        .onChange(of: input) { _, latest in WorkoutOrderCache.shared.refresh(latest) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { WorkoutOrderCache.shared.refresh(input) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            WorkoutOrderCache.shared.refresh(input)
+        }
         .navigationTitle("Workout trends")
         .allowsLandscape()
     }
+
+    private func comparison(_ group: ProgressGroup, runs: [Run], input: RepeatWorkoutRanking) -> some View {
+        TrendsComparison(group: group, runs: runs) {
+            if let data = ComparisonVisit.recording(group.comparisonKey, in: visitData, now: .now) {
+                visitData = data
+                var updated = input
+                updated.visitData = data
+                WorkoutOrderCache.shared.refresh(updated)
+            }
+        }
+    }
+}
+
+private struct WeeklyHistorySection: View {
+    let runs: [Run]
+    let unit: DistanceUnit
+    @State private var minutes = false
+    @State private var expandsHistory = false
+    @State private var selectedWeek: Date?
 
     private struct Week: Identifiable {
         let id: Date
@@ -61,7 +94,7 @@ struct ProgressHomeView: View {
         var duration: Double { runs.reduce(0) { $0 + $1.activeDuration() } }
     }
 
-    private var weeklyHistory: some View {
+    var body: some View {
         let cal = Calendar.current
         let current = cal.dateInterval(of: .weekOfYear, for: .now)!.start
         let grouped = Dictionary(grouping: runs) { cal.dateInterval(of: .weekOfYear, for: $0.startDate)!.start }
@@ -149,5 +182,22 @@ struct ProgressHomeView: View {
             }
             .chartXAxis { AxisMarks(values: .stride(by: .weekOfYear, count: window.upperBound - window.lowerBound > 35 * 86_400 ? 2 : 1)) { AxisValueLabel(format: .dateTime.month().day()) } }
         }
+    }
+}
+
+/// Count opening a comparison once, including when its session picker is presented.
+private struct TrendsComparison: View {
+    let group: ProgressGroup
+    let runs: [Run]
+    let recordVisit: () -> Void
+    @State private var recorded = false
+
+    var body: some View {
+        ProgressComparison(group: group, runs: runs)
+            .onAppear {
+                guard !recorded else { return }
+                recorded = true
+                recordVisit()
+            }
     }
 }

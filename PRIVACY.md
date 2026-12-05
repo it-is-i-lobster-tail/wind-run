@@ -1,6 +1,6 @@
 # Wind Run Privacy Policy
 
-Last updated: November 29, 2026
+Last updated: December 1, 2026
 
 ## The Short Version
 
@@ -20,7 +20,11 @@ If you allow Motion & Fitness, Wind Run counts your steps for cadence and, on a 
 
 ## Apple Health
 
-Apple Health is optional and off until you turn it on. With Save workouts to Health on, Wind Run adds each finished run or ride to Health as a workout with its distance, route and calories. With your permission it reads heart rate, resting heart rate, steps, distance, running power, and cycling cadence and power during a workout, your weight for calories, and your last 4 weeks of workouts when you set up the coach. Health data is used only to show and measure your runs inside Wind Run. It is never used for advertising, never sold, and never shared with anyone. Deleting a run can also remove its workout from Health when you ask. You can change what Wind Run may read or save at any time in the Health app or in iOS Settings.
+Apple Health is optional and off until you turn it on. With Save workouts to Health on, Wind Run adds each finished run or ride to Health as a workout with its distance, route and calories. With your permission it reads heart rate, resting heart rate, steps, distance, running power, and cycling cadence and power during a workout, your weight for calories, your date of birth and sex for race comparisons, and your last 4 weeks of workouts when you set up the coach. Health data is used only to show and measure your runs inside Wind Run. It is never used for advertising, never sold, and never shared with anyone. Deleting a run can also remove its workout from Health when you ask. You can change what Wind Run may read or save at any time in the Health app or in iOS Settings.
+
+## Age and Sex for Race Comparisons
+
+The Speed coach can compare a race time with other finishers, and that works without anything about you. To compare you with runners your own age and sex instead, you can add your birthday and sex in the comparison card. With your permission, Wind Run fills them in from Apple Health, and you can change them by hand at any time or leave them out. They are used only for this comparison, which is worked out on your iPhone from summary tables built into the app. They are kept only on your iPhone and are never sent to the developer or anyone else. They are left out of iCloud Sync, your Apple Watch, exports and trace logs. You can remove them in the comparison card.
 
 ## Heart Rate Devices
 
@@ -36,7 +40,7 @@ Wind Run on Apple Watch records runs locally and sends finished runs directly to
 
 ## Maps
 
-Route maps are drawn with Apple Maps. To show a map, your device downloads map images for that area from Apple, under Apple's Privacy Policy. Your route line is drawn on your device and is not sent to Apple Maps. To show the town a workout started in, and to search by place, Wind Run works out the parks, neighborhoods, towns and states a US workout went through on this iPhone, from map data that comes with the app. Points within 250 m of the start and end are skipped, so your home is never one of them. For a workout that started outside the US, Wind Run asks Apple Maps once for the town at a random point 50 to 150 m from the start, never the start itself. The places are kept only on this iPhone, and are left out of iCloud, backups and exports. To find your fastest stretches and runs that went the same way, search also keeps each run's best times and a rough outline of its route, in squares of about 150 m. These are kept only on this iPhone too, and are left out of iCloud, backups and exports. Each run keeps the time zone it started in, such as America/Los_Angeles, so its start time stays right after you travel. The time zone goes wherever the run goes, through iCloud Sync and Save workouts to Health, and is left out of exports.
+Route maps are drawn with Apple Maps. To show a map, your device downloads map images for that area from Apple, under Apple's Privacy Policy. Your route line is drawn on your device and is not sent to Apple Maps. To show the town a workout started in, and to search by place, Wind Run works out the parks, neighborhoods, towns and states a US workout went through on this iPhone, from map data that comes with the app. Points within 250 m of the start and end are skipped, so your home is never one of them. For a workout that started outside the US, Wind Run asks Apple Maps once for the town at a random point 50 to 150 m from the start, never the start itself. The places are kept only on this iPhone, and are left out of iCloud, backups and exports. To find your fastest stretches and runs that went the same way, search also keeps each run's best times and a local route index with 150 m cells, 1 km blocks and nearby borders, plus the start, end, center between them, and halfway point by distance. These are kept only on this iPhone too, and are left out of iCloud, backups and exports. Each run keeps the time zone it started in, such as America/Los_Angeles, so its start time stays right after you travel. The time zone goes wherever the run goes, through iCloud Sync and Save workouts to Health, and is left out of exports.
 
 ## Weather
 
@@ -60,7 +64,7 @@ You can delete any run in the app. Turning iCloud Sync off can delete the copy i
 
 ## Age and Children
 
-Wind Run is intended only for adults 18 and older. Where Apple says an age law applies to you, Wind Run asks Apple on iPhone, through Declared Age Range, whether you are 18 or older. Apple works out whether a law applies from where you are and your Apple Account; Wind Run only learns the yes or no, never where you are. Apple shows its own sheet, and you choose whether to share. Wind Run only learns whether you are 18 or older, never your birthday or exact age, and keeps only that you passed, or that no check was needed, on your iPhone and your paired Apple Watch. It never keeps an age. It is never sent to the developer, to iCloud or to anyone else, and it isn't written to trace logs. If Apple says you are under 18, Wind Run can't be used, and where a law applies it can't be used until you share your age range. Where no law applies, or Apple can't say, Wind Run doesn't ask, and it checks again each time it opens. Once you pass, you aren't asked again on that iPhone.
+Wind Run is intended only for adults 18 and older. Where Apple says an age law applies to you, Wind Run asks Apple on iPhone, through Declared Age Range, whether you are 18 or older. Apple works out whether a law applies from where you are and your Apple Account; Wind Run only learns the yes or no, never where you are. Apple shows its own sheet, and you choose whether to share. Wind Run only learns whether you are 18 or older, never your birthday or exact age, and keeps only that you passed, or that no check was needed, on your iPhone and your paired Apple Watch. The age check never keeps an age. Its answer is never sent to the developer, to iCloud or to anyone else, and it isn't written to trace logs. If Apple says you are under 18, Wind Run can't be used, and where a law applies it can't be used until you share your age range. Where no law applies, or Apple can't say, Wind Run doesn't ask, and it checks again each time it opens. Once you pass, you aren't asked again on that iPhone.
 
 ## Public Source Code
 

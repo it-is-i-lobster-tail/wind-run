@@ -16,10 +16,10 @@ private enum AppTab: String, Hashable {
 
     static var initial: Self {
         #if DEBUG
-        // The search UI tests open search over the Run tab, so the map and its pins aren't behind it.
-        if ProgressDemo.isRequested { return ProgressDemo.testsSearch ? .run : .history }
+        if ProgressDemo.isRequested { return .history }
         if SettingsDemo.page != nil { return .settings }
         if WorkoutsDemo.page != nil { return .workout }
+        if CoachDemo.page != nil { return .coach }
         #endif
         return .run
     }
@@ -30,9 +30,6 @@ struct WindRunRootView: View {
     @Environment(\.modelContext) private var modelContext
 
     @State private var selection = AppTab.initial
-    /// Search history, over every tab, as Apple Maps opens its search. It opens from the Map's History card. It
-    /// used to be a tab of its own that took the Settings tab's place.
-    @State private var isSearching = false
     @State private var isTabBarMinimized = false
 
     private var containerID: ObjectIdentifier {
@@ -76,7 +73,7 @@ struct WindRunRootView: View {
                     .id(containerID)
             }
             appTab("Map", systemImage: "map", value: AppTab.history) {
-                HistoryMapView { isSearching = true }
+                HistoryMapView()
                     .id(containerID)
             }
             // Settings stays in the same place on every tab. Search opens from the Map's History card.
@@ -85,16 +82,6 @@ struct WindRunRootView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .fullScreenCover(isPresented: $isSearching) {
-            HistorySearchView { isSearching = false }
-                .id(containerID)
-        }
-        // The search UI tests start in search, opened once the window is up so its field can take the keyboard.
-        .task {
-            guard Self.opensSearchFirst else { return }
-            try? await Task.sleep(for: .milliseconds(300))
-            isSearching = true
-        }
         // A run started on the watch shows here live, with its controls.
         .showsLiveRunFromOtherDevice()
         // A run started here, from any page, shows over everything until it closes.

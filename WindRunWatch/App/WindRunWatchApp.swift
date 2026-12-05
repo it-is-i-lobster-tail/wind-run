@@ -27,6 +27,9 @@ struct WindRunWatchApp: App {
     @WKApplicationDelegateAdaptor(WatchAppDelegate.self) private var appDelegate
 
     init() {
+        #if DEBUG
+        ResponsivenessProbe.startIfRequested()
+        #endif
         do {
             try WorkoutMigration.migrateHikes(in: Self.container.mainContext, defaults: .standard)
         } catch {
@@ -34,6 +37,9 @@ struct WindRunWatchApp: App {
         }
         SettingsSync.shared.watchRunContext = Self.container.mainContext
         SettingsSync.shared.start()
+        #if DEBUG
+        LinkProbe.runIfRequested()
+        #endif
         WatchPowerJackRuns.start()
         // Runs the iPhone has kept, beyond the few the watch lists, don't need keeping here too.
         WatchRunHistory.pruneConfirmedRuns(in: Self.container.mainContext)
@@ -52,10 +58,13 @@ struct WindRunWatchApp: App {
                 WatchRunScreenDemo(kind: demo)
             } else if let unit = WatchTreadmillDistanceDemo.requested {
                 WatchTreadmillDistanceDemo(unit: unit)
+            } else if WatchScreenDemo.page == "summary" {
+                WatchSummaryDemo()
             } else {
                 WatchRootView()
                     .modelContainer(Self.container)
                     .gatedByAge()
+                    .onAppear { ResponsivenessProbe.firstFrame("watch home") }
             }
             #else
             WatchRootView()

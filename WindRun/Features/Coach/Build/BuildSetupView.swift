@@ -16,8 +16,8 @@ struct BuildSetupView: View {
     @State private var confirmsDiscard = false
     let onStart: (BuildSettings, SavedBuildAnswers) -> Void
 
-    init(saved: SavedBuildAnswers?, unit: DistanceUnit, onStart: @escaping (BuildSettings, SavedBuildAnswers) -> Void) {
-        _model = State(initialValue: BuildSetupModel(saved: saved, unit: unit))
+    init(saved: SavedBuildAnswers?, unit: DistanceUnit, event: GoalEvent? = nil, goalDate: Date? = nil, noDate: Bool = false, onStart: @escaping (BuildSettings, SavedBuildAnswers) -> Void) {
+        _model = State(initialValue: BuildSetupModel(saved: saved, unit: unit, event: event, goalDate: goalDate, noDate: noDate))
         self.onStart = onStart
     }
 
@@ -53,26 +53,15 @@ struct BuildSetupView: View {
             .guardsUnsavedChanges(model.hasChanges, asking: $confirmsDiscard, screen: "Coach setup") { dismiss() }
             // A glass bar: the form scrolls under it.
             .safeAreaBar(edge: .bottom) {
-                VStack(spacing: 6) {
-                    if let problem = model.startProblem {
-                        Text(problem)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    Button {
-                        Trace.tap("Coach setup", "Start my plan", ["event": model.event.rawValue, "runDays": model.settings.runDays.count])
-                        onStart(model.settings, model.answers)
-                        dismiss()
-                    } label: {
-                        Text("Start my plan").frame(maxWidth: .infinity)
-                    }
-                    .prominentAccentButton()
-                    .font(.headline)
-                    .controlSize(.extraLarge)
-                    .disabled(!model.canStart)
+                StartPlanBar(problem: model.startProblem, canStart: model.canStart) {
+                    Trace.tap("Coach setup", "Start my plan", ["event": model.event.rawValue, "runDays": model.settings.runDays.count])
+                    // Speed work is the Speed coach's job now (the owner, 2026-11-30), so a distance plan has none.
+                    var settings = model.settings
+                    settings.targetPace = nil
+                    settings.speedWork = nil
+                    onStart(settings, model.answers)
+                    dismiss()
                 }
-                .padding()
             }
             .task {
                 model.fill(recent: await RecentRunsReader.recentRuns(in: modelContext))
@@ -109,11 +98,15 @@ struct BuildSetupView: View {
                 LabeledContent("Distance", value: unit.weekly(model.settings.goal.meters))
             }
             NumberRow(title: "Event climb", value: $model.eventClimb, unit: model.climbSymbol, whole: true, maxDigits: BuildSetupModel.eventClimbDigits)
-            DatePicker("Goal date", selection: $model.goalDate, in: model.goalDateRange, displayedComponents: .date)
+            Toggle("I have an event date", isOn: $model.hasDate)
+            if model.hasDate {
+                DatePicker("Goal date", selection: $model.goalDate, in: model.goalDateRange, displayedComponents: .date)
+            }
         } header: {
             Text("Where you're going")
         } footer: {
-            Text(model.event == .custom && model.settings.goal.meters <= 0 ? "Enter your event's distance. Leave climb at 0 for a flat race." : "Leave climb at 0 for a flat race.")
+            Text((model.event == .custom && model.settings.goal.meters <= 0 ? "Enter your event's distance. Leave climb at 0 for a flat race." : "Leave climb at 0 for a flat race.")
+                + (model.hasDate ? "" : " No date: one 8-week block that builds toward it, ending with a distance check on its last day."))
         }
     }
 
@@ -125,7 +118,6 @@ struct BuildSetupView: View {
                 }
             }
             LongRunPicker(settings: $model.settings)
-            CoachPaceSettings(settings: $model.settings, unit: unit)
         } header: {
             Text("Run days")
         } footer: {

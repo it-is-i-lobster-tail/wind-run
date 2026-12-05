@@ -65,6 +65,8 @@ struct WorkoutSearchRecord {
     var bestEfforts: [Int: Double]? = nil
     /// The squares of about 150 m the route went through, for finding workouts that went the same way.
     var cells: [Int64]? = nil
+    var profile: WorkoutRouteProfile? = nil
+    var similarityScores: [UUID: Double]? = nil
     /// The weather during the workout, when Apple Weather readings were saved with it.
     var weather: WorkoutSearchWeather? = nil
 
@@ -291,7 +293,7 @@ enum WorkoutSearchEngine {
         }
     }
 
-    static func search(_ intent: WorkoutSearchIntent, in records: [WorkoutSearchRecord]) -> WorkoutSearchResult {
+    static func search(_ intent: WorkoutSearchIntent, in records: [WorkoutSearchRecord], blockIndex: WorkoutBlockIndex? = nil) -> WorkoutSearchResult {
         var intent = intent
         var readings: [String: String] = [:]
         for code in intent.stateCandidates {
@@ -346,13 +348,44 @@ enum WorkoutSearchEngine {
                 readings[name] = "\(city) (from \(name))"
             }
         }
-        let scored = WorkoutSearchScoring.score(intent, records: records)
+        let byID = Dictionary(records.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let targets = intent.filters.compactMap { filter -> UUID? in
+            if case .similar(let id, _) = filter { return id }
+            return nil
+        }
+        var similarities: [UUID: [UUID: Double]] = [:]
+        let uncached = targets.filter { id in
+            if let target = byID[id], let cached = target.similarityScores {
+                similarities[id] = cached.filter { other, score in
+                    score >= WorkoutSearchSimilarity.minimumVisible && byID[other]?.sport == target.sport
+                }
+                return false
+            }
+            return true
+        }
+        if !uncached.isEmpty {
+            let lookup = blockIndex ?? {
+                var lookup = WorkoutBlockIndex()
+                for record in records {
+                    if let profile = record.profile { lookup.insert(record.id, profile) }
+                }
+                return lookup
+            }()
+            for id in uncached {
+                var scores: [UUID: Double] = [:]
+                if let target = byID[id], let profile = target.profile {
+                    for other in lookup.candidates(for: profile) where other != id {
+                        guard let record = byID[other], record.sport == target.sport else { continue }
+                        let score = WorkoutSearchSimilarity.score(record, like: target)
+                        if score >= WorkoutSearchSimilarity.minimumVisible { scores[other] = score }
+                    }
+                }
+                similarities[id] = scores
+            }
+        }
+        let scored = WorkoutSearchScoring.score(intent, records: records, similarities: similarities)
         let effortKey = intent.effortMeters.map { WorkoutSearchEfforts.key($0) }
         let intensity = intent.sort == .hardest || intent.sort == .easiest ? WorkoutSearchIntensity.scores(records) : [:]
-        let byID = Dictionary(records.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let similarTarget: WorkoutSearchRecord? = intent.filters.lazy.compactMap { filter -> WorkoutSearchRecord? in
-            if case .similar(let id?, _) = filter { return byID[id] } else { return nil }
-        }.first
         func newer(_ lhs: WorkoutSearchRecord, _ rhs: WorkoutSearchRecord) -> Bool {
             lhs.date != rhs.date ? lhs.date > rhs.date : lhs.id.uuidString < rhs.id.uuidString
         }
@@ -380,8 +413,8 @@ enum WorkoutSearchEngine {
             let lhs = byID[a.id]!, rhs = byID[b.id]!
             // A superlative or "oldest" ranks by its value. Otherwise the best fit comes first and date breaks ties.
             if let order = ranked(lhs, rhs) { return order }
-            if let target = similarTarget {
-                let x = WorkoutSearchSimilarity.score(lhs, like: target), y = WorkoutSearchSimilarity.score(rhs, like: target)
+            if let target = targets.first, let scores = similarities[target] {
+                let x = scores[lhs.id] ?? 0, y = scores[rhs.id] ?? 0
                 if x != y { return x > y }
             }
             if intent.sort == .newest && a.score != b.score { return a.score > b.score }
@@ -748,7 +781,7 @@ private struct SearchParser {
         for match in take(Self.measurement) { addQuantity(match) }
         for match in take(Self.raceDistance) {
             let half = match[1].lowercased().hasPrefix("half")
-            intent.append(.distance(.about, half ? 21_097.5 : 42_195, half ? "Half marathon" : "Marathon"))
+            intent.append(.distance(.about, half ? RaceDistance.halfMarathon : RaceDistance.marathon, half ? "Half marathon" : "Marathon"))
         }
         if intent.filters.contains(where: { if case .duration = $0 { true } else { false } }) {
             _ = take(Self.activeTime)
@@ -900,8 +933,8 @@ private struct SearchParser {
     private mutating func addEffort(_ typed: String) {
         let word = typed.lowercased()
         let meters: Double?
-        if word.hasPrefix("half") { meters = 21_097.5 }
-        else if word.hasPrefix("marathon") { meters = 42_195 }
+        if word.hasPrefix("half") { meters = RaceDistance.halfMarathon }
+        else if word.hasPrefix("marathon") { meters = RaceDistance.marathon }
         else if word.contains("mi") && !word.contains("m ") && word.range(of: #"\d\s*m(?:et|$)"#, options: .regularExpression) == nil {
             let count = word.hasPrefix("2") || word.hasPrefix("two") ? 2.0 : (word.hasPrefix("10") || word.hasPrefix("ten") ? 10.0 : 1.0)
             meters = WorkoutSearchEfforts.standard(near: count * DistanceUnit.miles.meters)
@@ -1207,7 +1240,7 @@ private struct SearchParser {
             intent.append(.calories(op, value, text))
         } else {
             let feet = unit.hasPrefix("f") || (unit.isEmpty && self.feet)
-            intent.append(.climb(op, feet ? value * 0.3048 : value, text))
+            intent.append(.climb(op, feet ? value * DistanceUnit.metersPerFoot : value, text))
         }
     }
 }

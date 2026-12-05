@@ -61,6 +61,21 @@ final class RouteSample {
             speedAccuracy: location.speedAccuracy
         )
     }
+
+    /// A stored fix from one read out of the store, or sent from the watch.
+    convenience init(_ reading: RouteReading) {
+        self.init(
+            timestamp: reading.timestamp,
+            latitude: reading.latitudeValue,
+            longitude: reading.longitudeValue,
+            altitude: reading.altitudeValue,
+            horizontalAccuracy: reading.horizontalAccuracyValue,
+            verticalAccuracy: reading.verticalAccuracyValue,
+            speed: reading.speedValue,
+            course: reading.courseValue,
+            speedAccuracy: reading.speedAccuracyValue
+        )
+    }
 }
 
 extension RouteSample {

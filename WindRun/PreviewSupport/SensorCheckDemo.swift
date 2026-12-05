@@ -93,7 +93,8 @@ enum SensorCheckDemo {
         barometerUsed: true,
         locationAllowed: true,
         preciseLocation: true,
-        earbudsConnected: true
+        earbudsConnected: true,
+        battery: RunBatteryReport(startPercent: 92, endPercent: 84, lowPowerAtStart: false, lowPowerDuringRun: false, hottest: .nominal)
     )
 }
 #endif

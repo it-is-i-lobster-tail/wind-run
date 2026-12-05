@@ -17,11 +17,23 @@ struct WatchActiveRunView: View {
     /// Asks for the treadmill's distance once the run screen has closed. It sends the run on to the iPhone
     /// itself, after the answer.
     var asksTreadmillDistance: ((Run) -> Void)?
+    /// Called with any other run finished here, so its summary shows once the run screen has closed.
+    var finished: ((Run) -> Void)?
     @State private var confirmsDiscard = false
+    /// The page showing: the run screen, then the controls under it.
+    @State private var page = Self.firstPage
+
+    private static var firstPage: Int {
+        #if DEBUG
+        WatchScreenDemo.opensControls ? 1 : 0
+        #else
+        0
+        #endif
+    }
 
     var body: some View {
         if let run = recorder.run {
-            TabView {
+            TabView(selection: $page) {
                 // Ticks as each second of running time turns over, like the iPhone and the Lock Screen. With the
                 // wrist down the screen redraws once a minute, and the elapsed time counts by itself.
                 TimelineView(.periodic(from: run.clockStart(), by: isLuminanceReduced ? 60 : 1)) { context in
@@ -35,8 +47,10 @@ struct WatchActiveRunView: View {
                     }
                 }
                 .watchRunBackground(dimmed: isLuminanceReduced)
+                .tag(0)
                 controls(for: run)
                     .watchRunBackground(dimmed: isLuminanceReduced)
+                    .tag(1)
             }
             .tabViewStyle(.verticalPage)
             // A run ends with Finish or Discard, never by closing the screen and leaving GPS on.
@@ -69,7 +83,8 @@ struct WatchActiveRunView: View {
             goal: run.goal,
             goalReached: recorder.goalReached,
             gps: recorder.gpsSignal(at: date),
-            locationOff: recorder.locationDenied || recorder.locationApproximate
+            locationOff: recorder.locationDenied || recorder.locationApproximate,
+            sport: run.sport
         ))
     }
 
@@ -91,7 +106,9 @@ struct WatchActiveRunView: View {
                         recorder.finish()
                         WKInterfaceDevice.current().play(.success)
                         if run.sport == .treadmill, TreadmillDistanceCheck.asks(), let asksTreadmillDistance {
-                            // Sent once the runner has answered, with the distance they gave.
+                            // Sent once the runner has answered, with the distance they gave. Kept back
+                            // until then, so nothing sends it sooner with the distance from steps.
+                            SettingsSync.shared.holdRun(run.runID)
                             asksTreadmillDistance(run)
                         } else {
                             // Sent once Health has saved it, so the iPhone's copy knows its Health workout.
@@ -100,6 +117,7 @@ struct WatchActiveRunView: View {
                                 await healthSave?.value
                                 SettingsSync.shared.sendRun(run)
                             }
+                            finished?(run)
                         }
                         dismiss()
                     }

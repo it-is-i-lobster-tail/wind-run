@@ -13,6 +13,14 @@ struct LiveRunView: View {
     let receivedAt: Date
     var link: LiveRunLink = .shared
     @State private var confirmsFinish = false
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+
+    /// Someone can see the run here: the app is on screen and, on the watch, the wrist is up. Only then
+    /// does the other device send it every second.
+    private var isLooking: Bool {
+        scenePhase == .active && !isLuminanceReduced
+    }
 
     private var deviceName: String {
         status.device == .watch ? "Apple Watch" : "iPhone"
@@ -23,10 +31,17 @@ struct LiveRunView: View {
     }
 
     var body: some View {
-        TimelineView(.periodic(from: receivedAt, by: 1)) { context in
+        // Ticks as the running time reaches each whole second, not a second after each reading came, so
+        // the time turns over here when it does on the other device. With the wrist down the screen redraws
+        // once a minute, like the watch's own run screen.
+        TimelineView(.periodic(from: secondsStart, by: isLuminanceReduced ? 60 : 1)) { context in
             content(at: context.date)
         }
-        .confirmationDialog("Finish this \(status.sport.noun)?", isPresented: $confirmsFinish, titleVisibility: .visible) {
+        .onAppear { link.showing(isLooking) }
+        .onChange(of: isLooking) { _, looking in link.showing(looking) }
+        .onDisappear { link.showing(false) }
+        // Centered, like the run screen's own questions.
+        .alert("Finish this \(status.sport.noun)?", isPresented: $confirmsFinish) {
             Button("Finish \(status.sport.noun.capitalized)") {
                 Trace.tap("Live run", "Finish confirmed")
                 link.send(.finish)
@@ -35,6 +50,12 @@ struct LiveRunView: View {
         } message: {
             Text("It's saved on your \(deviceName).")
         }
+    }
+
+    /// When the running time was last a whole number of seconds, which the clock here ticks from.
+    private var secondsStart: Date {
+        let elapsed = status.elapsed(at: receivedAt, receivedAt: receivedAt)
+        return receivedAt.addingTimeInterval(-(elapsed - elapsed.rounded(.down)))
     }
 
     private func content(at date: Date) -> some View {
@@ -54,7 +75,7 @@ struct LiveRunView: View {
 
                 Grid(horizontalSpacing: 16, verticalSpacing: 8) {
                     GridRow {
-                        reading("Distance", RunFormat.distance(status.meters, unit: unit))
+                        reading("Distance", RunFormat.distance(status.meters(at: date, receivedAt: receivedAt), unit: unit))
                         reading("Pace", RunFormat.pace(status.currentPace ?? status.averagePace, unit: unit))
                     }
                     if status.beatsPerMinute != nil {

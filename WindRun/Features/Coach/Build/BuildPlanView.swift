@@ -28,6 +28,10 @@ struct BuildPlanView: View {
                             sheet = .recovery(report.id)
                         })
                     }
+                    SpeedHandoffCards(state: state, runs: service.runs(for: state), unit: unit, perform: perform)
+                    if let speed = state.settings.speed {
+                        SpeedPlanHeader(speed: speed)
+                    }
                     countdown(state)
                     thisWeek(state)
                     timeline(state)
@@ -76,7 +80,8 @@ struct BuildPlanView: View {
     private func countdown(_ state: BuildPlanState) -> some View {
         let calendar = Calendar.current
         let days = calendar.wholeDays(from: .now, to: state.goalDate)
-        let name = state.settings.goal.event.yourName
+        let name = state.settings.speed.map { $0.hasRaceDate ? "your race" : "your time trial" }
+            ?? (state.settings.hasDate ? state.settings.goal.event.yourName : "your distance check")
         let headline = switch days {
         case 2...: "\(days) days to \(name)"
         case 1: "\(name.capitalizedFirst) is tomorrow"
@@ -185,7 +190,10 @@ struct BuildPlanView: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text("Your timeline")
                 .font(.headline)
-            BuildTimelineChart(timeline: outlook, unit: unit, done: done, runThrough: state.weeks.filter(\.closed).map(\.number).max())
+            // A paused plan has no weeks ahead to draw yet, so the charts would be empty frames.
+            if !state.isPaused {
+                BuildTimelineChart(timeline: outlook, unit: unit, done: done, runThrough: state.weeks.filter(\.closed).map(\.number).max())
+            }
             if state.isPaused {
                 Text("While your plan is paused, the weeks ahead wait. They come back, starting gently, once you're cleared or ready.")
                     .font(.subheadline)
@@ -292,9 +300,7 @@ private struct InjuryCard: View {
                 .foregroundStyle(.secondary)
             actions
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .windRunGlassCard()
+        .windRunCard()
     }
 
     private var title: String {
