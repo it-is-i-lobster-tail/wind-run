@@ -35,6 +35,8 @@ nonisolated struct RunSensorReport: Codable, Hashable, Sendable {
     var preciseLocation: Bool
     /// Bluetooth or wired headphones were the audio route at the start: the port kind only.
     var earbudsConnected: Bool
+    /// The recording device's battery through the run. Nil for runs recorded before it was kept.
+    var battery: RunBatteryReport? = nil
 }
 
 /// What a finished run recorded, gathered once for its Sensors section. Counts and kinds only.
@@ -51,6 +53,8 @@ nonisolated struct RunSensorFacts: Equatable, Sendable {
     var hasBarometer = false
     var countsSteps = true
     var recordedOnWatch = false
+    /// Seconds from the start to the finish, pauses included, or nil for a run not finished.
+    var runSeconds: TimeInterval?
 }
 
 /// The Sensors section's rules, worked out from a run's facts and today's switches so they can be tested.
@@ -60,6 +64,7 @@ nonisolated enum RunSensorRules {
         var rows = [heartRate(facts, now: now), gps(facts), appleDistance(facts, now: now)]
         if facts.countsSteps { rows.append(steps(facts, now: now)) }
         rows.append(climb(facts, now: now))
+        if let battery = battery(facts) { rows.append(battery) }
         return rows
     }
 
@@ -154,6 +159,20 @@ nonisolated enum RunSensorRules {
             return SensorRow(id: .steps, state: .problem, title: "No steps", detail: "Motion & Fitness wasn't allowed for Wind Run.", fix: now.motionAllowed ? nil : .openSettings)
         }
         return SensorRow(id: .steps, state: .warning, title: "No steps came in", detail: "The motion sensor sent none. Was the \(facts.recordedOnWatch ? "watch" : "iPhone") carried?")
+    }
+
+    /// How much of the recording device's battery the run used, when both levels were read.
+    static func battery(_ facts: RunSensorFacts) -> SensorRow? {
+        guard let battery = facts.report?.battery, let used = battery.used else { return nil }
+        let device = facts.recordedOnWatch ? "watch's" : "iPhone's"
+        var detail = "Used \(used)% of the \(device) battery"
+        if let seconds = facts.runSeconds, let perHour = battery.usedPerHour(over: seconds) {
+            detail += ", about \(Int(perHour.rounded()))% an hour"
+        }
+        detail += "."
+        if battery.lowPowerDuringRun { detail += " Low Power Mode was on." }
+        if battery.hottest >= .serious { detail += " It got hot, which uses more." }
+        return SensorRow(id: .battery, state: .ok, title: "Battery", detail: detail)
     }
 
     static func climb(_ facts: RunSensorFacts, now: SensorSetup) -> SensorRow {

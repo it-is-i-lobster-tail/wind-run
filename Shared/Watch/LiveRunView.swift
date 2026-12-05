@@ -13,6 +13,14 @@ struct LiveRunView: View {
     let receivedAt: Date
     var link: LiveRunLink = .shared
     @State private var confirmsFinish = false
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+
+    /// Someone can see the run here: the app is on screen and, on the watch, the wrist is up. Only then
+    /// does the other device send it every second.
+    private var isLooking: Bool {
+        scenePhase == .active && !isLuminanceReduced
+    }
 
     private var deviceName: String {
         status.device == .watch ? "Apple Watch" : "iPhone"
@@ -24,10 +32,14 @@ struct LiveRunView: View {
 
     var body: some View {
         // Ticks as the running time reaches each whole second, not a second after each reading came, so
-        // the time turns over here when it does on the other device.
-        TimelineView(.periodic(from: secondsStart, by: 1)) { context in
+        // the time turns over here when it does on the other device. With the wrist down the screen redraws
+        // once a minute, like the watch's own run screen.
+        TimelineView(.periodic(from: secondsStart, by: isLuminanceReduced ? 60 : 1)) { context in
             content(at: context.date)
         }
+        .onAppear { link.showing(isLooking) }
+        .onChange(of: isLooking) { _, looking in link.showing(looking) }
+        .onDisappear { link.showing(false) }
         // Centered, like the run screen's own questions.
         .alert("Finish this \(status.sport.noun)?", isPresented: $confirmsFinish) {
             Button("Finish \(status.sport.noun.capitalized)") {
