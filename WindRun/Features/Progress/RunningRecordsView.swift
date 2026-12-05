@@ -71,10 +71,15 @@ struct RunningRecordAttempt: Identifiable {
     let elevation: (gain: Double, loss: Double)?
 
     @ViewBuilder func hills(unit: DistanceUnit) -> some View {
-        if let elevation {
-            Text("\(RunFormat.elevation(elevation.gain, unit: unit)) up · \(RunFormat.elevation(elevation.loss, unit: unit)) down")
-                .font(.caption).foregroundStyle(.secondary)
+        let gain = elevation.map { RunFormat.elevation($0.gain, unit: unit) }
+        let loss = elevation.map { RunFormat.elevation($0.loss, unit: unit) }
+        HStack(spacing: 8) {
+            Text("\(gain ?? "—") \(Image(systemName: "arrow.up"))")
+            Text("\(loss ?? "—") \(Image(systemName: "arrow.down"))")
         }
+        .font(.caption).foregroundStyle(.secondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(gain.flatMap { g in loss.map { "Elevation gain \(g), elevation loss \($0)" } } ?? "Elevation unavailable")
     }
 
     var workout: String { run.title.isEmpty ? (run.isCoached ? "Coach run" : "Free run") : run.title }
@@ -96,13 +101,21 @@ struct RunningRecordRanking: Identifiable {
                   let value = kind.value(run, adjusted: facts[run.id]?.adjustedSegments),
                   value.isFinite, value > 0 else { return nil }
             let elevation: (gain: Double, loss: Double)?
+            let workoutElevation = facts[run.id]?.climb.flatMap { gain in
+                facts[run.id]?.descent.map { (gain: gain, loss: $0) }
+            }
             switch kind {
             case .adjustedPace(let meters):
                 elevation = facts[run.id]?.adjustedSegments?[WorkoutSearchEfforts.key(meters)].map { ($0.gain, $0.loss) }
-            case .elevation:
-                elevation = facts[run.id]?.descent.map { (value, $0) }
-            default:
-                elevation = nil
+            case .time(let meters):
+                let key = WorkoutSearchEfforts.key(meters)
+                if run.bestEfforts?[key] == nil {
+                    elevation = workoutElevation
+                } else {
+                    elevation = facts[run.id]?.timedSegments?[key].map { ($0.gain, $0.loss) }
+                }
+            case .distance, .duration, .elevation:
+                elevation = workoutElevation
             }
             return RunningRecordAttempt(run: run, value: value, elevation: elevation)
         }.sorted {

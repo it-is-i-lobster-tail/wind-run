@@ -61,6 +61,14 @@ struct HeightSmoothingTests {
         let segment = WorkoutSearchRouteFacts.adjustedSegments(fixes, track: altitude, totalMeters: 1010)[1000]
         #expect(segment?.gain == 98)
         #expect(segment?.loss == 100)
+
+        let windows = WorkoutSearchEfforts.bestWindows(times: fixes.map(\.time), meters: meters,
+                                                       stretches: fixes.map(\.stretch), totalMeters: 1010)
+        let timed = WorkoutSearchRouteFacts.segments(windows, track: altitude)[1000]
+        #expect(timed?.gain == 98)
+        #expect(timed?.loss == 100)
+        let gap = AltitudeTrack(source: .barometer, points: altitude.points.filter { $0.index != 3 })
+        #expect(WorkoutSearchRouteFacts.segments(windows, track: gap)[1000] == nil)
     }
 
     // MARK: Smoothed heights
