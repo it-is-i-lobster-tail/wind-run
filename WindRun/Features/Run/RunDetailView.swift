@@ -397,7 +397,9 @@ struct RunDetailView: View {
         #endif
         .sheet(isPresented: $findingSimilar) {
             // Workouts that went the same way, ranked by how much of the route they share.
-            HistorySearchView(initial: .similar(run.runID, "Like this \(run.sport.noun)")) { findingSimilar = false }
+            NavigationStack {
+                HistorySearchView(initial: .similar(run.runID, "Like this \(run.sport.noun)")) { findingSimilar = false }
+            }
         }
         .alert("Couldn’t create the summary image", isPresented: $shareFailed) { Button("OK") {} }
         .fullScreenCover(isPresented: $choosingSessions) {

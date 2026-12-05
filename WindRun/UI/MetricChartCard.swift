@@ -20,7 +20,7 @@ enum MetricChartAxis: String {
 
     func title(for name: String) -> String {
         switch self {
-        case .time: "\(name) over time"
+        case .time: name
         case .distance: "\(name) by distance"
         case .reps: "\(name) by work rep"
         case .sections: "Pace by section"

@@ -40,8 +40,8 @@ private struct HistorySearchContent: View {
     private static let rankedPreview = 5
 
     var body: some View {
-        let result = WorkoutSearchEngine.search(search.intent, in: records)
-        NavigationStack {
+        let result = WorkoutSearchEngine.search(search.intent, in: records, blockIndex: index.blockIndex)
+        Group {
             List {
                 if search.query.isEmpty {
                     suggestionChips
@@ -169,13 +169,14 @@ private struct HistorySearchContent: View {
                 search.places = WorkoutSearchPlaceNames.known(in: records)
                 if let initial, search.query.isEmpty { search.seed(initial) }
             }
-            // Opening search puts the cursor in the box, as Apple Maps does. A search the screen starts with,
-            // such as workouts like one run, shows its results instead.
+            #if DEBUG
             .task {
-                guard initial == nil, search.query.isEmpty else { return }
+                guard ProgressDemo.testsSearch, initial == nil, search.query.isEmpty else { return }
                 try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
                 searchFocused = true
             }
+            #endif
             .onChange(of: WorkoutSearchPlaceNames.known(in: records)) { _, places in search.places = places }
             .onChange(of: search.query) {
                 feedbackID = UUID()
@@ -393,7 +394,7 @@ private struct HistorySearchContent: View {
                 return "Not in \(name)"
             case .terrain(let terrain):
                 return terrain == .flat ? "Has steep stretches" : "No \(terrain.label.components(separatedBy: " · ")[0].lowercased())"
-            case .similar: return "Partly the same way"
+            case .similar: return "Nearby route"
             case .sky(let sky, _):
                 guard let weather = run.weather else { return "No weather saved" }
                 return sky == .any ? nil : "\(weather.condition), not \(sky.label.lowercased())"
