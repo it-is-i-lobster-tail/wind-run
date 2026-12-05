@@ -60,6 +60,11 @@ private struct HistorySearchContent: View {
                         NavigationLink { ProgressHomeView() } label: {
                             Label { Text("Workout trends and comparisons") } icon: { iconTile("chart.bar.xaxis") }
                         }
+                        NavigationLink {
+                            RunningRecordsView(records: records, runs: byID, index: index)
+                        } label: {
+                            Label { Text("Personal records") } icon: { iconTile("trophy.fill") }
+                        }
                         if feedbackEnabled {
                             NavigationLink { SearchFeedbackComparison(records: records) } label: {
                                 Label { Text("Compare saved search feedback") } icon: { iconTile("checklist") }
