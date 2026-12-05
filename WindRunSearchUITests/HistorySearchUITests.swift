@@ -12,6 +12,18 @@ final class HistorySearchUITests: XCTestCase {
         return app
     }
 
+    func testFreeRunsOpenFromRepeatWorkouts() {
+        let app = launch()
+        let trends = app.buttons["Workout trends and comparisons"]
+        XCTAssertTrue(trends.waitForExistence(timeout: 15))
+        trends.tap()
+        let freeRuns = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Free runs' AND label CONTAINS '8 sessions'")).firstMatch
+        XCTAssertTrue(freeRuns.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Compare free runs"].exists)
+        freeRuns.tap()
+        XCTAssertTrue(app.navigationBars["Compare sessions"].waitForExistence(timeout: 10))
+    }
+
     func testAmbiguousCityAndRemovingItsFilter() {
         let app = launch()
         let field = app.textFields["historySearchField"]
