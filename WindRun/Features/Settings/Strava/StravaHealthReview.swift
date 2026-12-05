@@ -112,16 +112,3 @@ enum StravaHealthReview {
         return result
     }
 }
-
-struct StravaHealthToggle: View {
-    @Binding var enabled: Bool
-    let status: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle("Fill gaps from Apple Health", isOn: $enabled)
-            Text(status ?? (enabled ? "Checking Apple Health…" : "Look for missing GPS and heart-rate readings."))
-                .font(.caption).foregroundStyle(.secondary)
-        }
-    }
-}

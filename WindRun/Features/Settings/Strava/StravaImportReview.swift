@@ -27,6 +27,12 @@ struct StravaImportReview {
 
     var rows: [Row] = []
     var selected: Set<UUID> = []
+    private var laterMatches: [UUID: [StravaMatch]] = [:]
+
+    func comparisonMatches(for row: Row) -> [StravaMatch] {
+        row.matches + (laterMatches[row.id] ?? [])
+    }
+
     var alreadyPresent = 0
     let skipped: Int
 
@@ -44,11 +50,15 @@ struct StravaImportReview {
             let day = calendar.startOfDay(for: activity.start)
             let matches = byDay[day, default: []].filter { $0.resembles(activity) }
             rows.append(Row(activity: activity, matches: matches))
-            if !matches.contains(where: { $0.saved || selected.contains($0.id) }) {
+            if matches.isEmpty {
                 selected.insert(activity.id)
             }
-            byDay[day, default: []].append(StravaMatch(id: activity.id, title: activity.name, date: activity.start,
-                                                      meters: activity.meters, seconds: activity.elapsed, saved: false))
+            let candidate = StravaMatch(id: activity.id, title: activity.name, date: activity.start,
+                                        meters: activity.meters, seconds: activity.elapsed, saved: false)
+            for earlier in matches where !earlier.saved {
+                laterMatches[earlier.id, default: []].append(candidate)
+            }
+            byDay[day, default: []].append(candidate)
         }
     }
 }
