@@ -496,7 +496,7 @@
     },
     "How do I compare runs?": {
       "code": {
-        "WindRun/Features/Progress/ProgressComparison.swift#ProgressComparison": "39277ef987a943b5",
+        "WindRun/Features/Progress/ProgressComparison.swift#ProgressComparison": "2fe2be75dbd578c4",
         "WindRun/Features/Progress/ProgressComparison.swift#SessionPicker": "17a423c2a5c924b0",
         "WindRun/Features/Progress/ProgressComparison.swift#ComparisonSuggestions": "b7f4570def7494bc"
       }
@@ -641,10 +641,10 @@
       "code": {
         "WindRun/Features/Settings/Strava/ImportDataView.swift": "be1d58dfbc900332",
         "WindRun/Features/Settings/Strava/StravaExport.swift": "01893ca31e53902f",
-        "WindRun/Features/Settings/Strava/StravaHealthReview.swift": "0a20a4890fcc822b",
+        "WindRun/Features/Settings/Strava/StravaHealthReview.swift": "25e47fb61d0d7313",
         "WindRun/Features/Settings/Strava/StravaFIT.swift": "93d95bf98abb92b6",
-        "WindRun/Features/Settings/Strava/StravaImportReview.swift": "6a749d1ec44b2244",
-        "WindRun/Features/Settings/Strava/StravaImportView.swift": "c3dc3a0654db5757",
+        "WindRun/Features/Settings/Strava/StravaImportReview.swift": "3be47fb486c5de95",
+        "WindRun/Features/Settings/Strava/StravaImportView.swift": "418f7bc404dd2491",
         "WindRun/Features/Settings/Strava/StravaRecording.swift": "897856facb75916c"
       }
     }
