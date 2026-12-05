@@ -72,7 +72,7 @@
     },
     "What if the app closes during a run?": {
       "code": {
-        "Shared/Recording/RunRecovery.swift": "3544decd4cc90ad1"
+        "Shared/Recording/RunRecovery.swift": "de203e0e2167098d"
       }
     },
     "How do I delete a run?": {
@@ -84,14 +84,14 @@
     "What does the coach do?": {
       "code": {
         "Shared/Coach/Engine/Build/BuildGoal.swift#BuildLimits": "ab9750b4463d3a9e",
-        "Shared/Coach/Engine/Build/BuildGoal.swift#GoalEvent": "8f302e08b654c728",
+        "Shared/Coach/Engine/Build/BuildGoal.swift#GoalEvent": "ef6341cd99781964",
         "Shared/Coach/Engine/Build/BuildPlanner.swift#BuildPlanner.shares": "f2902f55ccf4ca33"
       }
     },
     "How do I set up a plan?": {
       "code": {
         "WindRun/Features/Coach/Start/CoachStartView.swift#CoachStartView": "5e61f49f594e4d6a",
-        "WindRun/Features/Coach/Build/BuildSetupView.swift#BuildSetupView": "aaadb4b0eba980c8",
+        "WindRun/Features/Coach/Build/BuildSetupView.swift#BuildSetupView": "0153034740fbeb34",
         "WindRun/Features/Coach/Build/BuildSetupModel.swift#BuildSetupModel": "3663afa2305fb9e4",
         "WindRun/Features/Coach/Build/RecentRunsReader.swift#RecentRunsReader": "76930167d127646d"
       }
@@ -123,7 +123,7 @@
         "Shared/Coach/Engine/Speed/SpeedBlock.swift#SpeedBlockPlanner": "1f16611ed2cea504",
         "Shared/Coach/Engine/Speed/SpeedSessions.swift#SpeedSessionKind": "6518b22cedfbdd06",
         "Shared/Coach/Engine/Speed/SpeedHandoffs.swift#SpeedHandoff": "115e8b91b24a56c1",
-        "WindRun/Features/Coach/Speed/SpeedSetupView.swift#SpeedSetupView": "0aab6aab45ed7566"
+        "WindRun/Features/Coach/Speed/SpeedSetupView.swift#SpeedSetupView": "0b7c857ce0cf7b23"
       }
     },
     "How does the coach compare my time with other runners?": {
@@ -175,7 +175,7 @@
     },
     "What can I search for?": {
       "code": {
-        "WindRun/Features/Progress/WorkoutSearchEngine.swift#SearchParser": "31fa986e81988515",
+        "WindRun/Features/Progress/WorkoutSearchEngine.swift#SearchParser": "1f4c1bcbee965ff8",
         "WindRun/Features/Progress/WorkoutSearchVocabulary.swift#WorkoutSearchVocabulary": "5a5bdb6d5bd506e7",
         "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchView": "5ac22017a62bcb82"
       }
@@ -233,7 +233,7 @@
       "code": {
         "WindRunWatch/Features/WatchRootView.swift#WatchRootView": "b111442231f6687c",
         "Shared/Watch/WatchSavedWorkout.swift#WatchSavedWorkout": "1e16a65a63a430da",
-        "Shared/Persistence/SettingsSync.swift#SettingsSync": "2ef11caa035be4d1"
+        "Shared/Persistence/SettingsSync.swift#SettingsSync": "c30263fbb9723092"
       }
     },
     "Can my runs go to Apple Health?": {
@@ -263,7 +263,7 @@
     },
     "What does Starting Point do?": {
       "code": {
-        "WindRun/Features/Settings/StartingPoint/ExportPrivacy.swift": "4686c20f2f783c39",
+        "WindRun/Features/Settings/StartingPoint/ExportPrivacy.swift": "40f788720556e557",
         "WindRun/Features/Settings/StartingPoint/StartingPointSettingsView.swift#StartingPointSettingsView": "890922b12c499c86"
       }
     },
@@ -344,7 +344,7 @@
     },
     "What are Distance Run, Timed Run and Free Run?": {
       "code": {
-        "Shared/Models/Workouts/WorkoutGoalOptions.swift": "ded2cb172c7fedfb",
+        "Shared/Models/Workouts/WorkoutGoalOptions.swift": "2e96c2742da55bd1",
         "WindRun/Features/Workouts/WorkoutGoalViews.swift#DistanceGoalView": "83195f21ee46b204",
         "WindRun/Features/Workouts/WorkoutGoalViews.swift#TimeGoalView": "db9826672ef78620",
         "WindRun/Features/Workouts/WorkoutReadyView.swift#WorkoutReadyView": "30aa6f37594bf25c"
@@ -384,9 +384,9 @@
     "How do I set up waypoint intervals?": {
       "code": {
         "WindRun/Features/Routes/WaypointPlanner.swift#WaypointPlanner": "ff512ad19f899abc",
-        "WindRun/Features/Routes/WaypointMap.swift#WaypointEditor": "3146fd59425c7d55",
         "WindRun/Features/Routes/PinPlacementMap.swift#PinPlacementMap": "7b26cb1d3c17fe00",
-        "WindRun/Features/Routes/WaypointSession.swift#WaypointSession": "4e5e35a15e83f340"
+        "WindRun/Features/Routes/WaypointSession.swift#WaypointSession": "4e5e35a15e83f340",
+        "WindRun/Features/Routes/WaypointEditor.swift#WaypointEditor": "3146fd59425c7d55"
       }
     },
     "What's a PowerJack Run?": {
@@ -452,7 +452,7 @@
     },
     "What do the buttons on the injury card do?": {
       "code": {
-        "WindRun/Features/Coach/Build/BuildPlanView.swift#InjuryCard": "bd18bb9e6f4f36cb",
+        "WindRun/Features/Coach/Build/BuildPlanView.swift#InjuryCard": "50606ac884d42510",
         "WindRun/Features/Coach/Build/BuildSheets.swift#RecoveryEditor": "0d24b12ed1584b33",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.injuryBetter": "88037608851afd29",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.ready": "9634afa20671bcbf"
@@ -460,7 +460,7 @@
     },
     "What happens when my plan ends?": {
       "code": {
-        "WindRun/Features/Coach/Start/CoachStartView.swift#FinishedPlanCard": "b48af0da1668c244"
+        "WindRun/Features/Coach/Start/CoachStartView.swift#FinishedPlanCard": "82155ec79d426084"
       }
     },
     "What's on a run's page?": {
@@ -496,7 +496,7 @@
     },
     "How do I compare runs?": {
       "code": {
-        "WindRun/Features/Progress/ProgressComparison.swift#ProgressComparison": "a6a6192a3cea2781",
+        "WindRun/Features/Progress/ProgressComparison.swift#ProgressComparison": "54343f33de892a16",
         "WindRun/Features/Progress/ProgressComparison.swift#SessionPicker": "34f80c42cd3b7b9c",
         "WindRun/Features/Progress/ProgressComparison.swift#ComparisonSuggestions": "b7f4570def7494bc"
       }
@@ -508,15 +508,15 @@
     },
     "What's the Sensors section on a run?": {
       "code": {
-        "WindRun/Features/Run/RunDetailView.swift#RunSensorsSection": "00df8dd88f65fb1a",
-        "Shared/Models/Runs/RunSensorReport.swift": "f11aab73c8f16547"
+        "WindRun/Features/Run/RunDetailView.swift#RunSensorsSection": "e2cf47bfa4c18ed9",
+        "Shared/Models/Runs/RunSensorReport.swift": "2f784a99511c20b1"
       }
     },
     "Where's the weather for a run?": {
       "code": {
         "WindRun/Features/Weather/RunWeatherViews.swift#WeatherPill": "8d390d2b4f7a9524",
         "WindRun/Features/Weather/RunWeatherViews.swift#RunWeatherSheet": "debf9b20d05a4713",
-        "WindRun/Features/Weather/RunWeatherViews.swift#RunWeatherOffer": "79ce09719ebd744e"
+        "WindRun/Features/Weather/RunWeatherViews.swift#RunWeatherOffer": "9a8e81d50ab677d1"
       }
     },
     "What's on the Map tab?": {
@@ -601,7 +601,7 @@
     "What's Label empty searches?": {
       "code": {
         "WindRun/Features/Settings/DeveloperTool/DeveloperToolView.swift#SearchFeedbackSection": "80b7e74c4ff7e7b7",
-        "WindRun/Features/Progress/WorkoutSearchFeedback.swift#WorkoutSearchFeedback": "d58bb1fafb49963b"
+        "WindRun/Features/Progress/WorkoutSearchFeedback.swift#WorkoutSearchFeedback": "d9b950c59831a299"
       }
     },
     "What's on the watch app?": {
@@ -628,12 +628,12 @@
     "Can I change settings on my watch?": {
       "code": {
         "WindRunWatch/Features/WatchSettingsView.swift#WatchSettingsView": "9efcf64125cb214f",
-        "Shared/Persistence/SettingsSync.swift#SettingsSync": "2ef11caa035be4d1"
+        "Shared/Persistence/SettingsSync.swift#SettingsSync": "c30263fbb9723092"
       }
     },
     "Can I control a run from my other device?": {
       "code": {
-        "Shared/Watch/LiveRunView.swift#LiveRunView": "3ded9b4dc2b87854",
+        "Shared/Watch/LiveRunView.swift#LiveRunView": "e2bbb0c7ddc52e3d",
         "Shared/Watch/LiveRun.swift#LiveRunCommand": "39c4d6b773f387e1"
       }
     }
