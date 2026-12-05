@@ -50,7 +50,7 @@ extension FAQ {
             Entry(
                 question: "What are Trends?",
                 answer: [
-                    "Tap Trends at the top of History on the Run tab. It shows your weekly distance or moving time, and lets you compare workouts you've done more than once side by side.",
+                    "Tap Trends at the top of History on the Run tab. It shows your weekly distance or moving time. Under Repeat workouts, you can compare workouts you've done at least twice, including Free runs.",
                     "The same page opens from Workout trends and comparisons on the Search page.",
                     shot("run-trends", "Trends, above your runs."),
                 ]
