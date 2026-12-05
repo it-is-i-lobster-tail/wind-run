@@ -283,8 +283,8 @@
   "name": "settings-import-strava",
   "device": "iphone",
   "screen": "-settingsDemo data",
-  "circle": "Import from Strava row",
-  "caption": "Import from Strava, in Your Data."
+  "circle": "Import Data row",
+  "caption": "Import Data, in Your Data."
  },
  {
   "name": "settings-export",

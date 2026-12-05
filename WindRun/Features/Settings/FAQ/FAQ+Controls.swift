@@ -402,11 +402,11 @@ extension FAQ {
             Entry(
                 question: "How do I import my Strava workouts?",
                 answer: [
-                    "In Settings › Your Data, choose Import from Strava and select your account export ZIP from Files. The ZIP includes activity recordings for maps and charts. Choosing activities.csv alone imports summaries.",
-                    "Review the selected workouts before importing. Wind Run flags similar distances or elapsed times on the same day in your history and in the export. Check both if they are separate workouts. An activity with the same Strava ID is counted once.",
+                    "In Settings › Your Data, open Import Data › Strava and select your account export ZIP from Files. The ZIP includes activity recordings for maps and charts. Choosing activities.csv alone imports summaries.",
+                    "Review the selected workouts before importing. Wind Run flags similar distances or elapsed times on the same day in your history and in the export. Confirm both if they are separate workouts, or skip the extra copy. After each workout is confirmed or skipped, tap Import. View Imported Data in Your Data lists your saved imports. An activity with the same Strava ID is counted once.",
                     "Turn on Fill gaps from Apple Health for a workout to look for missing GPS and heart rate. Review the available readings before importing. Turn it off to use just the export.",
                     "Imported workouts appear in History and comparisons. Runs count toward the coach, and workouts with GPS appear on the map.",
-                    shot("settings-import-strava", "Import from Strava, in Your Data."),
+                    shot("settings-import-strava", "Import Data, in Your Data."),
                 ]
             ),
             Entry(
