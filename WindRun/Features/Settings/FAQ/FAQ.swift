@@ -298,7 +298,7 @@ extension FAQ {
             Entry(
                 question: "What can I search for?",
                 answer: [
-                    "Open the Map tab and tap Search. Type the way you'd say it: \"runs in Forest Park\", \"fastest 5K this year\", \"morning runs over 5 miles\", \"rainy runs\", or \"intervals last month\".",
+                    "Open the Map tab and tap History. Type the way you'd say it: \"runs in Forest Park\", \"fastest 5K this year\", \"morning runs over 5 miles\", \"rainy runs\", or \"intervals last month\".",
                     "Search knows places, dates, times of day, distances, your best efforts, the weather and runs that went the same way. Close spellings still match, and if nothing matches exactly, it shows what comes close and why.",
                     shot("map-history", "The History card opens Search."),
                 ]
