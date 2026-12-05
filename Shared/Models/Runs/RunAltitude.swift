@@ -89,7 +89,7 @@ extension Run {
     var activeRoute: [ActiveFix] {
         // Every fix and pause is read out of the store once: a long run has thousands of fixes, and each
         // stored read costs far more than the sums here.
-        Self.activeRoute(routeReadings, clock: pauseClock, usesEstimator: distanceMethod != nil, sport: sport)
+        Self.activeRoute(routeReadings, clock: pauseClock, usesEstimator: usesDistanceEstimator, sport: sport)
     }
 
     /// The same, from fixes already read in order and the run's pauses.
@@ -143,7 +143,7 @@ extension Run {
         guard fixes.count > 1 else { return nil }
         let goodGPS = fixes.indices.filter {
             let accuracy = fixes[$0].sample.verticalAccuracyValue
-            return accuracy > 0 && accuracy <= AltitudeTrack.gpsAccuracy
+            return accuracy == RouteReading.importedElevationWithoutAccuracy || (accuracy > 0 && accuracy <= AltitudeTrack.gpsAccuracy)
         }
 
         if let barometer = barometerHeights(readings, at: fixes.map(\.sample.timestamp)) {

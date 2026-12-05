@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5A1111111111111111111111 /* FITSwiftSDK in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1222222222222222222222; };
+		5A0111111111111111111111 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 5A0222222222222222222222; };
 		9279BEE61774EC0A8C7B8037 /* WindRunWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 2254A20158D2D85638C061B3 /* WindRunWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A204DFDC1735E69980E6D348 /* WindRunLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 862EAFB552835288F8D2309E /* WindRunLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -167,6 +169,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A1111111111111111111111 /* FITSwiftSDK in Frameworks */,
+				5A0111111111111111111111 /* ZIPFoundation in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -256,6 +260,8 @@
 			);
 			name = WindRun;
 			packageProductDependencies = (
+				5A1222222222222222222222 /* FITSwiftSDK */,
+				5A0222222222222222222222 /* ZIPFoundation */,
 			);
 			productName = WindRun;
 			productReference = 0EED71BF864C590350073D03 /* WindRun.app */;
@@ -388,6 +394,10 @@
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 86024CAD1E83101D97359D73 /* Products */;
 			projectDirPath = "";
+			packageReferences = (
+				5A1333333333333333333333 /* FITSwiftSDK */,
+				5A0333333333333333333333 /* ZIPFoundation */,
+			);
 			projectRoot = "";
 			targets = (
 				F454B9D1EE8CEA368E007A57 /* WindRun */,
@@ -398,6 +408,12 @@
 			);
 		};
 /* End PBXProject section */
+
+		5A1222222222222222222222 = {isa = XCSwiftPackageProductDependency; package = 5A1333333333333333333333; productName = FITSwiftSDK; };
+		5A1333333333333333333333 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/garmin/fit-swift-sdk.git"; requirement = {kind = exactVersion; version = 21.223.0; }; };
+
+		5A0222222222222222222222 = {isa = XCSwiftPackageProductDependency; package = 5A0333333333333333333333; productName = ZIPFoundation; };
+		5A0333333333333333333333 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/weichsel/ZIPFoundation.git"; requirement = {kind = exactVersion; version = 0.9.20; }; };
 
 /* Begin PBXResourcesBuildPhase section */
 		342DC30DE9E633E15935ADF5 /* Resources */ = {

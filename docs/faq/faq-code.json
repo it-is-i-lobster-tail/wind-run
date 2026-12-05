@@ -250,7 +250,7 @@
     },
     "How do I move to a new iPhone?": {
       "code": {
-        "WindRun/Features/Settings/YourDataSettingsView.swift#YourDataSettingsView": "c1f6fd46d1e1e763",
+        "WindRun/Features/Settings/YourDataSettingsView.swift#YourDataSettingsView": "2407095f5e5a590b",
         "WindRun/Persistence/ICloudCopy.swift": "baf9c935cbe06582",
         "WindRun/Persistence/CloudSettings.swift": "368dfb43887da78a"
       }
@@ -534,7 +534,7 @@
     "How do I find a setting?": {
       "code": {
         "WindRun/Features/Settings/SettingsView.swift#SettingsView": "30f9c9b2a4d70cd4",
-        "WindRun/Features/Settings/Setting.swift#Setting": "70d91ef16c6ed0e8",
+        "WindRun/Features/Settings/Setting.swift#Setting": "1d07b13469a2ba5d",
         "WindRun/Features/Settings/FAQ/FAQSearch.swift#FAQSearch": "a81c34795f0f2c73"
       }
     },
@@ -583,7 +583,7 @@
     },
     "What does Clear Cache do?": {
       "code": {
-        "WindRun/Features/Settings/YourDataSettingsView.swift#YourDataSettingsView": "c1f6fd46d1e1e763",
+        "WindRun/Features/Settings/YourDataSettingsView.swift#YourDataSettingsView": "2407095f5e5a590b",
         "WindRun/Persistence/LocalCache.swift": "1b3b796059283e36"
       }
     },
@@ -635,6 +635,15 @@
       "code": {
         "Shared/Watch/LiveRunView.swift#LiveRunView": "e2bbb0c7ddc52e3d",
         "Shared/Watch/LiveRun.swift#LiveRunCommand": "39c4d6b773f387e1"
+      }
+    },
+    "How do I import my Strava workouts?": {
+      "code": {
+        "WindRun/Features/Settings/Strava/StravaExport.swift": "01893ca31e53902f",
+        "WindRun/Features/Settings/Strava/StravaFIT.swift": "93d95bf98abb92b6",
+        "WindRun/Features/Settings/Strava/StravaImportReview.swift": "6a749d1ec44b2244",
+        "WindRun/Features/Settings/Strava/StravaImportView.swift": "da8ee351031872e9",
+        "WindRun/Features/Settings/Strava/StravaRecording.swift": "897856facb75916c"
       }
     }
   }
