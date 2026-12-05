@@ -20,11 +20,11 @@ struct WorkoutSearchMomentsTests {
     private func record(_ city: String = "Portland", state: String = "OR", passed: [String]? = nil, km: Double = 5,
                         minutes: Double = 30, at date: Date = .now, zone: TimeZone? = nil, title: String = "",
                         heartRate: Double? = nil, efforts: [Int: Double]? = nil, cells: [Int64]? = nil,
-                        sport: String = "running") -> WorkoutSearchRecord {
+                        profile: WorkoutRouteProfile? = nil, sport: String = "running") -> WorkoutSearchRecord {
         WorkoutSearchRecord(id: UUID(), date: date, sport: sport, type: "free", title: title, notes: "",
                             distance: km * 1000, duration: minutes * 60,
                             place: WorkoutSearchPlace(address: "", city: city, state: state, country: "US", passed: passed),
-                            terrain: [], heartRate: heartRate, timeZone: zone ?? pacific, bestEfforts: efforts, cells: cells)
+                            terrain: [], heartRate: heartRate, timeZone: zone ?? pacific, bestEfforts: efforts, cells: cells, profile: profile)
     }
 
     private func search(_ query: String, in records: [WorkoutSearchRecord], now: Date? = nil) -> WorkoutSearchResult {
@@ -150,9 +150,14 @@ struct WorkoutSearchMomentsTests {
         let lats = stride(from: 45.50, to: 45.53, by: 0.0005).map { $0 }
         let route = WorkoutSearchSimilarity.cells(latitudes: lats, longitudes: lats.map { _ in -122.65 })
         let elsewhere = WorkoutSearchSimilarity.cells(latitudes: lats, longitudes: lats.map { _ in -122.75 })
-        let latest = record(km: 5, at: date(hour: 7), cells: route)
-        let again = record(km: 5.1, at: date(day: 20, hour: 7), cells: route)
-        let other = record(km: 5, at: date(day: 18, hour: 7), cells: elsewhere)
+        func profile(_ longitude: Double) -> WorkoutRouteProfile? {
+            WorkoutRouteProfile(fixes: lats.enumerated().map { i, lat in
+                .init(point: .init(latitude: lat, longitude: longitude), meters: Double(i) * 55, stretch: 0)
+            })
+        }
+        let latest = record(km: 5, at: date(hour: 7), cells: route, profile: profile(-122.65))
+        let again = record(km: 5.1, at: date(day: 20, hour: 7), cells: route, profile: profile(-122.65))
+        let other = record(km: 5, at: date(day: 18, hour: 7), cells: elsewhere, profile: profile(-122.75))
         let result = search("runs like my last one", in: [latest, again, other])
         #expect(result.ids == [again.id])
         #expect(!result.closeIDs.contains(latest.id))
