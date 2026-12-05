@@ -71,7 +71,7 @@ struct ProgressComparison: View {
     @AppStorage(BodyWeight.storageKey) private var bodyWeight: Double = 0
 
     @Query(sort: \Run.startDateValue, order: .reverse) private var history: [Run]
-    private var completed: [Run] { history.filter { $0.status == .complete } }
+    private var completed: [Run] { Run.completedSessions(in: history) }
     private var mixed: Bool { series.contains { ProgressGroup($0.run) != group } }
 
     init(group: ProgressGroup, runs: [Run], suggestions: ComparisonSuggestions? = nil,
@@ -158,7 +158,7 @@ struct ProgressComparison: View {
     }
 
     private func apply(_ ids: [UUID]) {
-        let previous = Dictionary(uniqueKeysWithValues: series.map { ($0.id, $0) })
+        let previous = Dictionary(series.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let chosen = ids.compactMap { id in completed.first { $0.runID == id } }
         selected = chosen.map(\.runID)
         series = chosen.map { previous[$0.runID] ?? ComparisonSeries.cached($0) }

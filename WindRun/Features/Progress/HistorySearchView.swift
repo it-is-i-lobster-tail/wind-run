@@ -9,7 +9,7 @@ struct HistorySearchView: View {
     private let index = WorkoutSearchIndex.shared
 
     var body: some View {
-        let runs = history.filter { $0.status == .complete }
+        let runs = Run.completedSessions(in: history)
         // Keep SwiftData projection outside the view that observes each keystroke.
         HistorySearchContent(records: runs.map { WorkoutSearchRecord(run: $0, facts: index.facts[$0.runID]) },
                              byID: Dictionary(runs.map { ($0.runID, $0) }, uniquingKeysWith: { first, _ in first }),
