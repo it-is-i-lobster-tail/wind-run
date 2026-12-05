@@ -45,7 +45,7 @@ enum Setting: String, CaseIterable {
         case .appearance:
             ("Appearance", "System follows your iPhone's Light or Dark setting. Apple Watch is always dark.", "circle.lefthalf.filled", .appearance)
         case .colorBlind:
-            ("Color Blind", "Draws the run charts in colors that stay distinct with color blindness.", "eye", .appearance)
+            ("Color Blind", "Uses color-blind-friendly colors for run charts and comparison maps.", "eye", .appearance)
 
         case .iCloudSync:
             ("iCloud Sync", "Keeps your runs, routes, plans and settings in your private iCloud, so a new iPhone picks up right where you left off. Turning it off asks whether to delete that copy.", "icloud", .yourData)

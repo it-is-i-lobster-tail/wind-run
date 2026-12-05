@@ -28,7 +28,7 @@ struct AppearanceSettingsView: View {
             Section {
                 Toggle("Color Blind", isOn: $colorBlind)
             } footer: {
-                Text("Draws the run charts in colors that stay distinct with color blindness.")
+                Text("Uses color-blind-friendly colors for run charts and comparison maps.")
             }
         }
         .navigationTitle("Appearance")

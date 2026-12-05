@@ -3,8 +3,30 @@ import MapKit
 import SwiftData
 import SwiftUI
 
-private let comparisonColors: [Color] = [.accentColor, .secondary, .purple]
-private let comparisonDashes: [[CGFloat]] = [[], [6, 4], [2, 4]]
+private enum ComparisonPalette {
+    case standard, colorBlind
+
+    private static let standardColors = [
+        Color(red: 0, green: 109 / 255, blue: 128 / 255),
+        Color(red: 183 / 255, green: 70 / 255, blue: 117 / 255),
+        Color(red: 36 / 255, green: 38 / 255, blue: 49 / 255)
+    ]
+    private static let colorBlindColors = [
+        Color(red: 0, green: 68 / 255, blue: 136 / 255),
+        Color(red: 221 / 255, green: 170 / 255, blue: 51 / 255),
+        Color(red: 187 / 255, green: 85 / 255, blue: 102 / 255)
+    ]
+
+    subscript(_ index: Int) -> Color {
+        (self == .colorBlind ? Self.colorBlindColors : Self.standardColors)[index]
+    }
+}
+
+private let chartStrokes = [
+    StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round),
+    StrokeStyle(lineWidth: 2, dash: [6, 6]),
+    StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round, dash: [1, 6])
+]
 
 struct ComparisonSuggestions {
     let startingRunID: UUID?
@@ -40,6 +62,8 @@ struct ProgressComparison: View {
     @State private var showsEntireIntervalRun = false
     @State private var cursor: Double?
     @State private var picking = false
+    @AppStorage(RunChartColor.colorBlindKey) private var colorBlind = false
+    private var palette: ComparisonPalette { colorBlind ? .colorBlind : .standard }
     @State private var expandsRoutes = false
     @AppStorage(BodyWeight.storageKey) private var bodyWeight: Double = 0
 
@@ -83,17 +107,16 @@ struct ProgressComparison: View {
                         picking = true
                     }.font(.subheadline)
                 }
-                legend
+                routes
                 if !mixed && group.type == .intervals {
                     Picker("Workout detail", selection: $showsEntireIntervalRun) {
                         Text("Work reps").tag(false)
                         Text("Entire run").tag(true)
                     }.pickerStyle(.segmented)
                 }
-                ForEach(RunChartMetric.allCases, id: \.self) { metric in
-                    ComparisonPlot(metric: metric, axis: axis, unit: unit, series: series, cursor: $cursor) { legend }
+                ForEach([RunChartMetric.pace, .elevation, .heart, .cadence], id: \.self) { metric in
+                    ComparisonPlot(metric: metric, axis: axis, unit: unit, series: series, palette: palette, cursor: $cursor) { legend }
                 }
-                routes
                 summary
             }.padding()
         }
@@ -123,31 +146,37 @@ struct ProgressComparison: View {
         cursor = nil
     }
 
-    private var legend: some View {
+    private var legend: some View { sessionLegend(routes: false) }
+
+    private func sessionLegend(routes: Bool) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 18) { legendItems }
-            VStack(alignment: .leading, spacing: 8) { legendItems }
+            HStack(alignment: .top, spacing: 18) { legendItems(routes: routes) }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 8) { legendItems(routes: routes) }
         }
     }
 
-    @ViewBuilder private var legendItems: some View {
+    @ViewBuilder private func legendItems(routes: Bool) -> some View {
         ForEach(Array(series.enumerated()), id: \.element.id) { index, session in
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
-                    sessionLine(index)
-                    Text(session.run.startDate, format: .dateTime.month().day())
+                    sessionLine(index, routes: routes)
+                    Text(RunFormat.distance(session.run.distanceMeters, unit: unit))
                 }.font(.subheadline.bold())
-                Text(suggestions?.role(session.run) ?? "").font(.caption).foregroundStyle(.secondary)
+                Text(session.run.startDate, format: .dateTime.month().day().hour().minute())
+                    .font(.caption).foregroundStyle(.secondary)
+                if let role = suggestions?.role(session.run), !role.isEmpty {
+                    Text(role).font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }
 
-    private func sessionLine(_ index: Int) -> some View {
+    private func sessionLine(_ index: Int, routes: Bool = false) -> some View {
         Path { path in
             path.move(to: CGPoint(x: 0, y: 3))
             path.addLine(to: CGPoint(x: 20, y: 3))
         }
-        .stroke(comparisonColors[index], style: StrokeStyle(lineWidth: 3, dash: comparisonDashes[index]))
+        .stroke(palette[index], style: routes ? StrokeStyle(lineWidth: ComparisonRouteLanes.inlineWidth, lineCap: .round) : chartStrokes[index])
         .frame(width: 20, height: 6)
         .accessibilityHidden(true)
     }
@@ -279,7 +308,7 @@ struct ProgressComparison: View {
                 .frame(height: 220)
                 .clipShape(.rect(cornerRadius: LayoutMetrics.compactCornerRadius))
                     .simultaneousGesture(TapGesture().onEnded { expandsRoutes = true })
-                legend
+                sessionLegend(routes: true)
                 ForEach(series.filter { $0.coordinates.isEmpty }) { session in
                     Text("\(session.run.startDate.formatted(.dateTime.month().day())) · No recorded route")
                         .font(.caption).foregroundStyle(.secondary)
@@ -290,7 +319,7 @@ struct ProgressComparison: View {
         .chartFullScreenCover(isPresented: $expandsRoutes) {
             FullScreenChart(title: "Routes", unit: nil, detail: nil, showsZoomHint: false) {
                 VStack(alignment: .leading) {
-                    legend
+                    sessionLegend(routes: true)
                     routeMap(interactive: true)
                 }
             }
@@ -299,21 +328,115 @@ struct ProgressComparison: View {
 
     /// Only the full-screen map pans and zooms. Inline it stays still so swipes and scrolling on the page keep working.
     private func routeMap(interactive: Bool) -> some View {
-        Map(interactionModes: interactive ? [.pan, .zoom] : []) {
-            ForEach(Array(series.enumerated().reversed()), id: \.element.id) { index, session in
-                ForEach(session.coordinates.indices, id: \.self) { i in
-                    let stretch = session.coordinates[i]
-                    if stretch.count == 1, let point = stretch.first {
-                        MapCircle(center: point, radius: 6).foregroundStyle(comparisonColors[index])
-                    } else {
-                        MapPolyline(coordinates: stretch)
-                            .stroke(comparisonColors[index], style: StrokeStyle(lineWidth: CGFloat(3 + index * 2), dash: comparisonDashes[index]))
-                    }
+        ComparisonRouteMap(series: series, interactive: interactive, palette: palette)
+            .id(palette)
+            .id(selected)
+    }
+}
+
+private struct ComparisonRouteMap: UIViewRepresentable {
+    let series: [ComparisonSeries]
+    let interactive: Bool
+    let palette: ComparisonPalette
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(palette: palette, width: interactive ? ComparisonRouteLanes.expandedWidth : ComparisonRouteLanes.inlineWidth)
+    }
+
+    // The parent keys this view by selection so an unrelated update preserves the camera.
+    func makeUIView(context: Context) -> MKMapView {
+        let map = MKMapView()
+        map.delegate = context.coordinator
+        map.pointOfInterestFilter = .excludingAll
+        map.isScrollEnabled = interactive
+        map.isZoomEnabled = interactive
+        map.isPitchEnabled = false
+        map.isRotateEnabled = false
+        let lanes = ComparisonRouteLanes(routes: series.map(\.coordinates))
+        var bounds = MKMapRect.null
+        for (index, session) in series.enumerated() {
+            for (stretchIndex, stretch) in session.coordinates.enumerated() {
+                guard let first = stretch.first else { continue }
+                let overlay: MKShape & MKOverlay
+                if stretch.count == 1 {
+                    overlay = MKCircle(center: first, radius: 6)
+                } else {
+                    let vertices = lanes.routes[index][stretchIndex]
+                    overlay = MKPolyline(points: vertices.map(\.point), count: vertices.count)
+                    context.coordinator.lanes[ObjectIdentifier(overlay)] = vertices
                 }
+                context.coordinator.styles[ObjectIdentifier(overlay)] = index
+                map.addOverlay(overlay)
+                bounds = bounds.union(overlay.boundingMapRect)
             }
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
-        .id(selected)
+        if !bounds.isNull {
+            map.setVisibleMapRect(bounds, edgePadding: UIEdgeInsets(top: 24, left: 24, bottom: 24, right: 24), animated: false)
+        }
+        return map
+    }
+
+    func updateUIView(_ map: MKMapView, context: Context) {}
+
+    final class Coordinator: NSObject, MKMapViewDelegate {
+        let palette: ComparisonPalette
+        let width: CGFloat
+
+        init(palette: ComparisonPalette, width: CGFloat) {
+            self.palette = palette
+            self.width = width
+        }
+
+        var lanes: [ObjectIdentifier: [ComparisonRouteLanes.Vertex]] = [:]
+        var styles: [ObjectIdentifier: Int] = [:]
+
+        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            guard let index = styles[ObjectIdentifier(overlay)] else { return MKOverlayRenderer(overlay: overlay) }
+            let color = palette[index]
+            if let circle = overlay as? MKCircle {
+                let renderer = MKCircleRenderer(circle: circle)
+                renderer.fillColor = UIColor(color)
+                return renderer
+            }
+            guard let line = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
+            return RouteStrokeRenderer(line, vertices: lanes[ObjectIdentifier(line)] ?? [], color: UIColor(color), width: width, outlined: palette == .colorBlind && index == 1)
+        }
+    }
+
+    private final class RouteStrokeRenderer: MKOverlayRenderer {
+        private let vertices: [ComparisonRouteLanes.Vertex]
+        private let width: CGFloat
+        private let outlined: Bool
+        private let color: CGColor
+
+        init(_ line: MKPolyline, vertices: [ComparisonRouteLanes.Vertex], color: UIColor, width: CGFloat, outlined: Bool) {
+            self.width = width
+            self.outlined = outlined
+            self.vertices = vertices
+            self.color = color.cgColor
+            super.init(overlay: line)
+        }
+
+        override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
+            context.setStrokeColor(color)
+            context.setLineWidth(width / zoomScale)
+            context.setLineCap(.round)
+            context.setLineJoin(.round)
+            context.beginPath()
+            for (i, vertex) in vertices.enumerated() {
+                let p = point(for: vertex.position(at: zoomScale, width: width))
+                if i == 0 { context.move(to: p) } else { context.addLine(to: p) }
+            }
+            if outlined, let path = context.path {
+                context.setStrokeColor(UIColor(white: 0.18, alpha: 1).cgColor)
+                context.setLineWidth(width / zoomScale)
+                context.strokePath()
+                context.addPath(path)
+                context.setStrokeColor(color)
+                context.setLineWidth((width - 1) / zoomScale)
+            }
+            context.strokePath()
+        }
     }
 }
 
@@ -355,7 +478,7 @@ struct SessionPicker: View {
                 let searching = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 let intent = WorkoutSearchEngine.parse(query)
                 let records = runs.map { WorkoutSearchRecord(run: $0, facts: index.facts[$0.runID]) }
-                let result = WorkoutSearchEngine.search(intent, in: records)
+                let result = WorkoutSearchEngine.search(intent, in: records, blockIndex: index.blockIndex)
                 let byID = Dictionary(runs.map { ($0.runID, $0) }, uniquingKeysWith: { first, _ in first })
                 let matches = Self.matchingIDs(result, in: records).compactMap { byID[$0] }.filter { run in
                     !editing.contains(run.runID) && !suggestions.contains { $0.runID == run.runID }
@@ -418,6 +541,7 @@ private struct ComparisonPlot<Legend: View>: View {
     let axis: ComparisonAxis
     let unit: DistanceUnit
     let series: [ComparisonSeries]
+    let palette: ComparisonPalette
     @Binding var cursor: Double?
     @ViewBuilder let legend: Legend
     private func points(_ s: ComparisonSeries) -> [ComparisonPoint] {
@@ -450,7 +574,7 @@ private struct ComparisonPlot<Legend: View>: View {
             series.enumerated().map { index, session in
                 DistributionSeries(name: session.run.startDate.formatted(.dateTime.month().day()),
                                    rawValues: datasets[index].map(\.value), metric: metric, unit: unit,
-                                   color: comparisonColors[index], dash: comparisonDashes[index])
+                                   color: palette[index], dash: chartStrokes[index].dash)
             }
         }, legend: { legend }) { expanded in
             plot(expanded: expanded, datasets: datasets)
@@ -485,11 +609,11 @@ private struct ComparisonPlot<Legend: View>: View {
                                 let y = metric.value(p.value, unit: unit)
                                 LineMark(x: .value("Position", x), y: .value(metric.rawValue, y),
                                          series: .value("Session segment", "\(i)-\(p.segment)"))
-                                    .foregroundStyle(comparisonColors[i])
-                                    .lineStyle(StrokeStyle(lineWidth: 2.2, dash: comparisonDashes[i]))
+                                    .foregroundStyle(palette[i])
+                                    .lineStyle(StrokeStyle(lineWidth: 2.2, dash: chartStrokes[i].dash))
                                 if axis == .rep {
                                     PointMark(x: .value("Rep", x), y: .value(metric.rawValue, y))
-                                        .foregroundStyle(comparisonColors[i]).symbolSize(30)
+                                        .foregroundStyle(palette[i]).symbolSize(30)
                                 }
                             }
                         }
