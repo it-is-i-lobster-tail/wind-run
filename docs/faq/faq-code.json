@@ -47,7 +47,7 @@
     "Can I change what the run screen shows?": {
       "code": {
         "Shared/Display/DisplayLibrary.swift#DisplayLibrary": "e34262d256e36a52",
-        "Shared/Display/DisplayReadings.swift#DisplayMetric": "bb0be72f4dec6e3f",
+        "Shared/Display/DisplayReadings.swift#DisplayMetric": "4b901454d68ce759",
         "WindRun/Features/Display/DisplaysView.swift#DisplaysView": "fc4ac63be381ffd6"
       }
     },
@@ -213,7 +213,7 @@
     "How are calories worked out?": {
       "code": {
         "Shared/Calories/CalorieEstimator.swift#CalorieEstimator": "b07adde2ae8b872d",
-        "Shared/Calories/CalorieEstimator.swift#EnergyCost": "429d0c92617b4ac9",
+        "Shared/Calories/CalorieEstimator.swift#EnergyCost": "2a55a3a29257e042",
         "Shared/Calories/BodyWeight.swift#BodyWeight": "a8c69a0630a826ff"
       }
     },
@@ -378,7 +378,7 @@
     "How do I add a target pace?": {
       "code": {
         "WindRun/Features/Workouts/WorkoutPacePage.swift#WorkoutPacePage": "c9843161e7392995",
-        "Shared/Display/DisplayReadings.swift#DisplayMetric": "bb0be72f4dec6e3f"
+        "Shared/Display/DisplayReadings.swift#DisplayMetric": "4b901454d68ce759"
       }
     },
     "How do I set up waypoint intervals?": {
@@ -415,7 +415,7 @@
     "Why does a spot show a dash?": {
       "code": {
         "WindRun/Features/Display/EditDisplayView.swift#DisplayMetric": "1b33efd9ba4e583c",
-        "Shared/Display/DisplayReadings.swift#DisplayMetric": "bb0be72f4dec6e3f"
+        "Shared/Display/DisplayReadings.swift#DisplayMetric": "4b901454d68ce759"
       }
     },
     "Where are my plan's settings?": {
@@ -527,7 +527,7 @@
     },
     "How do search filters work?": {
       "code": {
-        "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchContent": "0eda1a25269af57d",
+        "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchContent": "9314b2ea321d3330",
         "WindRun/Features/Progress/WorkoutSearchSuggestions.swift#WorkoutSearchRecents": "35872d9c3c5de4ca"
       }
     },
@@ -635,6 +635,12 @@
       "code": {
         "Shared/Watch/LiveRunView.swift#LiveRunView": "e2bbb0c7ddc52e3d",
         "Shared/Watch/LiveRun.swift#LiveRunCommand": "39c4d6b773f387e1"
+      }
+    },
+    "Where are my running personal records?": {
+      "code": {
+        "WindRun/Features/Progress/RunningRecordsView.swift": "d2a6ed42072de557",
+        "WindRun/Features/Progress/WorkoutSearchIndex.swift#WorkoutSearchRouteFacts": "8d0cc51eb8f43219"
       }
     }
   }
