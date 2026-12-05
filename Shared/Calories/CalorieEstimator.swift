@@ -11,7 +11,7 @@ import Foundation
 /// Apple Health calls active energy.
 enum EnergyCost {
     /// 3.6 J/kg/m on the flat, about 0.86 kcal per kilogram per kilometer. Cheapest at about −20%.
-    static func running(grade i: Double) -> Double {
+    nonisolated static func running(grade i: Double) -> Double {
         155.4 * pow(i, 5) - 30.4 * pow(i, 4) - 43.3 * pow(i, 3) + 46.3 * i * i + 19.5 * i + 3.6
     }
 
