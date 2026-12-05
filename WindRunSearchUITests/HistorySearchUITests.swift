@@ -12,6 +12,23 @@ final class HistorySearchUITests: XCTestCase {
         return app
     }
 
+    func testChangeComparisonWhenTwoHistoryRowsShareAWorkoutID() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-historyDemo", "-searchUITests", "-duplicateComparisonRun"]
+        app.launch()
+        app.buttons["Workout trends and comparisons"].tap()
+        let repeats = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "4 × 400 m")).firstMatch
+        XCTAssertTrue(repeats.waitForExistence(timeout: 15))
+        repeats.tap()
+        let change = app.buttons["Change sessions"]
+        XCTAssertTrue(change.waitForExistence(timeout: 15))
+        change.tap()
+        app.buttons["Compare"].tap()
+        XCTAssertTrue(change.waitForExistence(timeout: 15))
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     func testAmbiguousCityAndRemovingItsFilter() {
         let app = launch()
         let field = app.textFields["historySearchField"]

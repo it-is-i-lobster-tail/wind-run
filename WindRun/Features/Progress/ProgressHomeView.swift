@@ -8,7 +8,7 @@ struct ProgressHomeView: View {
     @State private var minutes = false
     @State private var expandsHistory = false
     @State private var selectedWeek: Date?
-    private var runs: [Run] { history.filter { $0.status == .complete } }
+    private var runs: [Run] { Run.completedSessions(in: history) }
 
     var body: some View {
         List {

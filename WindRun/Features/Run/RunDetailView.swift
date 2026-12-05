@@ -591,7 +591,7 @@ struct RunDetailView: View {
         Button("Compare", systemImage: "chart.bar.xaxis") {
             let history = (try? modelContext.fetch(FetchDescriptor<Run>(sortBy: [SortDescriptor(\.startDateValue, order: .reverse)]))) ?? []
             let group = comparisonGroup
-            completedRuns = history.filter { $0.status == .complete }
+            completedRuns = Run.completedSessions(in: history)
             comparableRuns = completedRuns.filter { $0.sport == run.sport && (ProgressGroup($0) ?? .open(for: $0.sport)) == group }
             // Ranks come from the cache once a run has been ranked, so only new runs walk their routes.
             suggestions = ComparisonSuggestions(group: group, runs: comparableRuns, startingRunID: run.runID)
