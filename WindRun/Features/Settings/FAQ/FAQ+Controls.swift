@@ -289,7 +289,7 @@ extension FAQ {
             Entry(
                 question: "What's in a run's ••• menu?",
                 answer: [
-                    "Compare puts it side by side with other runs of the same kind. Find Similar Runs lists runs that went the same way. Open in Maps opens where it started in Apple Maps. Delete Run deletes it.",
+                    "Compare puts it side by side with other runs of the same kind. Find Similar Runs looks for nearby routes from the same sport and ranks them by overlap, proximity and length. Open in Maps opens where it started in Apple Maps. Delete Run deletes it.",
                     "A treadmill run has Edit Distance too.",
                     shot("run-detail-more", "The ••• menu at the top right."),
                 ]
@@ -297,7 +297,7 @@ extension FAQ {
             Entry(
                 question: "How do I compare runs?",
                 answer: [
-                    "Open a run, tap Compare, and pick up to three sessions of the same kind to compare it with. Suggestions come first. Compare pace, heart rate, cadence and climb over the whole run, or work interval by work interval.",
+                    "Open a run and tap Compare to view up to three sessions of the same kind together. Suggestions come first. Each session has the same color on the route map and the charts. Compare pace, heart rate, cadence and climb over the whole run, or work interval by work interval.",
                     shot("run-detail-compare", "Compare, from a run's page."),
                 ]
             ),
@@ -329,7 +329,7 @@ extension FAQ {
                 question: "What's on the Map tab?",
                 answer: [
                     "A map of where your workouts started. Close ones are grouped: tap a group to see the workouts there, and tap one to open it. The location button centers the map on you.",
-                    "The History card at the top opens Search.",
+                    "Tap History below the map to search your workouts.",
                     shot("map-history", "The History card opens Search."),
                 ]
             ),
@@ -395,7 +395,7 @@ extension FAQ {
             Entry(
                 question: "What does Color Blind do?",
                 answer: [
-                    "It draws the charts and pace bars on a run's page in colors that stay distinct with color blindness. Find it in Settings › Appearance.",
+                    "It changes the colors on charts, pace bars and comparison maps. In a comparison, each workout uses the same color on the map and the charts. Find it in Settings › Appearance.",
                     shot("settings-color-blind", "Color Blind, in Appearance."),
                 ]
             ),

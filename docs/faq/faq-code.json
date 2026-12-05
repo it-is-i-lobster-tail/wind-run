@@ -4,13 +4,13 @@
     "What is Wind Run?": {
       "code": {
         "Shared/Models/Workouts/WorkoutGoalOptions.swift#WorkoutChoice": "7659ba27a12defb9",
-        "WindRun/App/WindRunRootView.swift#AppTab": "0797aad529e2011c"
+        "WindRun/App/WindRunRootView.swift#AppTab": "e91b69baaf6118bd"
       }
     },
     "Why was Wind Run made?": {
       "code": {
         "README.md": "7c00a0e07ecfcfe9",
-        "PRIVACY.md": "ffc277327fd5a34e"
+        "PRIVACY.md": "b91d4faac0883c59"
       }
     },
     "Who is Wind Run for?": {
@@ -21,7 +21,7 @@
     },
     "Is my running private?": {
       "code": {
-        "PRIVACY.md": "ffc277327fd5a34e"
+        "PRIVACY.md": "b91d4faac0883c59"
       }
     },
     "How do I start a run?": {
@@ -78,7 +78,7 @@
     "How do I delete a run?": {
       "code": {
         "WindRun/Features/Run/RunDeletion.swift#RunDeletion": "c084781de5088f17",
-        "WindRun/Features/Run/RunDetailView.swift#RunDetailView.scrollingDetails": "425181b4e0a21f4b"
+        "WindRun/Features/Run/RunDetailView.swift#RunDetailView.scrollingDetails": "c2b812a57dc55659"
       }
     },
     "What does the coach do?": {
@@ -465,7 +465,7 @@
     },
     "What's on a run's page?": {
       "code": {
-        "WindRun/Features/Run/RunDetailView.swift#RunDetailView.scrollingDetails": "425181b4e0a21f4b",
+        "WindRun/Features/Run/RunDetailView.swift#RunDetailView.scrollingDetails": "c2b812a57dc55659",
         "WindRun/Features/Run/SectionPaceBars.swift#SectionPaceBars": "4255e8d4d6859ac3"
       }
     },
@@ -490,14 +490,14 @@
     },
     "What's in a run's ••• menu?": {
       "code": {
-        "WindRun/Features/Run/RunDetailView.swift#RunDetailView.scrollingDetails": "425181b4e0a21f4b",
+        "WindRun/Features/Run/RunDetailView.swift#RunDetailView.scrollingDetails": "c2b812a57dc55659",
         "WindRun/Features/Run/RunDetailView.swift#RunDetailView.compareButton": "e41b042b6a7c4af1"
       }
     },
     "How do I compare runs?": {
       "code": {
-        "WindRun/Features/Progress/ProgressComparison.swift#ProgressComparison": "54343f33de892a16",
-        "WindRun/Features/Progress/ProgressComparison.swift#SessionPicker": "34f80c42cd3b7b9c",
+        "WindRun/Features/Progress/ProgressComparison.swift#ProgressComparison": "cd623fa970831484",
+        "WindRun/Features/Progress/ProgressComparison.swift#SessionPicker": "17a423c2a5c924b0",
         "WindRun/Features/Progress/ProgressComparison.swift#ComparisonSuggestions": "b7f4570def7494bc"
       }
     },
@@ -521,20 +521,20 @@
     },
     "What's on the Map tab?": {
       "code": {
-        "WindRun/Features/Progress/HistoryMapView.swift#HistoryMapView": "8c706c87ae303420",
+        "WindRun/Features/Progress/HistoryMapView.swift#HistoryMapView": "fbc80ee794956529",
         "WindRun/Features/Progress/HistoryMapCluster.swift#HistoryMapCluster": "7a03aa689accc5d7"
       }
     },
     "How do search filters work?": {
       "code": {
-        "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchContent": "c8f93af5c81bb3e9",
+        "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchContent": "0eda1a25269af57d",
         "WindRun/Features/Progress/WorkoutSearchSuggestions.swift#WorkoutSearchRecents": "35872d9c3c5de4ca"
       }
     },
     "How do I find a setting?": {
       "code": {
         "WindRun/Features/Settings/SettingsView.swift#SettingsView": "30f9c9b2a4d70cd4",
-        "WindRun/Features/Settings/Setting.swift#Setting": "90fce91dedb3fdca",
+        "WindRun/Features/Settings/Setting.swift#Setting": "70d91ef16c6ed0e8",
         "WindRun/Features/Settings/FAQ/FAQSearch.swift#FAQSearch": "a81c34795f0f2c73"
       }
     },
@@ -571,14 +571,14 @@
     },
     "How do I change to dark mode?": {
       "code": {
-        "WindRun/Features/Settings/AppearanceSettingsView.swift#AppearanceSettingsView": "fc59f05ea1b3bcda",
+        "WindRun/Features/Settings/AppearanceSettingsView.swift#AppearanceSettingsView": "9c112763813aff39",
         "WindRun/UI/Appearance.swift": "afeb34681d7f01c3"
       }
     },
     "What does Color Blind do?": {
       "code": {
         "WindRun/Features/Run/RunChartColors.swift#RunChartColor": "8600758e80b0b040",
-        "WindRun/Features/Settings/AppearanceSettingsView.swift#AppearanceSettingsView": "fc59f05ea1b3bcda"
+        "WindRun/Features/Settings/AppearanceSettingsView.swift#AppearanceSettingsView": "9c112763813aff39"
       }
     },
     "What does Clear Cache do?": {

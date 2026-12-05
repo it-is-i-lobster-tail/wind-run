@@ -125,7 +125,7 @@ enum WorkoutSearchScoring {
         private var memo: [String: [String: Double]] = [:]
         private var places: [String: [String: Bool]] = [:]
         /// The workouts a "like this one" search compares against.
-        var records: [UUID: WorkoutSearchRecord] = [:]
+        var similarities: [UUID: [UUID: Double]] = [:]
 
         func closeness(_ wanted: String, to word: String) -> Double {
             if let known = memo[wanted]?[word] { return known }
@@ -228,13 +228,11 @@ enum WorkoutSearchScoring {
         case .calories(let op, let x, _):
             return amount(record.calories, op: op, target: x, fade: fade(for: filter), filter: filter)
         case .similar(let id, _):
-            guard let id, let target = matcher.records[id] else {
+            guard let id, let similarity = matcher.similarities[id]?[record.id] else {
                 return Part(score: 0, weight: 1.5, miss: WorkoutSearchMiss(filter: filter, kind: .missing))
             }
-            let similarity = WorkoutSearchSimilarity.score(record, like: target)
-            if similarity >= WorkoutSearchSimilarity.alike { return Part(score: 1, weight: 1.5) }
-            // Half as alike is a bare close match.
-            let share = max(0, (similarity - WorkoutSearchSimilarity.alike / 2) / (WorkoutSearchSimilarity.alike / 2))
+            if similarity > WorkoutSearchSimilarity.alike { return Part(score: 1, weight: 1.5) }
+            let share = similarity / WorkoutSearchSimilarity.alike
             return Part(score: nearMiss(share), weight: 1.5, miss: WorkoutSearchMiss(filter: filter, kind: .missing))
         case .date, .dayOfMonth, .timeOfDay, .weekday, .sport, .excludingSport, .excludingType, .unsupported:
             return Part(score: filter.matches(record) ? 1 : 0, weight: 1)
@@ -295,19 +293,15 @@ enum WorkoutSearchScoring {
 
     /// Scores the workouts that pass every hard part. Words that match no workout at all are returned
     /// separately: they count as a light miss and show as not understood.
-    static func score(_ intent: WorkoutSearchIntent, records: [WorkoutSearchRecord])
+    static func score(_ intent: WorkoutSearchIntent, records: [WorkoutSearchRecord], similarities: [UUID: [UUID: Double]] = [:])
         -> (matches: [WorkoutSearchMatch], notUnderstood: [String], meanings: [String: String]) {
         let hard = intent.filters.filter(isHard)
         let soft = intent.filters.filter { !isHard($0) }
         let matcher = Matcher()
-        // "Like this run" never lists the run itself.
-        var targets = Set<UUID>()
-        for case let .similar(id?, _) in soft {
-            targets.insert(id)
-            if let target = records.first(where: { $0.id == id }) { matcher.records[id] = target }
-        }
+        matcher.similarities = similarities
         let passing = records.filter { record in
-            !targets.contains(record.id) && hard.allSatisfy { $0.matches(record) } && sortable(record, intent)
+            similarities.values.allSatisfy { $0[record.id] != nil } &&
+            hard.allSatisfy { $0.matches(record) } && sortable(record, intent)
         }
         // A word counts only where some workout in the history has it. Otherwise it is noise the runner can see.
         var known: [String] = [], unknown: [String] = []

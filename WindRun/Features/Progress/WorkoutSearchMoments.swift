@@ -267,12 +267,12 @@ nonisolated enum WorkoutSearchSimilarity {
     private static let latitudeStep = 0.00135
 
     /// The squares a route went through, as sorted numbers.
-    static func cells(latitudes: [Double], longitudes: [Double]) -> [Int64] {
+    static func cells(latitudes: [Double], longitudes: [Double], band suppliedBand: Int64? = nil) -> [Int64] {
         guard latitudes.count == longitudes.count, !latitudes.isEmpty else { return [] }
         var cells = Set<Int64>()
         // One square width for every route in the same 5° band of latitude, so two runs on the same streets
         // always land in the same squares.
-        let band = Int64((abs(latitudes.first ?? 0) / 5).rounded(.down))
+        let band = suppliedBand ?? Int64((abs(latitudes.first ?? 0) / 5).rounded(.down))
         let middle = (Double(band) * 5 + 2.5) * .pi / 180
         let longitudeStep = latitudeStep / max(0.2, cos(middle))
         for (latitude, longitude) in zip(latitudes, longitudes) {
@@ -295,17 +295,30 @@ nonisolated enum WorkoutSearchSimilarity {
         return Double(shared) / Double(a.count + b.count - shared)
     }
 
-    /// At or over this, a workout is a best match for "like this one".
-    static let alike = 0.7
+    /// Inclusive lower bound for a visible route match.
+    static let minimumVisible = 0.15
+    /// A best match must exceed this score.
+    static let alike = 0.60
 }
 
 extension WorkoutSearchSimilarity {
-    /// How alike two workouts are, from 0 to 1: mostly the route, then the distance.
     static func score(_ record: WorkoutSearchRecord, like target: WorkoutSearchRecord) -> Double {
-        guard record.sport == target.sport, let cells = record.cells, let wanted = target.cells else { return 0 }
-        let route = overlap(cells, wanted)
-        guard route > 0, target.distance > 0, record.distance > 0 else { return 0 }
-        let ratio = min(record.distance, target.distance) / max(record.distance, target.distance)
-        return route * 0.7 + ratio * 0.3
+        guard record.sport == target.sport, let a = record.profile, let b = target.profile,
+              let cells = record.cells, let wanted = target.cells else { return 0 }
+        return score(a, cells: cells, distance: record.distance, like: b, cells: wanted, distance: target.distance)
+    }
+
+    static func score(_ a: WorkoutRouteProfile, cells: [Int64], distance: Double,
+                      like b: WorkoutRouteProfile, cells wanted: [Int64], distance otherDistance: Double) -> Double {
+        guard !cells.isEmpty, !wanted.isEmpty, min(distance, otherDistance) > 0 else { return 0 }
+        let start = a.start.meters(to: b.start)
+        let distances = [start, a.end.meters(to: b.end), a.center.meters(to: b.center), a.midway.meters(to: b.midway)]
+        let rms = sqrt(distances.reduce(0) { $0 + $1 * $1 } / 4)
+        // Half credit at one kilometer, with a smooth falloff beyond it.
+        func proximity(_ meters: Double) -> Double { 1 / (1 + meters / 1_000) }
+        let length = min(distance, otherDistance) / max(distance, otherDistance)
+        let shared = overlap(a.band > b.band ? a.lowerBandCells ?? cells : cells,
+                             b.band > a.band ? b.lowerBandCells ?? wanted : wanted)
+        return 0.60 * shared + 0.15 * proximity(start) + 0.15 * proximity(rms) + 0.10 * length
     }
 }
