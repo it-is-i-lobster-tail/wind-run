@@ -32,6 +32,7 @@ final class HistorySearchUITests: XCTestCase {
         app.buttons["Workout trends and comparisons"].tap()
         let repeats = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "4 × 400 m")).firstMatch
         XCTAssertTrue(repeats.waitForExistence(timeout: 15))
+        XCTAssertTrue(repeats.label.contains("3 sessions"), repeats.label)
         repeats.tap()
         let change = app.buttons["Change sessions"]
         XCTAssertTrue(change.waitForExistence(timeout: 15))
