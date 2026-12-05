@@ -154,6 +154,17 @@ nonisolated enum WorkoutSearchEfforts {
     /// leaving out pauses. A stretch never reads across a pause, and the run's own distance scales the track,
     /// so a 5 km run's best 5 km is its whole time.
     static func best(times: [TimeInterval], meters: [Double], stretches: [Int], totalMeters: Double) -> [Int: Double] {
+        bestWindows(times: times, meters: meters, stretches: stretches, totalMeters: totalMeters).mapValues(\.seconds)
+    }
+
+    struct Window {
+        let seconds: Double
+        let low: Int
+        let startFraction: Double
+        let high: Int
+    }
+
+    static func bestWindows(times: [TimeInterval], meters: [Double], stretches: [Int], totalMeters: Double) -> [Int: Window] {
         guard times.count == meters.count, meters.count == stretches.count, meters.count > 1,
               let last = meters.last, last > 0, totalMeters > 0 else { return [:] }
         let scale = totalMeters / last
@@ -165,11 +176,11 @@ nonisolated enum WorkoutSearchEfforts {
             if index - from > 1 { pieces.append(from..<index) }
             from = index
         }
-        var result: [Int: Double] = [:]
+        var result: [Int: Window] = [:]
         // At the distance or over it, never under: a 4.99 km run has no 5K. The hundredth of a meter only absorbs
         // rounding from scaling the track.
         for target in distances where target <= totalMeters + 0.01 {
-            var best = Double.infinity
+            var best: Window?
             for piece in pieces where distance[piece.upperBound - 1] - distance[piece.lowerBound] >= target - 0.01 {
                 var low = piece.lowerBound
                 for high in (piece.lowerBound + 1)..<piece.upperBound {
@@ -180,11 +191,14 @@ nonisolated enum WorkoutSearchEfforts {
                     let gap = distance[low + 1] - distance[low]
                     let share = gap > 0 ? min(1, over / gap) : 0
                     let startTime = times[low] + (times[low + 1] - times[low]) * share
-                    best = min(best, times[high] - startTime)
+                    let seconds = times[high] - startTime
+                    if seconds < (best?.seconds ?? .infinity) {
+                        best = Window(seconds: seconds, low: low, startFraction: share, high: high)
+                    }
                 }
             }
             // Faster than any runner means a GPS jump, not a best.
-            if best.isFinite, best > 0, target / best < 12.5 { result[key(target)] = best }
+            if let best, best.seconds.isFinite, best.seconds > 0, target / best.seconds < 12.5 { result[key(target)] = best }
         }
         return result
     }

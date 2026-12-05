@@ -13,6 +13,7 @@ struct WorkoutSearchFacts: Codable, Equatable {
     var terrain: Set<WorkoutSearchTerrain>
     /// Meters, from the same climb count the run detail shows. Nil when the run has no heights.
     var climb: Double?
+    var descent: Double?
     var heartRate: Double?
     var calories: Double?
     var place: WorkoutSearchPlace?
@@ -28,7 +29,7 @@ struct WorkoutSearchFacts: Codable, Equatable {
     var placeFromApple: Bool?
     /// The fastest time over each standard distance inside the run, in seconds, keyed by whole meters.
     var bestEfforts: [Int: Double]?
-    var adjustedEfforts: [Int: Double]?
+    var adjustedSegments: [Int: AdjustedRecordSegment]?
     var profile: WorkoutRouteProfile?
     /// The squares of about 150 m the route went through, for "like this run". Kept only in this file.
     var cells: [Int64]?
@@ -48,8 +49,9 @@ struct WorkoutSearchFacts: Codable, Equatable {
         similaritySport = run.sport.rawValue
         similarityDistance = run.distanceMeters
         terrain = route.terrain
+        descent = route.descent
         climb = route.climb
-        adjustedEfforts = route.adjustedEfforts
+        adjustedSegments = route.adjustedSegments
         bestEfforts = route.bestEfforts
         profile = route.profile
         cells = route.cells
@@ -64,10 +66,16 @@ struct WorkoutSearchFacts: Codable, Equatable {
         // "2" added best efforts and route squares, "3" stopped a best effort from reading short of its
         // distance. "4" adds kilometer blocks, border memberships and four route landmarks.
         // "5" indexes nearby sections across band boundaries.
-        ["6", run.statusValue.rawValue, String(run.distanceMetersValue),
+        ["7", run.statusValue.rawValue, String(run.distanceMetersValue),
          String(run.endDateValue?.timeIntervalSinceReferenceDate ?? 0), String(run.altitudeDataValue?.count ?? 0),
          String(run.activeCaloriesValue ?? -1), String(run.routePackedCountValue ?? -1)].joined(separator: "|")
     }
+}
+
+nonisolated struct AdjustedRecordSegment: Codable, Equatable {
+    let seconds: Double
+    let gain: Double
+    let loss: Double
 }
 
 /// What a route gives search: steep stretches, climb, best efforts and the squares it went through. Worked out
@@ -75,8 +83,9 @@ struct WorkoutSearchFacts: Codable, Equatable {
 nonisolated struct WorkoutSearchRouteFacts: Sendable {
     var terrain: Set<WorkoutSearchTerrain>
     var climb: Double?
+    var descent: Double?
     var bestEfforts: [Int: Double]
-    var adjustedEfforts: [Int: Double]
+    var adjustedSegments: [Int: AdjustedRecordSegment]
     var cells: [Int64]
     var profile: WorkoutRouteProfile?
 
@@ -112,12 +121,13 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
         let fixes = Run.activeRoute(readings, clock: input.clock, usesEstimator: input.usesEstimator, sport: input.sport)
         let barometer = input.barometer.flatMap { try? JSONDecoder().decode([AltitudeSample].self, from: $0) } ?? []
         let track = Run.altitudeTrack(for: fixes, barometer: barometer)
+        let elevation = track.map(Run.climbAndDrop)
         return WorkoutSearchRouteFacts(
             terrain: WorkoutSearchGrades.directions(fixes: fixes, barometer: barometer),
-            climb: track.map { Run.climbAndDrop($0).gain },
+            climb: elevation?.gain, descent: elevation?.loss,
             bestEfforts: WorkoutSearchEfforts.best(times: fixes.map(\.time), meters: fixes.map(\.meters),
                                                    stretches: fixes.map(\.stretch), totalMeters: input.meters),
-            adjustedEfforts: input.sport == .running ? adjustedTimes(fixes, track: track, totalMeters: input.meters) : [:],
+            adjustedSegments: input.sport == .running ? adjustedSegments(fixes, track: track, totalMeters: input.meters) : [:],
             cells: WorkoutSearchSimilarity.cells(latitudes: fixes.map(\.sample.latitudeValue),
                                                  longitudes: fixes.map(\.sample.longitudeValue)),
             profile: WorkoutRouteProfile(fixes: fixes.map {
@@ -127,7 +137,7 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
     }
     /// Integrate flat-equivalent time along the measured route, then find the best
     /// continuous window independently for each distance. Missing grades split a window.
-    static func adjustedTimes(_ fixes: [ActiveFix], track: AltitudeTrack?, totalMeters: Double) -> [Int: Double] {
+    static func adjustedSegments(_ fixes: [ActiveFix], track: AltitudeTrack?, totalMeters: Double) -> [Int: AdjustedRecordSegment] {
         guard let track, fixes.count > 1 else { return [:] }
         let grades = Run.grades(along: fixes, heights: Run.smoothedHeights(track, fixes: fixes))
         let observed = Set(track.points.filter { $0.altitude.isFinite }.map(\.index))
@@ -146,8 +156,20 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
             times.append(cumulative)
             stretches.append(stretch)
         }
-        return WorkoutSearchEfforts.best(times: times, meters: fixes.map(\.meters),
-                                         stretches: stretches, totalMeters: totalMeters)
+        let windows = WorkoutSearchEfforts.bestWindows(times: times, meters: fixes.map(\.meters),
+                                                       stretches: stretches, totalMeters: totalMeters)
+        let positions = Dictionary(uniqueKeysWithValues: track.points.indices.map { (track.points[$0].index, $0) })
+        return windows.compactMapValues { window in
+            guard let lo = positions[window.low], let hi = positions[window.high] else { return nil }
+            var points = Array(track.points[lo...hi])
+            let a = points[0], b = points[1]
+            let fraction = window.startFraction
+            points[0] = AltitudeTrack.Point(index: a.index, time: a.time + (b.time - a.time) * fraction,
+                meters: a.meters + (b.meters - a.meters) * fraction, stretch: a.stretch,
+                altitude: a.altitude + (b.altitude - a.altitude) * fraction)
+            let change = Run.climbAndDrop(AltitudeTrack(source: track.source, points: points))
+            return AdjustedRecordSegment(seconds: window.seconds, gain: change.gain, loss: change.loss)
+        }
     }
 
 }

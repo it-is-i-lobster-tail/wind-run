@@ -32,10 +32,10 @@ enum RunningRecordKind: Hashable {
         }
     }
 
-    func value(_ run: WorkoutSearchRecord, adjusted: [Int: Double]?) -> Double? {
+    func value(_ run: WorkoutSearchRecord, adjusted: [Int: AdjustedRecordSegment]?) -> Double? {
         switch self {
         case .time(let meters): WorkoutSearchPersonalBests.effort(run, key: WorkoutSearchEfforts.key(meters))
-        case .adjustedPace(let meters): adjusted?[WorkoutSearchEfforts.key(meters)].map { $0 * 1000 / meters }
+        case .adjustedPace(let meters): adjusted?[WorkoutSearchEfforts.key(meters)].map { $0.seconds * 1000 / meters }
         case .elevation: WorkoutSearchPersonalBests.value(.climb, of: run)
         case .distance: WorkoutSearchPersonalBests.value(.distance, of: run)
         case .duration: WorkoutSearchPersonalBests.value(.time, of: run)
@@ -68,6 +68,15 @@ struct RunningRecordAttempt: Identifiable {
     let value: Double
     var id: UUID { run.id }
 
+    let elevation: (gain: Double, loss: Double)?
+
+    @ViewBuilder func hills(unit: DistanceUnit) -> some View {
+        if let elevation {
+            Text("\(RunFormat.elevation(elevation.gain, unit: unit)) up · \(RunFormat.elevation(elevation.loss, unit: unit)) down")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
     var workout: String { run.title.isEmpty ? (run.isCoached ? "Coach run" : "Free run") : run.title }
     var date: String {
         run.date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: run.timeZone ?? .current))
@@ -78,14 +87,24 @@ struct RunningRecordRanking: Identifiable {
     let kind: RunningRecordKind
     let attempts: [RunningRecordAttempt]
     var id: RunningRecordKind { kind }
+    var closestOthers: ArraySlice<RunningRecordAttempt> { attempts.dropFirst().prefix(10) }
 
     init(kind: RunningRecordKind, records: [WorkoutSearchRecord], facts: [UUID: WorkoutSearchFacts]) {
         self.kind = kind
         attempts = records.compactMap { run -> RunningRecordAttempt? in
             guard run.sport == WorkoutSport.running.rawValue,
-                  let value = kind.value(run, adjusted: facts[run.id]?.adjustedEfforts),
+                  let value = kind.value(run, adjusted: facts[run.id]?.adjustedSegments),
                   value.isFinite, value > 0 else { return nil }
-            return RunningRecordAttempt(run: run, value: value)
+            let elevation: (gain: Double, loss: Double)?
+            switch kind {
+            case .adjustedPace(let meters):
+                elevation = facts[run.id]?.adjustedSegments?[WorkoutSearchEfforts.key(meters)].map { ($0.gain, $0.loss) }
+            case .elevation:
+                elevation = facts[run.id]?.descent.map { (value, $0) }
+            default:
+                elevation = nil
+            }
+            return RunningRecordAttempt(run: run, value: value, elevation: elevation)
         }.sorted {
             if $0.value != $1.value { return kind.lowerWins ? $0.value < $1.value : $0.value > $1.value }
             if $0.run.date != $1.run.date { return $0.run.date < $1.run.date }
@@ -140,6 +159,7 @@ struct RunningRecordsView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(ranking.kind.title).font(.headline)
                         Text(best.date).font(.caption).foregroundStyle(.secondary)
+                        best.hills(unit: unit)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 3) {
@@ -179,6 +199,7 @@ private struct RunningRecordDetail: View {
                             Text(ranking.kind.format(best.value, unit: unit)).font(.largeTitle.bold()).monospacedDigit()
                             Text(best.workout).font(.headline)
                             Text(best.date).font(.subheadline).foregroundStyle(.secondary)
+                            best.hills(unit: unit)
                         }.padding(.vertical, 5).frame(maxWidth: .infinity, alignment: .leading)
                     }.accessibilityHint("Opens the workout summary")
                 }
@@ -189,11 +210,12 @@ private struct RunningRecordDetail: View {
             }
             Section {
                 DisclosureGroup(isExpanded: $expanded) {
-                    ForEach(ranking.attempts.dropFirst()) { attempt in
+                    ForEach(ranking.closestOthers) { attempt in
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(attempt.workout).font(.headline)
                                 Text(attempt.date).font(.caption).foregroundStyle(.secondary)
+                                attempt.hills(unit: unit)
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 3) {
@@ -204,8 +226,8 @@ private struct RunningRecordDetail: View {
                         }.accessibilityElement(children: .combine)
                     }
                 } label: {
-                    Text("\(ranking.kind.attemptTitle) (\(ranking.attempts.count - 1))")
-                }.disabled(ranking.attempts.count < 2)
+                    Text("\(ranking.kind.attemptTitle) (\(ranking.closestOthers.count))")
+                }.disabled(ranking.closestOthers.isEmpty)
             } footer: {
                 if case .adjustedPace = ranking.kind {
                     Text("Elevation-adjusted pace estimates the pace of the same effort on flat ground.")

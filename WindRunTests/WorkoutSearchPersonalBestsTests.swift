@@ -59,6 +59,16 @@ struct WorkoutSearchPersonalBestsTests {
         #expect(!ranked.isNew(at: day(2026, 12, 1)))
     }
 
+    @Test func closestAttemptsExcludeWinnerAndStopAtTen() {
+        for count in [0, 1, 3, 11, 15] {
+            let records = (0..<count).map { i in
+                run(day(2026, 11, i + 1), km: 5, minutes: Double(20 + i))
+            }
+            let ranking = RunningRecordRanking(kind: .time(5000), records: records.reversed(), facts: [:])
+            #expect(ranking.closestOthers.map(\.id) == Array(records.dropFirst().prefix(10)).map(\.id))
+        }
+    }
+
     @Test func barePRWordsListTheBestsOfTheSearchedDates() {
         let h = history
         let all = [h.allTime5K, h.year5K, h.long, h.half, h.easy]
