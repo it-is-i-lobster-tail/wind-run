@@ -50,6 +50,22 @@ enum ProgressDemo {
             makeRun(context, daysAgo: [2, 7, 11, 14, 20, 27, 31, 36][index], variant: index + 9,
                     legs: [Leg(seconds: distance * (0.33 + 0.01 * Double(index % 4)), meters: distance)])
         }
+        if ProcessInfo.processInfo.arguments.contains("-recordsDemo") {
+            let courses: [(name: String, days: Int, meters: Double, seconds: Double, grade: Double)] = [
+                ("Coastal half", 64, 21_100, 7300, -0.001),
+                ("Oak ridge long run", 42, 15_200, 5170, 0.006),
+                ("Creekside 10K", 18, 10_000, 3075, -0.003),
+                ("Park tempo", 12, 6200, 1820, 0.001),
+                ("Riverfront 5K", 8, 5000, 1428, -0.004),
+                ("Summit progression", 4, 7500, 2310, 0.036),
+                ("Track strides", 2, 1600, 415, 0)
+            ]
+            for (i, course) in courses.enumerated() {
+                let plan = WorkoutDraft(name: course.name, main: .distance(meters: course.meters)).save(replacing: nil, in: context)
+                makeRun(context, daysAgo: course.days, variant: i + 24,
+                        legs: [Leg(seconds: course.seconds, meters: course.meters)], plan: plan, grade: course.grade)
+            }
+        }
         context.saveQuietly()
     }
 
@@ -60,7 +76,8 @@ enum ProgressDemo {
     }
 
     private static func makeRun(_ context: ModelContext, daysAgo: Int, variant: Int, legs: [Leg],
-                                plan: IntervalPlan? = nil, goal: RunGoal? = nil, runID: UUID? = nil) {
+                                plan: IntervalPlan? = nil, goal: RunGoal? = nil, runID: UUID? = nil,
+                                grade: Double = 0) {
         let calendar = Calendar.current
         let day = calendar.date(byAdding: .day, value: -daysAgo, to: calendar.startOfDay(for: .now))!
         let start = day.addingTimeInterval(Double(7 + variant % 4) * 3600 + 900)
@@ -102,7 +119,7 @@ enum ProgressDemo {
                 let loopLongitude = drawnRadius / (111_195 * cos(spot.0 * .pi / 180))
                 fixes.append(RouteSample(timestamp: date, latitude: spot.0 + loopLatitude * sin(theta),
                                          longitude: spot.1 + loopLongitude * (cos(theta) - 1),
-                                         altitude: 35 + 7 * sin(theta + phase / 5) + 2 * sin(3 * theta),
+                                         altitude: 35 + grade * meters + 7 * sin(theta + phase / 5) + 2 * sin(3 * theta),
                                          horizontalAccuracy: 3, verticalAccuracy: 2, speed: speed))
                 let target = (leg.work ? 168.0 : 120 + speed * 9) + 4 * sin(theta + phase)
                 pulse += (target - pulse) * 0.22
