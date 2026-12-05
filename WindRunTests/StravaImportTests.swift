@@ -59,6 +59,29 @@ struct StravaImportTests {
         #expect(StravaImportReview(activities: [first], skipped: 0, saved: [native]).selected == [first.id])
     }
 
+    @Test func healthSupplementFillsOnlyMissingStreamsAndPersistsForComparison() throws {
+        let day = Date(timeIntervalSince1970: 1_720_200_000)
+        var extra = StravaHealthSupplement()
+        extra.samples.append(date: day, latitude: 42, longitude: -71, altitude: 10, bpm: 140)
+        extra.samples.append(date: day.addingTimeInterval(15), latitude: 42.001, longitude: -71, altitude: 12, bpm: 146)
+        var original = StravaRecording()
+        original.append(date: day, latitude: 40, longitude: -72, altitude: 0, bpm: nil)
+        let mixed = extra.filling(original)
+        #expect(mixed.route.count == 1 && mixed.route.first?.latitudeValue == 40)
+        #expect(mixed.heart.map(\.bpm) == [140, 146])
+        original.heart = [(day, 150)]
+        #expect(extra.filling(original).heart.map(\.bpm) == [150])
+
+        let csv = "Activity ID,Activity Date,Activity Name,Activity Type,Elapsed Time,Distance\n7,2024-07-05T22:40:00Z,Run,Run,1200,4"
+        let activity = try #require(StravaExport.parse(Data(csv.utf8)).0.first)
+        let review = StravaImportReview(activities: [activity], skipped: 0, saved: [])
+        let store = WindRunSchema.makeContainer(inMemory: true)
+        #expect(try review.rows[0].save(recording: extra.filling(StravaRecording()), in: store.mainContext) == .inserted)
+        let saved = try #require(ModelContext(store).fetch(FetchDescriptor<Run>()).first)
+        #expect(saved.heartRateSamples.count == 2)
+        #expect(!ComparisonSeries(saved).coordinates.isEmpty)
+    }
+
     @Test func healthReviewUsesTheActivityWindowAcrossMidnight() throws {
         let start = try Date.ISO8601FormatStyle().parse("2024-07-05T23:58:00Z")
         let activity = DateInterval(start: start, duration: 1800)
