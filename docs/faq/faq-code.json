@@ -77,7 +77,7 @@
     },
     "How do I delete a run?": {
       "code": {
-        "WindRun/Features/Run/RunDeletion.swift#RunDeletion": "94018702f21470d9",
+        "WindRun/Features/Run/RunDeletion.swift#RunDeletion": "ccf159892e18173b",
         "WindRun/Features/Run/RunDetailView.swift#RunDetailView.scrollingDetails": "c2b812a57dc55659"
       }
     },
