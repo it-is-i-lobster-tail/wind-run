@@ -37,6 +37,10 @@ struct RunDeletion {
         // Its route, pauses and heart rate go with it.
         let runID = run.runID
         RunDerivedCache.shared.remove(runID: runID)
+        // A run recorded before routes were packed keeps every GPS fix as its own row, thousands for a long
+        // run. Letting SwiftData cascade them one by one froze the iPhone for many seconds, so they go in one
+        // store-level delete first. The packed route on the run itself goes with the run.
+        Self.deleteRouteRows(of: run, in: context)
         context.delete(run)
         context.saveQuietly()
         // Search keeps the start's town for each workout, so it goes too.
@@ -51,5 +55,18 @@ struct RunDeletion {
         let state = coach.refresh(plan, now: now)
         Trace.log(.coach, "Re-planned after a run was deleted", ["planned": state != nil])
         return state
+    }
+
+    /// Deletes the run's stored GPS fix rows in one go, and unlinks them so the run's cascade has nothing
+    /// left to walk.
+    static func deleteRouteRows(of run: Run, in context: ModelContext) {
+        guard run.routeSamplesValue?.isEmpty == false else { return }
+        let id = run.persistentModelID
+        do {
+            try context.delete(model: RouteSample.self, where: #Predicate { $0.runValue?.persistentModelID == id })
+        } catch {
+            // The cascade still deletes them, only more slowly.
+            Trace.log(.error, "Route rows not deleted in one go", ["error": String(describing: type(of: error))])
+        }
     }
 }

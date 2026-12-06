@@ -71,4 +71,23 @@ struct RunDeletionTests {
         #expect(try context.fetch(FetchDescriptor<HeartRateSample>()).isEmpty)
         #expect(try context.fetch(FetchDescriptor<RunPause>()).isEmpty)
     }
+
+    @Test func aLongRouteGoesQuicklyAndLeavesOtherRunsAlone() throws {
+        let other = finishedRun()
+        let run = Run(kind: .intervals, startDate: start.addingTimeInterval(3600))
+        context.insert(run)
+        run.routeSamplesValue = (0..<8000).map {
+            RouteSample(timestamp: run.startDate.addingTimeInterval(Double($0)), latitude: 0, longitude: Double($0) * 1e-5)
+        }
+        run.finish(at: run.startDate.addingTimeInterval(8000))
+        context.saveQuietly()
+        #expect(try context.fetchCount(FetchDescriptor<RouteSample>()) == 8001)
+
+        let began = Date.now
+        RunDeletion(context: context, coachIsOn: false).delete(run, fromHealth: false)
+
+        #expect(Date.now.timeIntervalSince(began) < 2)
+        #expect(try context.fetch(FetchDescriptor<Run>()).map(\.runID) == [other.runID])
+        #expect(try context.fetchCount(FetchDescriptor<RouteSample>()) == 1)
+    }
 }
