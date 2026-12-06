@@ -170,5 +170,14 @@ struct ProgressComparisonTests {
             }
         }
     }
+
+    @Test func longChartLinesAreThinnedButKeepTheirEndsAndBreaks() {
+        let points = (0..<5000).map { ComparisonPoint(id: $0, time: Double($0), meters: Double($0), value: 140, segment: $0 < 2500 ? 0 : 1) }
+        let thinned = ComparisonSeries.thinned(points)
+        #expect(thinned.count <= ComparisonSeries.maximumChartPoints + 4)
+        #expect(thinned.first?.id == 0 && thinned.last?.id == 4999)
+        #expect(thinned.contains { $0.id == 2499 } && thinned.contains { $0.id == 2500 })
+        #expect(ComparisonSeries.thinned(Array(points.prefix(300))).count == 300)
+    }
 }
 #endif
