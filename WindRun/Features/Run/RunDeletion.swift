@@ -30,19 +30,17 @@ struct RunDeletion {
             "coachSession": run.coachWorkoutValue != nil,
             "coachOn": coachIsOn,
         ])
-        // A coach session or interval plan it followed stays. Unlink them first: they can keep listing
-        // the deleted run, and reading it through them (the coach checks whether a session is done) crashes.
-        run.coachWorkoutValue = nil
-        run.intervalPlanValue = nil
         // Its route, pauses and heart rate go with it.
         let runID = run.runID
         RunDerivedCache.shared.remove(runID: runID)
-        // A run recorded before routes were packed keeps every GPS fix as its own row, thousands for a long
-        // run. Letting SwiftData cascade them one by one froze the iPhone for many seconds, so they go in one
-        // store-level delete first. The packed route on the run itself goes with the run.
-        Self.deleteRouteRows(of: run, in: context)
-        context.delete(run)
-        context.saveQuietly()
+        if !Self.deleteInOneGo(run, in: context) {
+            // A coach session or interval plan it followed stays. Unlink them first: they can keep listing
+            // the deleted run, and reading it through them (the coach checks whether a session is done) crashes.
+            run.coachWorkoutValue = nil
+            run.intervalPlanValue = nil
+            context.delete(run)
+            context.saveQuietly()
+        }
         // Search keeps the start's town for each workout, so it goes too.
         WorkoutSearchIndex.shared.forget(runID)
 
@@ -57,16 +55,36 @@ struct RunDeletion {
         return state
     }
 
-    /// Deletes the run's stored GPS fix rows in one go, and unlinks them so the run's cascade has nothing
-    /// left to walk.
-    static func deleteRouteRows(of run: Run, in context: ModelContext) {
-        guard run.routeSamplesValue?.isEmpty == false else { return }
+    /// Deletes the run and what was recorded with it in a context of its own, which never loaded the run's
+    /// rows, so the store removes them in one go. A run recorded before routes were packed keeps every GPS
+    /// fix as its own row, thousands for a long run, and on the run's own context SwiftData walked each one
+    /// on save (seconds for a long run, after the rows were bulk deleted there too), freezing the iPhone
+    /// until iOS killed the app. The run's own context isn't touched, so the rows it may have loaded, as an
+    /// open run page does, are never read again. Returns false when it didn't work and the slow way is needed.
+    static func deleteInOneGo(_ run: Run, in context: ModelContext) -> Bool {
+        // The other context reads the store, so anything not yet saved here has to be in it first.
+        context.saveQuietly()
         let id = run.persistentModelID
+        let other = ModelContext(context.container)
+        other.autosaveEnabled = false
         do {
-            try context.delete(model: RouteSample.self, where: #Predicate { $0.runValue?.persistentModelID == id })
+            try other.delete(model: RouteSample.self, where: #Predicate { $0.runValue?.persistentModelID == id })
+            try other.delete(model: HeartRateSample.self, where: #Predicate { $0.runValue?.persistentModelID == id })
+            try other.delete(model: RunPause.self, where: #Predicate { $0.runValue?.persistentModelID == id })
+            try other.save()
+            guard let doomed = other.model(for: id) as? Run else { return false }
+            // A coach session or interval plan it followed stays. Unlink them first: they can keep listing
+            // the deleted run, and reading it through them (the coach checks whether a session is done) crashes.
+            doomed.coachWorkoutValue = nil
+            doomed.intervalPlanValue = nil
+            other.delete(doomed)
+            try other.save()
+            return true
         } catch {
-            // The cascade still deletes them, only more slowly.
-            Trace.log(.error, "Route rows not deleted in one go", ["error": String(describing: type(of: error))])
+            other.rollback()
+            // The run's own context still deletes it, only more slowly.
+            Trace.log(.error, "Run not deleted in one go", ["error": String(describing: type(of: error))])
+            return false
         }
     }
 }
