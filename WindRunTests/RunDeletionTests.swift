@@ -71,4 +71,53 @@ struct RunDeletionTests {
         #expect(try context.fetch(FetchDescriptor<HeartRateSample>()).isEmpty)
         #expect(try context.fetch(FetchDescriptor<RunPause>()).isEmpty)
     }
+
+    /// A run recorded before routes were packed, with a row for each of its 8,000 GPS fixes, saved from a
+    /// context of its own so the test's context hasn't loaded anything of it.
+    private func longRouteRun() throws -> PersistentIdentifier {
+        let writer = ModelContext(container)
+        let run = Run(kind: .intervals, startDate: start.addingTimeInterval(3600))
+        writer.insert(run)
+        run.routeSamplesValue = (0..<8000).map {
+            RouteSample(timestamp: run.startDate.addingTimeInterval(Double($0)), latitude: 0, longitude: Double($0) * 1e-5)
+        }
+        run.finish(at: run.startDate.addingTimeInterval(8000))
+        try writer.save()
+        return run.persistentModelID
+    }
+
+    private func deletesQuicklyAndLeavesOtherRunsAlone(loadingTheRoute: Bool) throws {
+        let other = finishedRun()
+        let plan = IntervalPlan(name: "Hills")
+        context.insert(plan)
+        context.saveQuietly()
+        let run = try #require(context.model(for: try longRouteRun()) as? Run)
+        run.intervalPlanValue = plan
+        context.saveQuietly()
+        if loadingTheRoute {
+            // As an open run page might: every fix row is in this context too.
+            #expect(run.routeSamplesValue?.count == 8000)
+        }
+        #expect(try context.fetchCount(FetchDescriptor<RouteSample>()) == 8001)
+
+        let began = Date.now
+        RunDeletion(context: context, coachIsOn: false).delete(run, fromHealth: false)
+        context.saveQuietly()
+
+        #expect(Date.now.timeIntervalSince(began) < 2)
+        #expect(try context.fetch(FetchDescriptor<Run>()).map(\.runID) == [other.runID])
+        #expect(try context.fetchCount(FetchDescriptor<RouteSample>()) == 1)
+        #expect(try context.fetchCount(FetchDescriptor<HeartRateSample>()) == 1)
+        #expect(try context.fetchCount(FetchDescriptor<RunPause>()) == 1)
+        #expect(try context.fetchCount(FetchDescriptor<IntervalPlan>()) == 1)
+        #expect(other.routeReadings.count == 1)
+    }
+
+    @Test func aLongRouteGoesQuicklyAndLeavesOtherRunsAlone() throws {
+        try deletesQuicklyAndLeavesOtherRunsAlone(loadingTheRoute: false)
+    }
+
+    @Test func aLongRouteAlreadyReadGoesQuicklyToo() throws {
+        try deletesQuicklyAndLeavesOtherRunsAlone(loadingTheRoute: true)
+    }
 }
