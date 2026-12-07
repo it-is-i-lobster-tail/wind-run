@@ -17,6 +17,7 @@ nonisolated enum SensorKind: String, Codable, CaseIterable, Sendable {
     case barometer
     case watchApp
     case appleDistance
+    case battery
 }
 
 /// How one check came out. Problems stop a run from recording something; warnings mean it records less

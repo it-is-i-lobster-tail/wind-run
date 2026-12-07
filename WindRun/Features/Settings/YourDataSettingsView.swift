@@ -56,6 +56,22 @@ struct YourDataSettingsView: View {
             // Its own card, so the iCloud note above stays with iCloud Sync.
             Section {
                 ExportRunsRow()
+                NavigationLink {
+                    ImportDataView()
+                } label: {
+                    SettingsRowLabel(title: LocalizedStringKey(Setting.importStrava.title),
+                                     detail: LocalizedStringKey(Setting.importStrava.detail)) {
+                        Image(systemName: Setting.importStrava.systemImage)
+                    }
+                }
+                NavigationLink {
+                    ImportedWorkoutsView()
+                } label: {
+                    SettingsRowLabel(title: LocalizedStringKey(Setting.importedWorkouts.title),
+                                     detail: LocalizedStringKey(Setting.importedWorkouts.detail)) {
+                        Image(systemName: Setting.importedWorkouts.systemImage)
+                    }
+                }
             }
 
             Section {

@@ -53,30 +53,15 @@ struct BuildSetupView: View {
             .guardsUnsavedChanges(model.hasChanges, asking: $confirmsDiscard, screen: "Coach setup") { dismiss() }
             // A glass bar: the form scrolls under it.
             .safeAreaBar(edge: .bottom) {
-                VStack(spacing: 6) {
-                    if let problem = model.startProblem {
-                        Text(problem)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    Button {
-                        Trace.tap("Coach setup", "Start my plan", ["event": model.event.rawValue, "runDays": model.settings.runDays.count])
-                        // Speed work is the Speed coach's job now (the owner, 2026-11-30), so a distance plan has none.
-                        var settings = model.settings
-                        settings.targetPace = nil
-                        settings.speedWork = nil
-                        onStart(settings, model.answers)
-                        dismiss()
-                    } label: {
-                        Text("Start my plan").frame(maxWidth: .infinity)
-                    }
-                    .prominentAccentButton()
-                    .font(.headline)
-                    .controlSize(.extraLarge)
-                    .disabled(!model.canStart)
+                StartPlanBar(problem: model.startProblem, canStart: model.canStart) {
+                    Trace.tap("Coach setup", "Start my plan", ["event": model.event.rawValue, "runDays": model.settings.runDays.count])
+                    // Speed work is the Speed coach's job now (the owner, 2026-11-30), so a distance plan has none.
+                    var settings = model.settings
+                    settings.targetPace = nil
+                    settings.speedWork = nil
+                    onStart(settings, model.answers)
+                    dismiss()
                 }
-                .padding()
             }
             .task {
                 model.fill(recent: await RecentRunsReader.recentRuns(in: modelContext))

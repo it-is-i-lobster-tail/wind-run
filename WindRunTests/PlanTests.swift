@@ -22,7 +22,6 @@ struct IntervalPlanTests {
         #expect(timeline.last?.kind == .cooldown)
         #expect(timeline.filter { $0.kind == .work }.count == 5)
         #expect(timeline[3] == PlannedIntervalStep(kind: .work, goal: .time(180), repetition: 2, repeatCount: 5))
-        #expect(plan.timedDuration == 45 * 60)
     }
 
     @Test func goalRoundTripsThroughStorage() {
@@ -41,12 +40,6 @@ struct IntervalPlanTests {
 @MainActor
 struct CoachPlanTests {
     private let start = Date(timeIntervalSinceReferenceDate: 0)
-
-    @Test func eventPlanCountsWeeksToRaceDay() {
-        let plan = CoachPlan(flavor: "event", startDate: start, eventDate: start.addingTimeInterval(84 * 86_400), goalDistanceMeters: 21_097.5)
-        #expect(plan.weeksUntilEvent == 12)
-        #expect(CoachPlan(flavor: "buildDistance", startDate: start).weeksUntilEvent == nil)
-    }
 
     @Test func workoutsLandOnTheirDay() {
         let container = WindRunSchema.makeContainer(inMemory: true)

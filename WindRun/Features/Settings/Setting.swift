@@ -12,7 +12,7 @@ enum Setting: String, CaseIterable {
     case units, bodyWeight, appleIntelligenceSearch, voiceCallouts, buzzOn, buzzPattern
     case saveToHealth, heartRate, steps, autoPause, sensorCheck
     case appearance, colorBlind
-    case iCloudSync, exportRuns, startingPoint, weather, clearCache
+    case iCloudSync, exportRuns, importStrava, importedWorkouts, startingPoint, weather, clearCache
     case privacyPolicy, termsAndConditions, offlineMapData
     case traceLogging, searchFeedback
 
@@ -45,10 +45,14 @@ enum Setting: String, CaseIterable {
         case .appearance:
             ("Appearance", "System follows your iPhone's Light or Dark setting. Apple Watch is always dark.", "circle.lefthalf.filled", .appearance)
         case .colorBlind:
-            ("Color Blind", "Draws the run charts in colors that stay distinct with color blindness.", "eye", .appearance)
+            ("Color Blind", "Uses color-blind-friendly colors for run charts and comparison maps.", "eye", .appearance)
 
         case .iCloudSync:
             ("iCloud Sync", "Keeps your runs, routes, plans and settings in your private iCloud, so a new iPhone picks up right where you left off. Turning it off asks whether to delete that copy.", "icloud", .yourData)
+        case .importStrava:
+            ("Import Data", "Bring in your workout history from another app.", "square.and.arrow.down", .yourData)
+        case .importedWorkouts:
+            ("View Imported Data", "Find workouts you’ve brought in from Strava.", "tray", .yourData)
         case .exportRuns:
             ("Export Runs", "Saves your runs to Files as CSV, without locations or personal details, for looking at in a spreadsheet.", "square.and.arrow.up", .yourData)
         case .startingPoint:
@@ -96,6 +100,8 @@ enum Setting: String, CaseIterable {
         case .appearance: "dark light mode theme"
         case .colorBlind: "colour colorblind colourblind charts accessibility"
         case .iCloudSync: "backup cloud"
+        case .importStrava: "strava zip csv garmin import activities duplicates"
+        case .importedWorkouts: "strava imported history search"
         case .exportRuns: "csv spreadsheet download history workout"
         case .startingPoint: "home privacy pins hide start finish"
         case .weather: "weatherkit temperature rain"

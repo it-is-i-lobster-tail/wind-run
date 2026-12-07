@@ -9,7 +9,7 @@ struct HistorySearchView: View {
     private let index = WorkoutSearchIndex.shared
 
     var body: some View {
-        let runs = history.filter { $0.status == .complete }
+        let runs = Run.completedSessions(in: history)
         // Keep SwiftData projection outside the view that observes each keystroke.
         HistorySearchContent(records: runs.map { WorkoutSearchRecord(run: $0, facts: index.facts[$0.runID]) },
                              byID: Dictionary(runs.map { ($0.runID, $0) }, uniquingKeysWith: { first, _ in first }),
@@ -33,14 +33,15 @@ private struct HistorySearchContent: View {
     @State private var pickingWorkout = false
     @State private var saveFailed = false
     @State private var editedFilters = false
+    @State private var selectedRun: Run?
     @State private var showsAllRanked = false
     @FocusState private var searchFocused: Bool
     /// "Fastest" or "longest" ranks every workout, so the top few come first.
     private static let rankedPreview = 5
 
     var body: some View {
-        let result = WorkoutSearchEngine.search(search.intent, in: records)
-        NavigationStack {
+        let result = WorkoutSearchEngine.search(search.intent, in: records, blockIndex: index.blockIndex)
+        Group {
             List {
                 if search.query.isEmpty {
                     suggestionChips
@@ -58,6 +59,11 @@ private struct HistorySearchContent: View {
                     Section {
                         NavigationLink { ProgressHomeView() } label: {
                             Label { Text("Workout trends and comparisons") } icon: { iconTile("chart.bar.xaxis") }
+                        }
+                        NavigationLink {
+                            RunningRecordsView(records: records, runs: byID, index: index)
+                        } label: {
+                            Label { Text("Personal records") } icon: { iconTile("trophy.fill") }
                         }
                         if feedbackEnabled {
                             NavigationLink { SearchFeedbackComparison(records: records) } label: {
@@ -143,6 +149,9 @@ private struct HistorySearchContent: View {
                     }
                 }
             }
+            .navigationDestination(item: $selectedRun) { run in
+                RunDetailView(run: run).onAppear { remember(search.query) }
+            }
             .sheet(isPresented: $pickingWorkout) {
                 NavigationStack {
                     List(records, id: \.id) { row in
@@ -165,13 +174,14 @@ private struct HistorySearchContent: View {
                 search.places = WorkoutSearchPlaceNames.known(in: records)
                 if let initial, search.query.isEmpty { search.seed(initial) }
             }
-            // Opening search puts the cursor in the box, as Apple Maps does. A search the screen starts with,
-            // such as workouts like one run, shows its results instead.
+            #if DEBUG
             .task {
-                guard initial == nil, search.query.isEmpty else { return }
+                guard ProgressDemo.testsSearch, initial == nil, search.query.isEmpty else { return }
                 try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
                 searchFocused = true
             }
+            #endif
             .onChange(of: WorkoutSearchPlaceNames.known(in: records)) { _, places in search.places = places }
             .onChange(of: search.query) {
                 feedbackID = UUID()
@@ -389,7 +399,7 @@ private struct HistorySearchContent: View {
                 return "Not in \(name)"
             case .terrain(let terrain):
                 return terrain == .flat ? "Has steep stretches" : "No \(terrain.label.components(separatedBy: " · ")[0].lowercased())"
-            case .similar: return "Partly the same way"
+            case .similar: return "Nearby route"
             case .sky(let sky, _):
                 guard let weather = run.weather else { return "No weather saved" }
                 return sky == .any ? nil : "\(weather.condition), not \(sky.label.lowercased())"
@@ -409,37 +419,6 @@ private struct HistorySearchContent: View {
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
-
-    /// One starred line per group of bests: "PR · 5K 23:30 · Furthest 21.1 km" for all-time bests (or bests set
-    /// at the time, for a "new PR" search), and an outlined star with "Best this year · …" for bests of only the
-    /// workouts searched.
-    private func markLines(_ marks: [WorkoutSearchPersonalBests.Mark], applied: WorkoutSearchIntent) -> [(text: String, filled: Bool)] {
-        guard !marks.isEmpty else { return [] }
-        if applied.sort == .recordsSet {
-            return [("PR set · " + marks.map(markText).joined(separator: " · "), true)]
-        }
-        var lines: [(String, Bool)] = []
-        let allTime = marks.filter(\.allTime), period = marks.filter { !$0.allTime }
-        if !allTime.isEmpty { lines.append(("PR · " + allTime.map(markText).joined(separator: " · "), true)) }
-        if !period.isEmpty {
-            let span = applied.filters.lazy.compactMap { filter -> String? in
-                if case .date(_, let label) = filter { return label } else { return nil }
-            }.first
-            lines.append(((span.map { "Best \($0)" } ?? "Best of these") + " · " + period.map(markText).joined(separator: " · "), false))
-        }
-        return lines
-    }
-
-    private func markText(_ mark: WorkoutSearchPersonalBests.Mark) -> String {
-        switch mark.kind {
-        case .effort(let key): "\(WorkoutSearchEfforts.name(Double(key))) \(RunFormat.duration(mark.value))"
-        case .distance: "Furthest \(RunFormat.distance(mark.value, unit: unit))"
-        case .time: "Longest time \(RunFormat.duration(mark.value))"
-        case .pace: "Fastest pace \(RunFormat.pace(mark.value, unit: unit))"
-        case .climb: "Most climb \(RunFormat.elevation(mark.value, unit: unit))"
-        }
-    }
-
 
     // MARK: - Apple Maps style pieces
 
@@ -595,41 +574,158 @@ private struct HistorySearchContent: View {
 
     private func resultRow(_ run: Run, misses: [WorkoutSearchMiss] = [], marks: [WorkoutSearchPersonalBests.Mark] = [],
                            applied: WorkoutSearchIntent) -> some View {
-        NavigationLink { RunDetailView(run: run).onAppear { remember(search.query) } } label: {
-            HStack(alignment: .top, spacing: 12) {
-                workoutTile(run)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(run.intervalPlan?.name ?? run.coachWorkout?.title ?? ProgressGroup(run)?.type.name(for: run.sport) ?? run.sport.name)
-                        .font(.headline)
-                    Text("\(RunFormat.distance(run.distanceMeters, unit: unit)) · \(RunFormat.duration(run.activeDuration())) · \(RunFormat.pace(run.pace(), unit: unit))")
-                        .font(.subheadline.monospacedDigit())
-                    Text([RunFormat.startDateAndTime(run.startDate, in: run.recordedTimeZone), index.city(for: run.runID)]
-                        .compactMap { $0 }.joined(separator: " · "))
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    ForEach(markLines(marks, applied: applied), id: \.text) { line in
-                        Label(line.text, systemImage: line.filled ? "star.fill" : "star")
-                            .font(.subheadline)
-                            .foregroundStyle(.tint)
-                            .accessibilityLabel((line.filled ? "Personal best. " : "") + line.text)
-                            .accessibilityIdentifier("personalBest")
+        VStack(alignment: .leading, spacing: 0) {
+            Button { selectedRun = run } label: {
+                HStack(alignment: .top, spacing: 12) {
+                    workoutTile(run)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(run.intervalPlan?.name ?? run.coachWorkout?.title ?? ProgressGroup(run)?.type.name(for: run.sport) ?? run.sport.name)
+                            .font(.headline)
+                        Text("\(RunFormat.distance(run.distanceMeters, unit: unit)) · \(RunFormat.duration(run.activeDuration())) · \(RunFormat.pace(run.pace(), unit: unit))")
+                            .font(.subheadline.monospacedDigit())
+                        Text([RunFormat.startDateAndTime(run.startDate, in: run.recordedTimeZone), index.city(for: run.runID)]
+                            .compactMap { $0 }.joined(separator: " · "))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        if let effort = effortEvidence(run, marks: marks) {
+                            Text(effort).font(.subheadline)
+                        }
+                        if let weather = weatherEvidence(run) {
+                            Text(weather).font(.subheadline)
+                        }
+                        if let shortfall = shortfall(misses, run: run) {
+                            Text(shortfall).font(.subheadline).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("closeMatchShortfall")
+                        }
+                        if let excerpt = noteEvidence(run.notesValue) {
+                            Text(excerpt).lineLimit(2).font(.caption)
+                        }
                     }
-                    if let effort = effortEvidence(run, marks: marks) {
-                        Text(effort).font(.subheadline)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("workoutSearchResult")
+            if !marks.isEmpty {
+                HistoryRecordSummary(marks: marks, applied: applied, unit: unit,
+                                     date: run.startDate, timeZone: run.recordedTimeZone)
+                    .padding(.leading, 64)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+private struct HistoryRecordSummary: View {
+    typealias Mark = WorkoutSearchPersonalBests.Mark
+    let marks: [Mark]
+    let applied: WorkoutSearchIntent
+    let unit: DistanceUnit
+    let date: Date
+    let timeZone: TimeZone?
+    @State private var expanded = false
+
+    private var featured: Mark? {
+        if applied.sort == .bestEffort, let meters = applied.effortMeters,
+           let match = marks.first(where: { $0.kind == .effort(WorkoutSearchEfforts.key(meters)) }) {
+            return match
+        }
+        return marks.filter { isEffort($0) }.max { $0.kind < $1.kind } ?? marks.first
+    }
+
+    private func isEffort(_ mark: Mark) -> Bool {
+        if case .effort = mark.kind { return true }
+        return false
+    }
+
+    private func scope(_ mark: Mark) -> String {
+        if applied.sort == .recordsSet { return "PR set" }
+        if mark.allTime { return "PR" }
+        for case .date(_, let label) in applied.filters { return "Best \(label)" }
+        return "Best of these"
+    }
+
+    private func fields(_ mark: Mark) -> (name: String, value: String) {
+        switch mark.kind {
+        case .effort(let key): (WorkoutSearchEfforts.name(Double(key)), RunFormat.duration(mark.value))
+        case .distance: ("Furthest", RunFormat.distance(mark.value, unit: unit))
+        case .time: ("Longest time", RunFormat.duration(mark.value))
+        case .pace: ("Fastest pace", RunFormat.pace(mark.value, unit: unit))
+        case .climb: ("Most climb", RunFormat.elevation(mark.value, unit: unit))
+        }
+    }
+
+    var body: some View {
+        if let featured {
+            let fields = fields(featured)
+            let title = "\(fields.name) \(scope(featured)) · \(fields.value)"
+            let star = Image(systemName: featured.allTime || applied.sort == .recordsSet ? "star.fill" : "star")
+            let headline = Text("\(star)  \(title)")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.tint)
+                .accessibilityLabel(title)
+            let others = marks.filter { $0.kind != featured.kind }
+            if others.isEmpty {
+                headline.accessibilityIdentifier("personalBest")
+            } else {
+                Button { expanded.toggle() } label: {
+                    let control = Text(expanded ? "Show less" : "+\(others.count) more")
+                        .font(.subheadline).foregroundStyle(.tint).fixedSize()
+                    ViewThatFits(in: .horizontal) {
+                        HStack { headline.fixedSize(); Spacer(minLength: 6); control }
+                        VStack(alignment: .leading, spacing: 2) { headline; control }
                     }
-                    if let weather = weatherEvidence(run) {
-                        Text(weather).font(.subheadline)
-                    }
-                    if let shortfall = shortfall(misses, run: run) {
-                        Text(shortfall).font(.subheadline).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("closeMatchShortfall")
-                    }
-                    if let excerpt = noteEvidence(run.notesValue) {
-                        Text(excerpt).lineLimit(2).font(.caption)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                .accessibilityIdentifier("personalBest")
+                if expanded {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Divider()
+                        let distances = others.filter { isEffort($0) }
+                        recordGroup("Distance PRs", distances)
+                        recordGroup("Best Runs", others.filter { !isEffort($0) })
                     }
                 }
             }
-            .padding(.vertical, 2)
         }
-        .accessibilityIdentifier("workoutSearchResult")
+    }
+
+    @ViewBuilder
+    private func recordGroup(_ title: String, _ group: [Mark]) -> some View {
+        if !group.isEmpty {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.subheadline.bold())
+                    .accessibilityAddTraits(.isHeader)
+                let sorted = group.sorted {
+                    fields($0).name.localizedStandardCompare(fields($1).name) == .orderedAscending
+                }
+                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 5) {
+                    ForEach(sorted, id: \.kind) { mark in
+                        let fields = fields(mark)
+                        GridRow {
+                            VStack(alignment: .leading) {
+                                Text(fields.name)
+                                if scope(mark) != "PR" {
+                                    Text(scope(mark)).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(fields.value).monospacedDigit().gridColumnAlignment(.trailing)
+                            Text(date, format: Date.FormatStyle(date: .numeric, time: .omitted,
+                                                                timeZone: timeZone ?? .current))
+                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                .gridColumnAlignment(.trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .font(.subheadline)
+            }
+        }
     }
 }

@@ -58,6 +58,8 @@ struct WindRunWatchApp: App {
                 WatchRunScreenDemo(kind: demo)
             } else if let unit = WatchTreadmillDistanceDemo.requested {
                 WatchTreadmillDistanceDemo(unit: unit)
+            } else if WatchScreenDemo.page == "summary" {
+                WatchSummaryDemo()
             } else {
                 WatchRootView()
                     .modelContainer(Self.container)

@@ -409,7 +409,7 @@ extension DisplayMetric {
 
     /// The pace the same effort makes on flat ground: faster than `pace` uphill, slower on gentle downhills,
     /// from Minetti's running costs. Slopes past 30% count as 30%.
-    static func gradeAdjusted(_ pace: TimeInterval, grade: Double) -> TimeInterval {
+    nonisolated static func gradeAdjusted(_ pace: TimeInterval, grade: Double) -> TimeInterval {
         let slope = min(0.3, max(-0.3, grade))
         return pace * EnergyCost.running(grade: 0) / EnergyCost.running(grade: slope)
     }

@@ -224,13 +224,6 @@ extension IntervalPlan {
         blocks.flatMap { PlannedIntervalStep.written($0.steps, repeated: $0.repeatCount) }
     }
 
-    /// Total time of the timed steps. Distance and open steps aren't counted.
-    var timedDuration: TimeInterval {
-        timeline.reduce(0) { total, step in
-            if case .time(let seconds) = step.goal { total + seconds } else { total }
-        }
-    }
-
     /// The workout the brief describes: 10 min warm up, 5 × (3 min hard, 2 min easy), 10 min cool down.
     static func classicFiveByThree() -> IntervalPlan {
         let plan = IntervalPlan(name: "5 × 3 min")

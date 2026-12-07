@@ -88,8 +88,6 @@ struct WorkoutDraft: Equatable {
 
     /// What a warm-up or cooldown starts as when it's added: 5 minutes.
     static let defaultEnd = IntervalGoal.time(5 * 60)
-    /// The name a workout gets when the runner leaves it blank, which the name box shows as its hint.
-    static let defaultName = "My New Run"
 
     var sport: WorkoutSport = .running
     struct SkippedPhases: Equatable, Codable {

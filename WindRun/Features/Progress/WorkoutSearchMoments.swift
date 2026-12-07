@@ -145,7 +145,7 @@ enum WorkoutSearchClock {
 nonisolated enum WorkoutSearchEfforts {
     /// The distances search keeps a best time for, in meters.
     static let distances: [Double] = [400, 800, 1_000, 1_609.344, 3_218.688, 5_000, 10_000, 15_000,
-                                      16_093.44, 21_097.5, 42_195]
+                                      16_093.44, 21_097.5, 42_195, 50_000, 100_000]
 
     /// The stored key for a distance: whole meters.
     static func key(_ meters: Double) -> Int { Int(meters.rounded()) }
@@ -154,6 +154,17 @@ nonisolated enum WorkoutSearchEfforts {
     /// leaving out pauses. A stretch never reads across a pause, and the run's own distance scales the track,
     /// so a 5 km run's best 5 km is its whole time.
     static func best(times: [TimeInterval], meters: [Double], stretches: [Int], totalMeters: Double) -> [Int: Double] {
+        bestWindows(times: times, meters: meters, stretches: stretches, totalMeters: totalMeters).mapValues(\.seconds)
+    }
+
+    struct Window {
+        let seconds: Double
+        let low: Int
+        let startFraction: Double
+        let high: Int
+    }
+
+    static func bestWindows(times: [TimeInterval], meters: [Double], stretches: [Int], totalMeters: Double) -> [Int: Window] {
         guard times.count == meters.count, meters.count == stretches.count, meters.count > 1,
               let last = meters.last, last > 0, totalMeters > 0 else { return [:] }
         let scale = totalMeters / last
@@ -165,11 +176,11 @@ nonisolated enum WorkoutSearchEfforts {
             if index - from > 1 { pieces.append(from..<index) }
             from = index
         }
-        var result: [Int: Double] = [:]
+        var result: [Int: Window] = [:]
         // At the distance or over it, never under: a 4.99 km run has no 5K. The hundredth of a meter only absorbs
         // rounding from scaling the track.
         for target in distances where target <= totalMeters + 0.01 {
-            var best = Double.infinity
+            var best: Window?
             for piece in pieces where distance[piece.upperBound - 1] - distance[piece.lowerBound] >= target - 0.01 {
                 var low = piece.lowerBound
                 for high in (piece.lowerBound + 1)..<piece.upperBound {
@@ -180,11 +191,14 @@ nonisolated enum WorkoutSearchEfforts {
                     let gap = distance[low + 1] - distance[low]
                     let share = gap > 0 ? min(1, over / gap) : 0
                     let startTime = times[low] + (times[low + 1] - times[low]) * share
-                    best = min(best, times[high] - startTime)
+                    let seconds = times[high] - startTime
+                    if seconds < (best?.seconds ?? .infinity) {
+                        best = Window(seconds: seconds, low: low, startFraction: share, high: high)
+                    }
                 }
             }
             // Faster than any runner means a GPS jump, not a best.
-            if best.isFinite, best > 0, target / best < 12.5 { result[key(target)] = best }
+            if let best, best.seconds.isFinite, best.seconds > 0, target / best.seconds < 12.5 { result[key(target)] = best }
         }
         return result
     }
@@ -203,6 +217,8 @@ nonisolated enum WorkoutSearchEfforts {
         case 16_093: "10 miles"
         case 21_098: "Half marathon"
         case 42_195: "Marathon"
+        case 50_000: "50K"
+        case 100_000: "100K"
         default: "\(Int(meters)) m"
         }
     }
@@ -267,12 +283,12 @@ nonisolated enum WorkoutSearchSimilarity {
     private static let latitudeStep = 0.00135
 
     /// The squares a route went through, as sorted numbers.
-    static func cells(latitudes: [Double], longitudes: [Double]) -> [Int64] {
+    static func cells(latitudes: [Double], longitudes: [Double], band suppliedBand: Int64? = nil) -> [Int64] {
         guard latitudes.count == longitudes.count, !latitudes.isEmpty else { return [] }
         var cells = Set<Int64>()
         // One square width for every route in the same 5° band of latitude, so two runs on the same streets
         // always land in the same squares.
-        let band = Int64((abs(latitudes.first ?? 0) / 5).rounded(.down))
+        let band = suppliedBand ?? Int64((abs(latitudes.first ?? 0) / 5).rounded(.down))
         let middle = (Double(band) * 5 + 2.5) * .pi / 180
         let longitudeStep = latitudeStep / max(0.2, cos(middle))
         for (latitude, longitude) in zip(latitudes, longitudes) {
@@ -295,17 +311,30 @@ nonisolated enum WorkoutSearchSimilarity {
         return Double(shared) / Double(a.count + b.count - shared)
     }
 
-    /// At or over this, a workout is a best match for "like this one".
-    static let alike = 0.7
+    /// Inclusive lower bound for a visible route match.
+    static let minimumVisible = 0.15
+    /// A best match must exceed this score.
+    static let alike = 0.60
 }
 
 extension WorkoutSearchSimilarity {
-    /// How alike two workouts are, from 0 to 1: mostly the route, then the distance.
     static func score(_ record: WorkoutSearchRecord, like target: WorkoutSearchRecord) -> Double {
-        guard record.sport == target.sport, let cells = record.cells, let wanted = target.cells else { return 0 }
-        let route = overlap(cells, wanted)
-        guard route > 0, target.distance > 0, record.distance > 0 else { return 0 }
-        let ratio = min(record.distance, target.distance) / max(record.distance, target.distance)
-        return route * 0.7 + ratio * 0.3
+        guard record.sport == target.sport, let a = record.profile, let b = target.profile,
+              let cells = record.cells, let wanted = target.cells else { return 0 }
+        return score(a, cells: cells, distance: record.distance, like: b, cells: wanted, distance: target.distance)
+    }
+
+    static func score(_ a: WorkoutRouteProfile, cells: [Int64], distance: Double,
+                      like b: WorkoutRouteProfile, cells wanted: [Int64], distance otherDistance: Double) -> Double {
+        guard !cells.isEmpty, !wanted.isEmpty, min(distance, otherDistance) > 0 else { return 0 }
+        let start = a.start.meters(to: b.start)
+        let distances = [start, a.end.meters(to: b.end), a.center.meters(to: b.center), a.midway.meters(to: b.midway)]
+        let rms = sqrt(distances.reduce(0) { $0 + $1 * $1 } / 4)
+        // Half credit at one kilometer, with a smooth falloff beyond it.
+        func proximity(_ meters: Double) -> Double { 1 / (1 + meters / 1_000) }
+        let length = min(distance, otherDistance) / max(distance, otherDistance)
+        let shared = overlap(a.band > b.band ? a.lowerBandCells ?? cells : cells,
+                             b.band > a.band ? b.lowerBandCells ?? wanted : wanted)
+        return 0.60 * shared + 0.15 * proximity(start) + 0.15 * proximity(rms) + 0.10 * length
     }
 }

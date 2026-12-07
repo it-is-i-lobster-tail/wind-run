@@ -29,14 +29,6 @@ enum DistanceUnit: String, CaseIterable, Identifiable {
         }
     }
 
-    /// "km, kg, cm" or "mi, lb, ft and in", for where the runner picks a system.
-    var systemExamples: String {
-        switch self {
-        case .kilometers: "km, kg, cm"
-        case .miles: "mi, lb, ft and in"
-        }
-    }
-
     /// What this device's region uses for distance. The UK counts in miles too.
     static var regionDefault: DistanceUnit {
         Locale.current.measurementSystem == .metric ? .kilometers : .miles
@@ -233,11 +225,6 @@ enum RunFormat {
     /// "64 bpm²", how widely heart rate varied around its mean.
     static func heartRateVariance(_ variance: Double) -> String {
         "\(max(0, variance).formatted(.number.precision(.fractionLength(0)))) bpm²"
-    }
-
-    /// "±8 bpm", the standard deviation, which is variance in plain beats per minute.
-    static func heartRateDeviation(_ standardDeviation: Double) -> String {
-        "±\(Int(max(0, standardDeviation).rounded())) bpm"
     }
 
     /// "3 min", "400 m", "0.25 mi" or "Until Next" for an interval step. Miles stay in miles, so a quarter

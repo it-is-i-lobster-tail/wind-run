@@ -73,13 +73,6 @@ extension CoachPlan {
         (weeksValue ?? []).first { $0.order == index }
     }
 
-    /// Whole weeks from the start to race day, or nil for plans without an event.
-    var weeksUntilEvent: Int? {
-        guard let eventDate else { return nil }
-        let days = Calendar.current.dateComponents([.day], from: startDate, to: eventDate).day ?? 0
-        return days / 7
-    }
-
     /// Stores the engine's latest state, with the rules version that wrote it.
     func saveState(_ data: Data, rulesVersion: String, at date: Date = .now) {
         stateDataValue = data

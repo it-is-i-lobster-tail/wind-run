@@ -32,24 +32,15 @@ enum RouteMigration {
         isRunning = true
         defer { isRunning = false }
         let settled = now.addingTimeInterval(-settlingTime)
-        var descriptor = FetchDescriptor<Run>(
-            predicate: #Predicate { $0.routePackedCountValue == nil && $0.endDateValue != nil },
-            sortBy: [SortDescriptor(\.startDateValue, order: .reverse)]
-        )
-        // Fetching identifiers in order can't include unsaved changes: SwiftData throws instead. Runs to
-        // pack are long since saved, so only the store is asked.
-        descriptor.includePendingChanges = false
-        guard let ids = try? context.fetchIdentifiers(descriptor), !ids.isEmpty else { return 0 }
+        let ids = RunBackfill.finishedRunIDs(matching: #Predicate { $0.routePackedCountValue == nil && $0.endDateValue != nil }, in: context)
+        guard !ids.isEmpty else { return 0 }
         let started = ContinuousClock.now
         var packed = 0
         var skipped = 0
-        var sinceSave = 0
-        for id in ids {
-            if Task.isCancelled || isRecording(in: context) { break }
-            guard let run = context.model(for: id) as? Run, run.status == .complete, !run.hasPackedRoute,
-                  let end = run.endDate, end < settled else {
+        await RunBackfill.walk(ids, in: context, saveEvery: saveEvery, pause: pause) { run in
+            guard run.status == .complete, !run.hasPackedRoute, let end = run.endDate, end < settled else {
                 skipped += 1
-                continue
+                return false
             }
             if run.routeSamplesValue?.isEmpty ?? true {
                 // Nothing to pack. Marked so it isn't looked at again.
@@ -58,14 +49,8 @@ enum RouteMigration {
                 run.packRoute()
                 packed += 1
             }
-            sinceSave += 1
-            if sinceSave >= saveEvery {
-                context.saveQuietly()
-                sinceSave = 0
-            }
-            try? await Task.sleep(for: pause)
+            return true
         }
-        if sinceSave > 0 { context.saveQuietly() }
         // Counts and time only.
         Trace.log(.app, "Routes packed", [
             "packed": packed,
@@ -74,12 +59,5 @@ enum RouteMigration {
             "ms": Int((ContinuousClock.now - started) / .milliseconds(1)),
         ])
         return packed
-    }
-
-    /// Whether a run is being recorded, when packing waits so recording has the phone to itself.
-    /// Only this device's own run counts. An unfinished run synced from another device, which recovery
-    /// leaves alone for a day, would otherwise hold the work off here too.
-    private static func isRecording(in context: ModelContext) -> Bool {
-        RunRecovery.recordingRunID() != nil
     }
 }

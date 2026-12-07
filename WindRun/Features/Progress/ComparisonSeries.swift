@@ -84,7 +84,9 @@ struct ComparisonSeries: Identifiable {
                 ComparisonPoint(id: $0.id, time: $0.time, meters: $0.meters, value: $0.value - start, segment: $0.segment)
             }
         }
-        lines = timeline
+        // Charts draws one mark per point, and a second-by-second recording (Strava's heart rate, a long
+        // run's fixes) on four charts at once froze the screen. Rep averages below still use every point.
+        lines = timeline.mapValues { Self.thinned($0) }
         let sections = run.sections.filter(\.isWork)
         work = sections
         var result: [RunChartMetric: [ComparisonPoint]] = [:]
@@ -105,5 +107,20 @@ struct ComparisonSeries: Identifiable {
             }
         }
         reps = result
+    }
+
+    /// Most points a chart line keeps per session.
+    static let maximumChartPoints = 400
+
+    /// Keeps every nth point, and the first and last of every segment so breaks and ends stay where they were.
+    static func thinned(_ points: [ComparisonPoint], limit: Int = maximumChartPoints) -> [ComparisonPoint] {
+        guard points.count > limit, limit > 1 else { return points }
+        let step = Int((Double(points.count) / Double(limit)).rounded(.up))
+        return points.indices.compactMap { i in
+            let p = points[i]
+            let edge = i == 0 || i == points.count - 1
+                || points[i - 1].segment != p.segment || points[i + 1].segment != p.segment
+            return edge || i.isMultiple(of: step) ? p : nil
+        }
     }
 }
