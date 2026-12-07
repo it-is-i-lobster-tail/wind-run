@@ -138,9 +138,7 @@ private struct FinishedPlanCard: View {
             Button("Plan your next event", action: planNext)
                 .prominentAccentButton()
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .windRunGlassCard()
+        .windRunCard()
         .onAppear { Trace.log(.coach, "Finished plan shown", ["weeks": state?.weeks.count ?? 0]) }
     }
 

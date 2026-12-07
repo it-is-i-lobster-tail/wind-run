@@ -300,9 +300,7 @@ private struct InjuryCard: View {
                 .foregroundStyle(.secondary)
             actions
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .windRunGlassCard()
+        .windRunCard()
     }
 
     private var title: String {

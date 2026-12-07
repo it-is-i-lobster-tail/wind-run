@@ -67,6 +67,8 @@ enum RunRecovery {
             // Whatever happens below, no run is being recorded here any more.
             markRecording(nil, in: defaults)
         }
+        // Chunks of a route being recorded belong to an unfinished run; any others were left behind.
+        RouteChunk.deleteLeftovers(in: context, keeping: Set(unfinished.map(\.runIDValue)))
         guard !unfinished.isEmpty else { return [] }
 
         let leftover = unfinished.filter { run in

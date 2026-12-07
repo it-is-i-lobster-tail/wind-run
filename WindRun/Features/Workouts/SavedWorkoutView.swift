@@ -145,9 +145,7 @@ struct WorkoutPartsCard: View {
                 line("Cooldown", WorkoutDistance.endDetail(cooldown, unit: unit))
             }
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .windRunGlassCard()
+        .windRunCard()
     }
 
     private func line(_ name: String, _ detail: String, isMain: Bool = false) -> some View {
@@ -194,9 +192,7 @@ struct IntervalPlanCard: View {
                 .font(.body)
             }
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .windRunGlassCard()
+        .windRunCard()
     }
 }
 

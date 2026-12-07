@@ -356,9 +356,6 @@ nonisolated struct DisplayScreen: Codable, Hashable, Identifiable, Sendable {
         tiles = preset.tiles
     }
 
-    /// Whether the six spots are Standard's.
-    var hasStandardSpots: Bool { metrics == Self.standard.metrics }
-
     /// Exactly `tileCount` tiles: extra ones dropped, missing ones filled from the standard grid.
     private static func filled(_ tiles: [DisplayMetric]) -> [DisplayMetric] {
         (0..<tileCount).map { tiles.indices.contains($0) ? tiles[$0] : standardTiles[$0] }

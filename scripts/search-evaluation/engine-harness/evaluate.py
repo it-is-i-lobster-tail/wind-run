@@ -26,13 +26,14 @@ from score import success  # noqa: E402
 import year_grader  # noqa: E402
 from year_study import prepare  # noqa: E402
 
-SOURCES = ["WorkoutSearchEngine.swift", "WorkoutSearchVocabulary.swift", "WorkoutSearchScoring.swift", "WorkoutSearchMeanings.swift", "WorkoutSearchSpelling.swift", "WorkoutSearchMoments.swift", "WorkoutSearchPersonalBests.swift", "WorkoutSearchWeather.swift"]
+SOURCES = ["WorkoutSearchBlocks.swift", "WorkoutSearchEngine.swift", "WorkoutSearchVocabulary.swift", "WorkoutSearchScoring.swift", "WorkoutSearchMeanings.swift", "WorkoutSearchSpelling.swift", "WorkoutSearchMoments.swift", "WorkoutSearchPersonalBests.swift", "WorkoutSearchWeather.swift"]
 
 
 def build(work):
     binary = work / "harness"
     product = ROOT / "WindRun/Features/Progress"
-    files = [str(product / name) for name in SOURCES] + [str(HERE / "Stubs.swift"), str(HERE / "main.swift")]
+    shared = [ROOT / "Shared/Models/RaceDistance.swift", ROOT / "Shared/Display/DistanceUnitHeight.swift"]
+    files = [str(product / name) for name in SOURCES] + [str(path) for path in shared] + [str(HERE / "Stubs.swift"), str(HERE / "main.swift")]
     subprocess.run(["swiftc", "-O", "-swift-version", "5", "-enable-bare-slash-regex", "-default-isolation", "MainActor", *files, "-o", str(binary)], check=True)
     return binary
 

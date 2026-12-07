@@ -61,6 +61,21 @@ final class RouteSample {
             speedAccuracy: location.speedAccuracy
         )
     }
+
+    /// A stored fix from one read out of the store, or sent from the watch.
+    convenience init(_ reading: RouteReading) {
+        self.init(
+            timestamp: reading.timestamp,
+            latitude: reading.latitudeValue,
+            longitude: reading.longitudeValue,
+            altitude: reading.altitudeValue,
+            horizontalAccuracy: reading.horizontalAccuracyValue,
+            verticalAccuracy: reading.verticalAccuracyValue,
+            speed: reading.speedValue,
+            course: reading.courseValue,
+            speedAccuracy: reading.speedAccuracyValue
+        )
+    }
 }
 
 extension RouteSample {
@@ -90,6 +105,9 @@ extension RouteSample {
 /// the charts and the comparisons read each fix once into one of these and work from that. The names match
 /// `RouteSample`'s, so code can take either.
 nonisolated struct RouteReading: Equatable {
+    /// The source supplied an elevation but no vertical accuracy estimate.
+    static let importedElevationWithoutAccuracy = -2.0
+
     let timestamp: Date
     let latitudeValue: Double
     let longitudeValue: Double

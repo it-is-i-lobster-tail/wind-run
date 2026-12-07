@@ -13,6 +13,7 @@ struct WorkoutSearchFacts: Codable, Equatable {
     var terrain: Set<WorkoutSearchTerrain>
     /// Meters, from the same climb count the run detail shows. Nil when the run has no heights.
     var climb: Double?
+    var descent: Double?
     var heartRate: Double?
     var calories: Double?
     var place: WorkoutSearchPlace?
@@ -28,8 +29,16 @@ struct WorkoutSearchFacts: Codable, Equatable {
     var placeFromApple: Bool?
     /// The fastest time over each standard distance inside the run, in seconds, keyed by whole meters.
     var bestEfforts: [Int: Double]?
+    var timedSegments: [Int: AdjustedRecordSegment]?
+    var adjustedSegments: [Int: AdjustedRecordSegment]?
+    var profile: WorkoutRouteProfile?
     /// The squares of about 150 m the route went through, for "like this run". Kept only in this file.
     var cells: [Int64]?
+
+    var similaritySport: String?
+    var similarityDistance: Double?
+    /// Nil in older indexes. An empty dictionary is a completed search with no candidates.
+    var similarityScores: [UUID: Double]?
 
     /// Works the route facts out here and now. The index works them out away from the screen instead.
     init(run: Run) {
@@ -38,9 +47,15 @@ struct WorkoutSearchFacts: Codable, Equatable {
 
     init(run: Run, route: WorkoutSearchRouteFacts) {
         fingerprint = Self.fingerprint(of: run)
+        similaritySport = run.sport.rawValue
+        similarityDistance = run.distanceMeters
         terrain = route.terrain
+        descent = route.descent
         climb = route.climb
+        timedSegments = route.timedSegments
+        adjustedSegments = route.adjustedSegments
         bestEfforts = route.bestEfforts
+        profile = route.profile
         cells = route.cells
         heartRate = run.heartRateStats?.mean
         calories = run.activeCaloriesValue
@@ -51,11 +66,18 @@ struct WorkoutSearchFacts: Codable, Equatable {
     /// the packed route. A changed title or note doesn't need the route read again: search reads those live.
     static func fingerprint(of run: Run) -> String {
         // "2" added best efforts and route squares, "3" stopped a best effort from reading short of its
-        // distance, so every run is read again once.
-        ["3", run.statusValue.rawValue, String(run.distanceMetersValue),
+        // distance. "4" adds kilometer blocks, border memberships and four route landmarks.
+        // "5" indexes nearby sections across band boundaries.
+        ["8", run.statusValue.rawValue, String(run.distanceMetersValue),
          String(run.endDateValue?.timeIntervalSinceReferenceDate ?? 0), String(run.altitudeDataValue?.count ?? 0),
          String(run.activeCaloriesValue ?? -1), String(run.routePackedCountValue ?? -1)].joined(separator: "|")
     }
+}
+
+nonisolated struct AdjustedRecordSegment: Codable, Equatable {
+    let seconds: Double
+    let gain: Double
+    let loss: Double
 }
 
 /// What a route gives search: steep stretches, climb, best efforts and the squares it went through. Worked out
@@ -63,8 +85,12 @@ struct WorkoutSearchFacts: Codable, Equatable {
 nonisolated struct WorkoutSearchRouteFacts: Sendable {
     var terrain: Set<WorkoutSearchTerrain>
     var climb: Double?
+    var descent: Double?
     var bestEfforts: [Int: Double]
+    var timedSegments: [Int: AdjustedRecordSegment]
+    var adjustedSegments: [Int: AdjustedRecordSegment]
     var cells: [Int64]
+    var profile: WorkoutRouteProfile?
 
     /// Everything the facts need, copied out of the run. A packed route is copied as its data and unpacked
     /// away from the screen; an older run's fixes are read out of their records here.
@@ -86,7 +112,7 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
                 readings = run.sampleReadings
             }
             clock = run.pauseClock
-            usesEstimator = run.distanceMethod != nil
+            usesEstimator = run.usesDistanceEstimator
             sport = run.sport
             meters = run.distanceMeters
             barometer = run.altitudeDataValue
@@ -97,14 +123,67 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
         let readings = input.packed.flatMap(PackedRoute.decode) ?? input.readings
         let fixes = Run.activeRoute(readings, clock: input.clock, usesEstimator: input.usesEstimator, sport: input.sport)
         let barometer = input.barometer.flatMap { try? JSONDecoder().decode([AltitudeSample].self, from: $0) } ?? []
+        let track = Run.altitudeTrack(for: fixes, barometer: barometer)
+        let elevation = track.map(Run.climbAndDrop)
+        let windows = WorkoutSearchEfforts.bestWindows(times: fixes.map(\.time), meters: fixes.map(\.meters),
+                                                      stretches: fixes.map(\.stretch), totalMeters: input.meters)
         return WorkoutSearchRouteFacts(
             terrain: WorkoutSearchGrades.directions(fixes: fixes, barometer: barometer),
-            climb: Run.altitudeTrack(for: fixes, barometer: barometer).map { Run.climbAndDrop($0).gain },
-            bestEfforts: WorkoutSearchEfforts.best(times: fixes.map(\.time), meters: fixes.map(\.meters),
-                                                   stretches: fixes.map(\.stretch), totalMeters: input.meters),
+            climb: elevation?.gain, descent: elevation?.loss,
+            bestEfforts: windows.mapValues(\.seconds),
+            timedSegments: input.sport == .running ? segments(windows, track: track) : [:],
+            adjustedSegments: input.sport == .running ? adjustedSegments(fixes, track: track, totalMeters: input.meters) : [:],
             cells: WorkoutSearchSimilarity.cells(latitudes: fixes.map(\.sample.latitudeValue),
-                                                 longitudes: fixes.map(\.sample.longitudeValue)))
+                                                 longitudes: fixes.map(\.sample.longitudeValue)),
+            profile: WorkoutRouteProfile(fixes: fixes.map {
+                .init(point: .init(latitude: $0.sample.latitudeValue, longitude: $0.sample.longitudeValue),
+                      meters: $0.meters, stretch: $0.stretch)
+            }))
     }
+    /// Integrate flat-equivalent time along the measured route, then find the best
+    /// continuous window independently for each distance. Missing grades split a window.
+    static func adjustedSegments(_ fixes: [ActiveFix], track: AltitudeTrack?, totalMeters: Double) -> [Int: AdjustedRecordSegment] {
+        guard let track, fixes.count > 1 else { return [:] }
+        let grades = Run.grades(along: fixes, heights: Run.smoothedHeights(track, fixes: fixes))
+        let observed = Set(track.points.filter { $0.altitude.isFinite }.map(\.index))
+        var times = [0.0], stretches = [0]
+        var cumulative = 0.0, stretch = 0
+        for i in 1..<fixes.count {
+            let a = fixes[i - 1], b = fixes[i]
+            let dt = b.time - a.time
+            if a.stretch == b.stretch, observed.contains(i - 1), observed.contains(i),
+               dt > 0, dt <= 30, b.meters >= a.meters,
+               let g0 = grades[i - 1], let g1 = grades[i], g0.isFinite, g1.isFinite {
+                cumulative += DisplayMetric.gradeAdjusted(dt, grade: (g0 + g1) / 2)
+            } else {
+                stretch += 1
+            }
+            times.append(cumulative)
+            stretches.append(stretch)
+        }
+        let windows = WorkoutSearchEfforts.bestWindows(times: times, meters: fixes.map(\.meters),
+                                                       stretches: stretches, totalMeters: totalMeters)
+        return segments(windows, track: track)
+    }
+
+    static func segments(_ windows: [Int: WorkoutSearchEfforts.Window], track: AltitudeTrack?) -> [Int: AdjustedRecordSegment] {
+        guard let track else { return [:] }
+        let positions = Dictionary(uniqueKeysWithValues: track.points.indices.map { (track.points[$0].index, $0) })
+        return windows.compactMapValues { window in
+            guard let lo = positions[window.low], let hi = positions[window.high],
+                  hi - lo == window.high - window.low else { return nil }
+            var points = Array(track.points[lo...hi])
+            guard points.allSatisfy({ $0.altitude.isFinite }) else { return nil }
+            let a = points[0], b = points[1]
+            let fraction = window.startFraction
+            points[0] = AltitudeTrack.Point(index: a.index, time: a.time + (b.time - a.time) * fraction,
+                meters: a.meters + (b.meters - a.meters) * fraction, stretch: a.stretch,
+                altitude: a.altitude + (b.altitude - a.altitude) * fraction)
+            let change = Run.climbAndDrop(AltitudeTrack(source: track.source, points: points))
+            return AdjustedRecordSegment(seconds: window.seconds, gain: change.gain, loss: change.loss)
+        }
+    }
+
 }
 
 /// Search facts for every finished workout, kept in a file on this iPhone so search opens at once.
@@ -115,6 +194,7 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
 final class WorkoutSearchIndex {
     static let shared = WorkoutSearchIndex()
 
+    private(set) var blockIndex = WorkoutBlockIndex()
     private(set) var facts: [UUID: WorkoutSearchFacts] = [:]
     /// True while workouts are being worked out.
     private(set) var indexing = false
@@ -168,6 +248,7 @@ final class WorkoutSearchIndex {
         placeTask = nil
         placeQueue = []
         nearby = [:]
+        blockIndex = WorkoutBlockIndex()
         facts = [:]
         locating = false
         loaded = true
@@ -201,9 +282,9 @@ final class WorkoutSearchIndex {
             known += finished.filter { !have.contains($0.runIDValue) }
         }
         if pruning {
-            let ids = Set(runs.map(\.runIDValue))
+            let ids = Set(finished.map(\.runIDValue))
             if facts.keys.contains(where: { !ids.contains($0) }) {
-                facts = facts.filter { ids.contains($0.key) }
+                for id in Set(facts.keys).subtracting(ids) { removeFacts(id) }
                 save()
             }
         }
@@ -220,13 +301,51 @@ final class WorkoutSearchIndex {
     /// Drops a deleted run's facts straight away, so its start's address isn't kept.
     func forget(_ id: UUID) {
         load()
-        guard facts.removeValue(forKey: id) != nil else { return }
+        removeFacts(id)
         save()
+    }
+
+    private func removeFacts(_ id: UUID) {
+        guard let old = facts.removeValue(forKey: id) else { return }
+        if let profile = old.profile { blockIndex.remove(id, profile) }
+        for other in old.similarityScores?.keys ?? [:].keys {
+            facts[other]?.similarityScores?.removeValue(forKey: id)
+        }
+    }
+
+    private func storeFacts(_ incoming: WorkoutSearchFacts, for id: UUID) {
+        var entry = incoming
+        if let old = facts[id], let scores = old.similarityScores,
+           old.similaritySport == entry.similaritySport, old.similarityDistance == entry.similarityDistance,
+           old.cells == entry.cells, old.profile == entry.profile {
+            entry.similarityScores = scores
+            facts[id] = entry
+            return
+        }
+        removeFacts(id)
+        var scores: [UUID: Double] = [:]
+        if let profile = entry.profile, let cells = entry.cells, let distance = entry.similarityDistance {
+            for other in blockIndex.candidates(for: profile) {
+                guard let peer = facts[other], peer.similarityScores != nil, peer.similaritySport == entry.similaritySport,
+                      let otherProfile = peer.profile, let otherCells = peer.cells, let otherDistance = peer.similarityDistance else { continue }
+                let score = WorkoutSearchSimilarity.score(profile, cells: cells, distance: distance,
+                                                        like: otherProfile, cells: otherCells, distance: otherDistance)
+                guard score > 0 else { continue }
+                scores[other] = score
+                facts[other]?.similarityScores?[id] = score
+            }
+        }
+        entry.similarityScores = scores
+        facts[id] = entry
+        if let profile = entry.profile { blockIndex.insert(id, profile) }
     }
 
     private func refreshFacts(for runs: [Run]) async {
         let stale = runs.filter { run in
-            run.status == .complete && facts[run.runIDValue]?.fingerprint != WorkoutSearchFacts.fingerprint(of: run)
+            guard run.status == .complete else { return false }
+            let entry = facts[run.runIDValue]
+            return entry?.fingerprint != WorkoutSearchFacts.fingerprint(of: run) ||
+                entry?.similarityScores == nil || entry?.similaritySport != run.sport.rawValue
         }
         guard !stale.isEmpty else { return }
         indexing = true
@@ -236,9 +355,20 @@ final class WorkoutSearchIndex {
             // A run deleted while this waited has no store any more.
             guard run.modelContext != nil, !run.isDeleted else { continue }
             // The store is read here; walking the route happens away from the screen.
+            let fingerprint = WorkoutSearchFacts.fingerprint(of: run)
+            // Backfill pre-cache indexes from their stored geometry without decoding the GPS track again.
+            if var entry = facts[run.runIDValue], entry.fingerprint == fingerprint,
+               entry.similaritySport == nil || entry.similaritySport == run.sport.rawValue {
+                entry.similaritySport = run.sport.rawValue
+                entry.similarityDistance = run.distanceMeters
+                storeFacts(entry, for: run.runIDValue)
+                await Task.yield()
+                continue
+            }
             let input = WorkoutSearchRouteFacts.Input(run: run)
             let route = await Task.detached(priority: .utility) { WorkoutSearchRouteFacts.make(input) }.value
             guard run.modelContext != nil, !run.isDeleted else { continue }
+            guard WorkoutSearchFacts.fingerprint(of: run) == fingerprint else { continue }
             var entry = WorkoutSearchFacts(run: run, route: route)
             if let old = facts[run.runIDValue], old.placeChecked {
                 // An edited or synced run keeps its start, so keep the town already found until its places
@@ -248,7 +378,7 @@ final class WorkoutSearchIndex {
                 entry.placeChecked = old.placeChecked
                 entry.placeFromApple = old.placeFromApple
             }
-            facts[run.runIDValue] = entry
+            storeFacts(entry, for: run.runIDValue)
             // One route at a time, so the screen keeps drawing while a long history is read.
             await Task.yield()
         }
@@ -456,7 +586,7 @@ final class WorkoutSearchIndex {
             entry.place = WorkoutSearchPlace(address: "Portland, " + state, city: "Portland", state: state, country: "US")
             entry.city = "Portland, " + state
             entry.placeChecked = true
-            facts[run.runIDValue] = entry
+            storeFacts(entry, for: run.runIDValue)
         }
     }
     #endif
@@ -471,14 +601,7 @@ final class WorkoutSearchIndex {
     private static let version = 1
 
     nonisolated private static func file() throws -> URL {
-        let manager = FileManager.default
-        let support = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        var folder = support.appendingPathComponent("WorkoutSearch", isDirectory: true)
-        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try folder.setResourceValues(values)
-        return folder.appendingPathComponent("index.json")
+        try LocalFolder.unbackedUp("WorkoutSearch").appendingPathComponent("index.json")
     }
 
     private func load() {
@@ -487,7 +610,12 @@ final class WorkoutSearchIndex {
         guard persists else { return }
         do {
             let stored = try JSONDecoder().decode(Stored.self, from: Data(contentsOf: Self.file()))
-            if stored.version == Self.version { facts = stored.facts }
+            if stored.version == Self.version {
+                facts = stored.facts
+                for (id, entry) in facts {
+                    if let profile = entry.profile { blockIndex.insert(id, profile) }
+                }
+            }
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
         } catch {
             // A damaged or older index is rebuilt from the runs.
@@ -520,7 +648,7 @@ extension WorkoutSearchRecord {
                   notes: run.notesValue, distance: run.distanceMeters, duration: run.activeDuration(),
                   place: facts?.place, isCoached: run.kind == .coached, terrain: facts?.terrain,
                   climb: facts?.climb, heartRate: facts?.heartRate, calories: facts?.calories,
-                  timeZone: run.recordedTimeZone, bestEfforts: facts?.bestEfforts, cells: facts?.cells,
+                  timeZone: run.recordedTimeZone, bestEfforts: facts?.bestEfforts, cells: facts?.cells, profile: facts?.profile, similarityScores: facts?.similarityScores,
                   weather: WorkoutSearchWeather.of(run))
     }
 }

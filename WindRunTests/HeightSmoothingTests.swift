@@ -31,6 +31,46 @@ struct HeightSmoothingTests {
         return AltitudeTrack(source: source, points: points)
     }
 
+    @Test func distancePRsRequireContinuousElevationAndUseLocalGrades() {
+        let meters = (0...50).map { Double($0) * 20 }
+        let fixes = meters.map { fix(meters: $0) }
+        let flat = track(.barometer, meters: meters, altitudes: meters.map { _ in 30 })
+        let uphill = track(.barometer, meters: meters, altitudes: meters.map { $0 * 0.06 })
+        func result(_ track: AltitudeTrack?) -> Double? {
+            WorkoutSearchRouteFacts.adjustedSegments(fixes, track: track, totalMeters: 1000)[1000]?.seconds
+        }
+        #expect(abs((result(flat) ?? 0) - 1000 / 3) < 0.001)
+        #expect((result(uphill) ?? .infinity) < 1000 / 3)
+        #expect(result(nil) == nil)
+        let gap = AltitudeTrack(source: .barometer, points: flat.points.filter { $0.index != 22 })
+        #expect(result(gap) == nil)
+        let paused = meters.map { fix(meters: $0, stretch: $0 >= 500 ? 1 : 0) }
+        #expect(WorkoutSearchRouteFacts.adjustedSegments(paused, track: flat, totalMeters: 1000)[1000] == nil)
+    }
+
+    @Test func adjustedRecordReportsTheClimbAndDescentInsideItsWinningWindow() {
+        let meters = (0...50).map { Double($0) * 20 } + [1010]
+        let heights = meters.map { max(0, min($0, 1000 - $0)) / 5 }
+        let altitude = track(.barometer, meters: meters, altitudes: heights)
+        let fixes = meters.map { distance in
+            let base = fix(meters: distance)
+            let time = min(distance, 20) * 1.4 + max(0, distance - 20) / 4
+            return ActiveFix(time: time, meters: distance, stretch: 0, sample: base.sample)
+        }
+        // The winning kilometer starts 10 m into the slow first interval, at 2 m elevation.
+        let segment = WorkoutSearchRouteFacts.adjustedSegments(fixes, track: altitude, totalMeters: 1010)[1000]
+        #expect(segment?.gain == 98)
+        #expect(segment?.loss == 100)
+
+        let windows = WorkoutSearchEfforts.bestWindows(times: fixes.map(\.time), meters: meters,
+                                                       stretches: fixes.map(\.stretch), totalMeters: 1010)
+        let timed = WorkoutSearchRouteFacts.segments(windows, track: altitude)[1000]
+        #expect(timed?.gain == 98)
+        #expect(timed?.loss == 100)
+        let gap = AltitudeTrack(source: .barometer, points: altitude.points.filter { $0.index != 3 })
+        #expect(WorkoutSearchRouteFacts.segments(windows, track: gap)[1000] == nil)
+    }
+
     // MARK: Smoothed heights
 
     @Test func smoothedHeightsAverageWithinReach() {

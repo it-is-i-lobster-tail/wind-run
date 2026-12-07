@@ -100,7 +100,7 @@ struct RunDetailView: View {
             // Every fix read out of the store once and shared by everything below.
             let readings = run.routeReadings
             startLocation = Run.startLocation(in: readings)
-            let fixes = Run.activeRoute(readings, clock: run.pauseClock, usesEstimator: run.distanceMethod != nil, sport: run.sport)
+            let fixes = Run.activeRoute(readings, clock: run.pauseClock, usesEstimator: run.usesDistanceEstimator, sport: run.sport)
             let track = run.altitudeTrack(for: fixes)
             let buffers = run.chartPauseBuffers
             let cadenceSeries = run.cadenceSeries(buffers: buffers)
@@ -397,7 +397,9 @@ struct RunDetailView: View {
         #endif
         .sheet(isPresented: $findingSimilar) {
             // Workouts that went the same way, ranked by how much of the route they share.
-            HistorySearchView(initial: .similar(run.runID, "Like this \(run.sport.noun)")) { findingSimilar = false }
+            NavigationStack {
+                HistorySearchView(initial: .similar(run.runID, "Like this \(run.sport.noun)")) { findingSimilar = false }
+            }
         }
         .alert("Couldn’t create the summary image", isPresented: $shareFailed) { Button("OK") {} }
         .fullScreenCover(isPresented: $choosingSessions) {
@@ -591,7 +593,7 @@ struct RunDetailView: View {
         Button("Compare", systemImage: "chart.bar.xaxis") {
             let history = (try? modelContext.fetch(FetchDescriptor<Run>(sortBy: [SortDescriptor(\.startDateValue, order: .reverse)]))) ?? []
             let group = comparisonGroup
-            completedRuns = history.filter { $0.status == .complete }
+            completedRuns = Run.completedSessions(in: history)
             comparableRuns = completedRuns.filter { $0.sport == run.sport && (ProgressGroup($0) ?? .open(for: $0.sport)) == group }
             // Ranks come from the cache once a run has been ranked, so only new runs walk their routes.
             suggestions = ComparisonSuggestions(group: group, runs: comparableRuns, startingRunID: run.runID)
@@ -976,9 +978,7 @@ private struct RunSensorsSection: View {
                         SensorRowView(row: row, screen: screen)
                     }
                 }
-                .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .windRunGlassCard()
+                .windRunCard()
             }
             Button("Check Sensors Now", systemImage: "stethoscope") {
                 Trace.tap(screen, "Check Sensors Now")

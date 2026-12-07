@@ -20,7 +20,7 @@ enum MetricChartAxis: String {
 
     func title(for name: String) -> String {
         switch self {
-        case .time: "\(name) over time"
+        case .time: name
         case .distance: "\(name) by distance"
         case .reps: "\(name) by work rep"
         case .sections: "Pace by section"
@@ -73,9 +73,7 @@ struct MetricChartCard<Legend: View, Timeline: View>: View {
                 .font(.caption).foregroundStyle(.secondary)
             graph(expanded: false)
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .windRunGlassCard()
+        .windRunCard()
         .contentShape(.rect)
         .task {
             try? await Task.sleep(for: .milliseconds(400))
