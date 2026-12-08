@@ -68,8 +68,15 @@ struct TaperAndLongRunTests {
     @Test func taperWeekHasNoLongRun() throws {
         let settings = Self.fiftyK(taper: 2)
         var state = BuildEngine.start(settings, runs: [], now: Self.now, calendar: Self.calendar)
-        let start = state.planCalendar.start(of: 21, calendar: Self.calendar).addingTimeInterval(3_600)
-        state = BuildEngine.refresh(state, runs: [], now: start, calendar: Self.calendar)
+        // A runner who does every run, so the plan reaches the taper week at full size.
+        var allRuns: [CoachRun] = []
+        for number in 1 ... 20 {
+            allRuns += state.week(number)?.sessions.map {
+                CoachRun(start: $0.date.addingTimeInterval(7 * 3_600), meters: $0.target.meters, climb: $0.target.climb, plannedSessionID: $0.id)
+            } ?? []
+            let next = state.planCalendar.start(of: number + 1, calendar: Self.calendar).addingTimeInterval(3_600)
+            state = BuildEngine.refresh(state, runs: allRuns, now: next, calendar: Self.calendar)
+        }
         let week = try #require(state.week(21))
         #expect(week.kind == .taper)
         #expect(!week.sessions.contains { $0.kind == .long })
