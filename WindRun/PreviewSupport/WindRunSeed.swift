@@ -21,17 +21,36 @@ enum WindRunSeed {
     }
 
     /// A Build Distance plan from 30 km a week toward a hilly half marathon 14 weeks out, on Tuesdays, Thursdays,
-    /// Saturdays and Sundays.
+    /// Saturdays and Sundays. `-seedCoachPlan taper` starts it 3 weeks ago with the event 10 days out, so this week
+    /// is the taper week; `-seedCoachPlan backToBack` is a 50K from 80 km a week, so Saturday's long run stops at
+    /// 20 mi and Sunday is a back-to-back run.
     static func addSamplePlan(to context: ModelContext) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let variant = UserDefaults.standard.string(forKey: "seedCoachPlan")
         // 14 weeks ending on the event, so week 1 starts today and today's runs show.
-        let date = Calendar.current.date(byAdding: .day, value: 14 * 7 - 1, to: Calendar.current.startOfDay(for: .now)) ?? .now
-        let settings = BuildSettings(
-            currentWeeklyMeters: 30_000,
+        var date = calendar.date(byAdding: .day, value: 14 * 7 - 1, to: today) ?? .now
+        var started = Date.now
+        var event = GoalEvent.halfMarathon
+        var weekly = 30_000.0
+        switch variant {
+        case "taper":
+            date = calendar.date(byAdding: .day, value: 10, to: today) ?? .now
+            started = calendar.date(byAdding: .day, value: -21, to: .now) ?? .now
+        case "backToBack":
+            event = .fiftyK
+            weekly = 80_000
+        default:
+            break
+        }
+        var settings = BuildSettings(
+            currentWeeklyMeters: weekly,
             currentWeeklyClimbMeters: 400,
-            goal: BuildGoal(event: .halfMarathon, climbMeters: 600, date: date),
+            goal: BuildGoal(event: event, climbMeters: 600, date: date),
             runDays: [.tuesday, .thursday, .saturday, .sunday]
         )
-        BuildService(context: context).start(settings)
+        settings.taperWeeks = BuildLimits.defaultTaperWeeks(forMeters: settings.goal.meters)
+        BuildService(context: context).start(settings, now: started)
     }
     #endif
 
