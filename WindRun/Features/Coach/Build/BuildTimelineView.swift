@@ -182,7 +182,7 @@ struct BuildTimelineChart: View {
             Self.runColor
         } else {
             switch week.kind {
-            case .easy, .goal: Self.easyColor
+            case .easy, .taper, .goal: Self.easyColor
             case .recovery, .paused: Self.recoveryColor
             case .building, .holding: Self.buildingColor
             }

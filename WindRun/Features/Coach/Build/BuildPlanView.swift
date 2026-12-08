@@ -132,7 +132,7 @@ struct BuildPlanView: View {
                             .foregroundStyle(.secondary)
                     }
                     // Runs from other apps in Health fill setup's numbers in, but the week counts Wind Run's.
-                    Text("Runs you record with Wind Run count toward the week.")
+                    Text("Do the week's runs in any order. Runs you record with Wind Run count toward the week.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

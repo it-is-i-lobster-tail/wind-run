@@ -55,8 +55,8 @@ private struct WeeklyLoopChart: View {
             FlowArrow()
             FlowStep(number: 2, title: "The week ends", detail: "Then the coach plans the next one:")
             FlowArrow()
-            FlowQuestion(title: "Easy week next?", detail: "Every 4th week, and the week of your event")
-            FlowOutcome(tone: .easeOff, when: "Yes", title: "Easy week", detail: "\(percent(1 - BuildLimits.easyWeekShare)) under your last building week.")
+            FlowQuestion(title: "Easy week next?", detail: "Every 4th week, the taper week, and the week of your event")
+            FlowOutcome(tone: .easeOff, when: "Yes", title: "Easy week", detail: "\(percent(1 - BuildLimits.easyWeekShare)) under your last building week, or \(percent(1 - BuildLimits.taperShare)) for a taper week.")
             FlowArrow(label: "No")
             FlowQuestion(title: "How much did you run?", detail: "Of your last week's distance")
             FlowOutcome(tone: .stepUp, when: "\(percent(BuildLimits.doneShare)) or more", title: "Build", detail: "Up \(growth), whatever reaches your peak week in time.")
@@ -69,10 +69,10 @@ private struct WeeklyLoopChart: View {
 }
 
 /// A 16-week half marathon plan from 15 km a week: building weeks grow toward the peak, every 4th week is
-/// easy, and the event week is easy too. Worked out with the engine's own limits, so it moves with them.
+/// easy, then the 2-week taper a half gets: a taper week and the event week. Worked out with the engine's own limits, so it moves with them.
 private struct BuildUpChart: View {
     private enum Kind {
-        case building, easy, event
+        case building, easy, taper, event
     }
 
     private struct Week {
@@ -88,18 +88,22 @@ private struct BuildUpChart: View {
         let schedule = EasyWeekSchedule.standard
         let peak = BuildGoal.defaultPeak(forMeters: GoalEvent.halfMarathon.meters ?? 21_097.5)
         let start = 15_000.0
-        let building = BuildPlanner.buildingWeeks(from: 1, count: weekCount, schedule: schedule)
+        let taper = BuildLimits.defaultTaperWeeks(forMeters: GoalEvent.halfMarathon.meters ?? 21_097.5)
+        let building = BuildPlanner.buildingWeeks(from: 1, count: weekCount, schedule: schedule, taperWeeks: taper)
         let rate = BuildPlanner.rate(from: start, to: peak, weeks: building)
         var current = start
         return (1 ... weekCount).map { number in
-            if number == weekCount {
+            switch BuildPlanner.weekKind(number, count: weekCount, schedule: schedule, taperWeeks: taper) {
+            case .goal:
                 return Week(number: number, kind: .event, share: current * BuildLimits.easyWeekShare / peak)
-            }
-            if schedule.isEasy(number) {
+            case .taper:
+                return Week(number: number, kind: .taper, share: current * BuildLimits.taperShare / peak)
+            case .easy:
                 return Week(number: number, kind: .easy, share: current * BuildLimits.easyWeekShare / peak)
+            default:
+                current = BuildPlanner.grow(current, by: rate, to: peak)
+                return Week(number: number, kind: .building, share: current / peak)
             }
-            current = BuildPlanner.grow(current, by: rate, to: peak)
-            return Week(number: number, kind: .building, share: current / peak)
         }
     }()
 
@@ -134,10 +138,15 @@ private struct BuildUpChart: View {
                 }
             }
 
-            HStack(spacing: LayoutMetrics.sectionSpacing) {
-                LegendItem(color: color(.building), title: "Building")
-                LegendItem(color: color(.easy), title: "Easy week")
-                LegendItem(color: color(.event), title: "Event week")
+            Grid(alignment: .leading, horizontalSpacing: LayoutMetrics.sectionSpacing, verticalSpacing: 4) {
+                GridRow {
+                    LegendItem(color: color(.building), title: "Building")
+                    LegendItem(color: color(.easy), title: "Easy week")
+                }
+                GridRow {
+                    LegendItem(color: color(.taper), title: "Taper week")
+                    LegendItem(color: color(.event), title: "Event week")
+                }
             }
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -152,6 +161,7 @@ private struct BuildUpChart: View {
         switch kind {
         case .building: .accentColor
         case .easy: .accentColor.opacity(VisualOpacity.standard)
+        case .taper: .orange.opacity(VisualOpacity.standard)
         case .event: .orange
         }
     }
@@ -161,6 +171,7 @@ private struct BuildUpChart: View {
         switch week.kind {
         case .building: return week.share >= BuildLimits.peakTolerance ? "peak week" : "building, \(share)"
         case .easy: return "easy week, \(share)"
+        case .taper: return "taper week, \(share)"
         case .event: return "event week, \(share)"
         }
     }

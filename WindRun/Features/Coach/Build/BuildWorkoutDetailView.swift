@@ -50,7 +50,8 @@ struct BuildWorkoutDetailView: View {
                         Trace.tap("Coach workout", "Start run", ["kind": workout.kind])
                         start()
                     } label: {
-                        Label("Start run", systemImage: "figure.run")
+                        // Another day's run can be done today: it swaps days with today's (the owner, 2026-12-08).
+                        Label(isToday ? "Start run" : "Do it today", systemImage: "figure.run")
                             .font(.headline)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, LayoutMetrics.compactSpacing)
@@ -67,6 +68,10 @@ struct BuildWorkoutDetailView: View {
         .navigationTitle((workout.scheduledDate ?? .now).formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
         .navigationBarTitleDisplayMode(.inline)
         .traceScreen("Coach workout")
+    }
+
+    private var isToday: Bool {
+        workout.scheduledDate.map { Calendar.current.isDateInToday($0) } ?? true
     }
 
     /// "About 380 m of climb." from the plan, in the unit picked now.

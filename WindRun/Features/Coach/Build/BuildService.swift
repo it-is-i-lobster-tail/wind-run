@@ -306,7 +306,7 @@ enum BuildProjection {
                 syncSteps(practice, meters: session.target.meters, pace: pace, workout: workout, context: context)
             }
             let eventTitle = speed.map { $0.hasRaceDate ? "Race" : "Time trial" } ?? (hasDate ? session.kind.name : "Distance check")
-            let title = speedWorkout?.kind.title ?? practice?.title ?? (session.kind == .event ? eventTitle : session.kind.name)
+            let title = speedWorkout?.kind.title ?? practice?.title ?? (session.kind == .event ? eventTitle : session.title)
             workout.update(
                 kind: session.kind.rawValue,
                 dayOffset: dayOffset,

@@ -65,6 +65,8 @@ struct SavedBuildAnswers: Codable, Hashable {
         )
         settings.targetPace = targetPace
         settings.speedWork = speedWork
+        // The taper follows the event each time, so it isn't saved with the answers.
+        settings.taperWeeks = BuildLimits.defaultTaperWeeks(forMeters: goal.meters)
         return settings
     }
 }
