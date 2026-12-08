@@ -135,7 +135,7 @@
     },
     "What if I miss runs?": {
       "code": {
-        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.shareRemainder": "9995987ddb8825b6",
+        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.shareRemainder": "b3cdf00e0606e722",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.close": "7c4aab6a4577b4c1",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.setLighter": "521afc9f82ff8ca1"
       }
@@ -439,7 +439,7 @@
     },
     "How do I move this week's long run?": {
       "code": {
-        "WindRun/Features/Coach/Build/BuildPlanView.swift#BuildPlanView": "fe3fe5a33e2671d0",
+        "WindRun/Features/Coach/Build/BuildPlanView.swift#BuildPlanView": "a17a4be00e2b02fb",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.moveLongRun": "91b615f229e3508b"
       }
     },
