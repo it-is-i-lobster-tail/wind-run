@@ -248,6 +248,9 @@ struct BuildPlanState: Codable, Hashable {
     var injuries: [BuildInjury]
     /// The time zone the plan's days are in. Nil in plans saved before it was kept.
     var timeZoneID: String? = nil
+    /// Runs done without Wind Run that the runner logged by hand ("I ran this elsewhere"), with only their day and
+    /// distance. Nil in plans saved before.
+    var otherRuns: [CoachRun]? = nil
 
     var openInjuries: [BuildInjury] { injuries.filter(\.isOpen) }
 

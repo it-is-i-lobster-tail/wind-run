@@ -338,6 +338,57 @@ enum BuildEngine {
 
     // MARK: Changes the runner makes
 
+    /// Whether a later run this week can be done today instead: still to do, not the event, and not a long run
+    /// inside the last eight days before the event.
+    static func canDoToday(_ sessionID: UUID, state: BuildPlanState, now: Date, calendar: Calendar) -> Bool {
+        guard state.status.isCurrent, let week = currentWeek(state, now: now, calendar: calendar), !week.closed,
+              let session = week.sessions.first(where: { $0.id == sessionID }) else { return false }
+        let today = calendar.startOfDay(for: now)
+        return session.isToDo && session.kind != .event && session.date > today
+            && (session.kind != .long || BuildGoal.allowsLongRun(on: today, before: state.goalDate, calendar: calendar))
+    }
+
+    /// "Do this workout": a later run this week moves to today and becomes today's workout. A run planned for today
+    /// takes its place on the day it came from (the owner, 2026-12-08: any run, any day).
+    static func doToday(_ sessionID: UUID, state: BuildPlanState, runs: [CoachRun], now: Date, calendar: Calendar) -> BuildPlanState {
+        var state = refresh(state, runs: runs, now: now, calendar: calendar)
+        guard canDoToday(sessionID, state: state, now: now, calendar: calendar),
+              let w = state.weeks.firstIndex(where: { $0.number == state.planCalendar.number(on: now, calendar: calendar) }),
+              let chosen = state.weeks[w].sessions.firstIndex(where: { $0.id == sessionID }) else { return state }
+        let today = calendar.startOfDay(for: now)
+        let from = state.weeks[w].sessions[chosen].date
+        if let todays = state.weeks[w].plannedSessionIndex(on: today, calendar: calendar) {
+            state.weeks[w].sessions[todays].date = from
+        }
+        state.weeks[w].sessions[chosen].date = today
+        state.weeks[w].sessions.sort { $0.date < $1.date }
+        return refresh(state, runs: runs, now: now, calendar: calendar)
+    }
+
+    /// "I ran this elsewhere": a run done without Wind Run, logged by hand with its distance, ticks the session off.
+    /// It counts on the session's day, or today for a later run (which then swaps days, as a run started from
+    /// it would). A session already marked missed is open again for it.
+    static func logRunElsewhere(_ sessionID: UUID, meters: Double, state: BuildPlanState, runs: [CoachRun], now: Date, calendar: Calendar) -> BuildPlanState {
+        var state = refresh(state, runs: runs, now: now, calendar: calendar)
+        guard meters > 0, let w = state.weeks.firstIndex(where: { !$0.closed && $0.sessions.contains { $0.id == sessionID } }),
+              let i = state.weeks[w].sessions.firstIndex(where: { $0.id == sessionID }),
+              state.weeks[w].sessions[i].status.runID == nil else { return state }
+        let today = calendar.startOfDay(for: now)
+        let day = min(state.weeks[w].sessions[i].date, today)
+        let start = calendar.date(byAdding: .hour, value: 12, to: day) ?? day
+        if state.weeks[w].sessions[i].status == .missed { state.weeks[w].sessions[i].status = .planned }
+        let run = CoachRun(start: start, meters: meters, plannedSessionID: sessionID)
+        state.otherRuns = (state.otherRuns ?? []) + [run]
+        return refresh(state, runs: runs + [run], now: now, calendar: calendar)
+    }
+
+    /// Takes back a run logged by hand. Its session is planned again, or missed once its day is past.
+    static func removeRunElsewhere(_ runID: UUID, state: BuildPlanState, runs: [CoachRun], now: Date, calendar: Calendar) -> BuildPlanState {
+        var state = state
+        state.otherRuns?.removeAll { $0.id == runID }
+        return refresh(state, runs: runs.filter { $0.id != runID }, now: now, calendar: calendar)
+    }
+
     /// Swap roles on a run day or move the workout onto a rest day for this week.
     static func moveLongRun(to day: Weekday, state: BuildPlanState, runs: [CoachRun], now: Date, calendar: Calendar) -> BuildPlanState {
         var state = refresh(state, runs: runs, now: now, calendar: calendar)

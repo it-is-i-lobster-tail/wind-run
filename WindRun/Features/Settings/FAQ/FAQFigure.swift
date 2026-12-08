@@ -51,7 +51,7 @@ private struct WeeklyLoopChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FlowStep(number: 1, title: "Run your week", detail: "Every run you record with Wind Run counts toward the week's distance, planned or not.")
+            FlowStep(number: 1, title: "Run your week", detail: "Every run counts toward the week's distance, planned or not: from Wind Run, Apple Health, or logged by hand.")
             FlowArrow()
             FlowStep(number: 2, title: "The week ends", detail: "Then the coach plans the next one:")
             FlowArrow()
