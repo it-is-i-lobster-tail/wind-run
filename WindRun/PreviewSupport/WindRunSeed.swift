@@ -22,7 +22,7 @@ enum WindRunSeed {
 
     /// A Build Distance plan from 30 km a week toward a hilly half marathon 14 weeks out, on Tuesdays, Thursdays,
     /// Saturdays and Sundays. `-seedCoachPlan taper` starts it 3 weeks ago with the event 13 days out, so this week
-    /// is the taper week and starts today; `-seedCoachPlan backToBack` is a 50K from 80 km a week, so Saturday's long run stops at
+    /// is the taper week and starts today; `-seedCoachPlan backToBack` is a 50-mile event from 80 km a week, so Saturday's long run stops at
     /// 20 mi and Sunday is a back-to-back run.
     static func addSamplePlan(to context: ModelContext) {
         let calendar = Calendar.current
@@ -33,12 +33,14 @@ enum WindRunSeed {
         var started = Date.now
         var event = GoalEvent.halfMarathon
         var weekly = 30_000.0
+        var meters: Double?
         switch variant {
         case "taper":
             date = calendar.date(byAdding: .day, value: 13, to: today) ?? .now
             started = calendar.date(byAdding: .day, value: -21, to: .now) ?? .now
         case "backToBack":
-            event = .fiftyK
+            event = .custom
+            meters = 80_467
             weekly = 80_000
         default:
             break
@@ -46,7 +48,7 @@ enum WindRunSeed {
         var settings = BuildSettings(
             currentWeeklyMeters: weekly,
             currentWeeklyClimbMeters: 400,
-            goal: BuildGoal(event: event, climbMeters: 600, date: date),
+            goal: BuildGoal(event: event, meters: meters, climbMeters: 600, date: date),
             runDays: [.tuesday, .thursday, .saturday, .sunday]
         )
         settings.taperWeeks = BuildLimits.defaultTaperWeeks(forMeters: settings.goal.meters)

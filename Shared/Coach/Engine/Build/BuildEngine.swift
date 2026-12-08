@@ -366,26 +366,41 @@ enum BuildEngine {
     }
 
     /// "I ran this elsewhere": a run done without Wind Run, logged by hand with its distance, ticks the session off.
-    /// It counts on the session's day, or today for a later run (which then swaps days, as a run started from
-    /// it would). A session already marked missed is open again for it.
+    /// It counts on the session's day, or today for a later run. A later run moves to today on its own: the other
+    /// runs stay on their days, so a run moved with Do today isn't pushed somewhere else. A session already marked
+    /// missed is open again for it.
     static func logRunElsewhere(_ sessionID: UUID, meters: Double, state: BuildPlanState, runs: [CoachRun], now: Date, calendar: Calendar) -> BuildPlanState {
         var state = refresh(state, runs: runs, now: now, calendar: calendar)
         guard meters > 0, let w = state.weeks.firstIndex(where: { !$0.closed && $0.sessions.contains { $0.id == sessionID } }),
               let i = state.weeks[w].sessions.firstIndex(where: { $0.id == sessionID }),
               state.weeks[w].sessions[i].status.runID == nil else { return state }
         let today = calendar.startOfDay(for: now)
-        let day = min(state.weeks[w].sessions[i].date, today)
+        let planned = state.weeks[w].sessions[i].date
+        let day = min(planned, today)
         let start = calendar.date(byAdding: .hour, value: 12, to: day) ?? day
         if state.weeks[w].sessions[i].status == .missed { state.weeks[w].sessions[i].status = .planned }
-        let run = CoachRun(start: start, meters: meters, plannedSessionID: sessionID)
+        var run = CoachRun(start: start, meters: meters, plannedSessionID: sessionID)
+        if planned > today {
+            run.movedFrom = planned
+            state.weeks[w].sessions[i].date = today
+            state.weeks[w].sessions.sort { $0.date < $1.date }
+        }
         state.otherRuns = (state.otherRuns ?? []) + [run]
         return refresh(state, runs: runs + [run], now: now, calendar: calendar)
     }
 
-    /// Takes back a run logged by hand. Its session is planned again, or missed once its day is past.
+    /// Takes back a run logged by hand. Its session is planned again, back on its own day when that's still to
+    /// come, or missed once its day is past.
     static func removeRunElsewhere(_ runID: UUID, state: BuildPlanState, runs: [CoachRun], now: Date, calendar: Calendar) -> BuildPlanState {
         var state = state
+        let removed = state.otherRuns?.first { $0.id == runID }
         state.otherRuns?.removeAll { $0.id == runID }
+        if let removed, let from = removed.movedFrom, from >= calendar.startOfDay(for: now), let id = removed.plannedSessionID,
+           let w = state.weeks.firstIndex(where: { !$0.closed && $0.sessions.contains { $0.id == id } }),
+           let i = state.weeks[w].sessions.firstIndex(where: { $0.id == id }) {
+            state.weeks[w].sessions[i].date = from
+            state.weeks[w].sessions.sort { $0.date < $1.date }
+        }
         return refresh(state, runs: runs.filter { $0.id != runID }, now: now, calendar: calendar)
     }
 

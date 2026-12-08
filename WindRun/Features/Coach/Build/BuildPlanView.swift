@@ -150,15 +150,23 @@ struct BuildPlanView: View {
                         // "Do this workout": a later run moves to today and becomes today's workout (the owner,
                         // 2026-12-08).
                         if let id = workout.sessionID, BuildEngine.canDoToday(id, state: state, now: .now, calendar: .current) {
-                            Button("Do today") {
+                            Button {
                                 Trace.tap("Coach plan", "Do today", ["kind": workout.kind])
                                 perform { state, runs, now, calendar in
                                     BuildEngine.doToday(id, state: state, runs: runs, now: now, calendar: calendar)
                                 }
+                            } label: {
+                                // Drawn by hand: the card's plain button style flattens `.bordered` to bare text.
+                                Text("Do today")
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .foregroundStyle(.tint)
+                                    .background(Capsule().fill(.tint.opacity(0.15)))
+                                    .contentShape(Capsule())
                             }
-                            .font(.subheadline.weight(.semibold))
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.capsule)
+                            .buttonStyle(.plain)
+                            .fixedSize()
                             .accessibilityHint("Makes this today's workout. Today's run moves to its day.")
                         }
                     }
@@ -267,22 +275,36 @@ private struct WorkoutRow: View {
                     Text(RunFormat.plannedDistance(meters, unit: unit))
                         .font(.body.weight(.semibold).monospacedDigit())
                 }
-                Text(climb >= 1 ? "\(workout.title) · \(unit.climb(climb)) climb" : workout.title)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                // One line when it fits, else the climb on a line of its own rather than broken mid-phrase.
+                Group {
+                    if climb >= 1 {
+                        ViewThatFits(in: .horizontal) {
+                            Text("\(workout.title) · \(unit.climb(climb)) climb")
+                                .lineLimit(1)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(workout.title)
+                                Text("\(unit.climb(climb)) climb")
+                            }
+                        }
+                    } else {
+                        Text(workout.title)
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
             }
             Spacer()
             if workout.isDone, CoachDoneRun.isShort(doneMeters, of: workout), let doneMeters {
                 // Ticked off by a shorter run: how far it went, and half a circle rather than a full tick.
                 HStack(spacing: 4) {
-                    Text(RunFormat.distance(doneMeters, unit: unit))
+                    Text(RunFormat.plannedDistance(doneMeters, unit: unit))
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(.secondary)
                     Image(systemName: "circle.lefthalf.filled")
                         .foregroundStyle(.tint)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Done with a shorter run, \(RunFormat.distance(doneMeters, unit: unit))")
+                .accessibilityLabel("Done with a shorter run, \(RunFormat.plannedDistance(doneMeters, unit: unit))")
             } else if workout.isDone {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.tint)

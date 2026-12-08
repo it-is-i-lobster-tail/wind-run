@@ -60,8 +60,11 @@ struct AnyRunAnyDayTests {
         #expect(state.otherRuns?.count == 1)
         #expect(logged.meters == 5_500)
         #expect(logged.plannedSessionID == thursday.id)
-        // A later run done today counts today, so it swaps days with today's run.
+        // A later run done today counts today, and moves to today on its own.
         #expect(Self.calendar.isDate(logged.start, inSameDayAs: tuesday))
+        #expect(logged.movedFrom == thursday.date)
+        let todays = try #require(state.week(1)?.sessions.first { Weekday(of: $0.date, calendar: Self.calendar) == .tuesday && $0.id != thursday.id })
+        #expect(todays.status == .planned)
         let week = try #require(state.week(1))
         #expect(week.sessions.first { $0.id == thursday.id }?.status == .done(runID: logged.id))
         #expect(abs(week.done.meters - 5_500) < 0.01)
@@ -69,7 +72,29 @@ struct AnyRunAnyDayTests {
         state = BuildEngine.removeRunElsewhere(logged.id, state: state, runs: [logged], now: tuesday, calendar: Self.calendar)
         #expect(state.otherRuns?.isEmpty == true)
         #expect(state.week(1)?.sessions.first { $0.id == thursday.id }?.status == .planned)
+        #expect(state.week(1)?.sessions.first { $0.id == thursday.id }?.date == thursday.date)
         #expect(state.week(1)?.done.meters == 0)
+    }
+
+    /// Do today on Thursday's run, then a long run logged by hand: Thursday's run stays today's workout instead of
+    /// being pushed to the long run's day, and taking the log back puts the long run on its own day again.
+    @Test func loggingByHandLeavesOtherRunsWhereTheyAre() throws {
+        let tuesday = Self.at(1)
+        var state = BuildEngine.refresh(started(), runs: [], now: tuesday, calendar: Self.calendar)
+        let thursday = try Self.session(.thursday, in: state)
+        let long = try #require(state.week(1)?.sessions.first { $0.kind == .long })
+        state = BuildEngine.doToday(thursday.id, state: state, runs: [], now: tuesday, calendar: Self.calendar)
+        state = BuildEngine.logRunElsewhere(long.id, meters: 11_000, state: state, runs: [], now: tuesday, calendar: Self.calendar)
+        let logged = try #require(state.otherRuns?.first)
+        #expect(BuildEngine.todaysSessions(state, now: tuesday, calendar: Self.calendar).contains { $0.id == thursday.id })
+        let moved = try #require(state.week(1)?.sessions.first { $0.id == thursday.id })
+        #expect(Self.calendar.isDate(moved.date, inSameDayAs: tuesday))
+        #expect(moved.status == .planned)
+
+        state = BuildEngine.removeRunElsewhere(logged.id, state: state, runs: [logged], now: tuesday, calendar: Self.calendar)
+        #expect(state.week(1)?.sessions.first { $0.id == long.id }?.date == long.date)
+        #expect(state.week(1)?.sessions.first { $0.id == long.id }?.status == .planned)
+        #expect(Self.calendar.isDate(try #require(state.week(1)?.sessions.first { $0.id == thursday.id }).date, inSameDayAs: tuesday))
     }
 
     /// A run from Tuesday logged on Thursday: Tuesday was missed, and now it's done on its own day.

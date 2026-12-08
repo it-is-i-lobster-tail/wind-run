@@ -91,7 +91,7 @@
     "How do I set up a plan?": {
       "code": {
         "WindRun/Features/Coach/Start/CoachStartView.swift#CoachStartView": "5e61f49f594e4d6a",
-        "WindRun/Features/Coach/Build/BuildSetupView.swift#BuildSetupView": "a8f471087ec17fb6",
+        "WindRun/Features/Coach/Build/BuildSetupView.swift#BuildSetupView": "3df9a5093b3b6ac1",
         "WindRun/Features/Coach/Build/BuildSetupModel.swift#BuildSetupModel": "a4b4707cc3741c42",
         "WindRun/Features/Coach/Build/RecentRunsReader.swift#RecentRunsReader": "f84bb4326ccd0d20"
       }
@@ -439,7 +439,7 @@
     },
     "How do I move this week's long run?": {
       "code": {
-        "WindRun/Features/Coach/Build/BuildPlanView.swift#BuildPlanView": "4b7eed90736a7038",
+        "WindRun/Features/Coach/Build/BuildPlanView.swift#BuildPlanView": "c6a7b9b91e1f13fa",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.moveLongRun": "91b615f229e3508b"
       }
     },
@@ -467,15 +467,15 @@
       "code": {
         "Shared/Coach/Engine/Build/BuildGoal.swift#BuildLimits": "3742b0f270fdbf7d",
         "Shared/Coach/Engine/Build/BuildPlanner.swift#BuildPlanner.weekKind": "7b8d319e3def30a7",
-        "WindRun/Features/Coach/Build/BuildSetupView.swift#BuildSetupView": "a8f471087ec17fb6",
+        "WindRun/Features/Coach/Build/BuildSetupView.swift#BuildSetupView": "3df9a5093b3b6ac1",
         "WindRun/Features/Coach/Build/BuildSheets.swift#BuildPlanSettingsView": "1d4249f3ae234208"
       }
     },
     "What if I ran without Wind Run?": {
       "code": {
-        "WindRun/Features/Coach/Build/RanElsewhere.swift": "abdec8b1c4f5f4bb",
+        "WindRun/Features/Coach/Build/RanElsewhere.swift": "f825fad1cd6f42c4",
         "WindRun/Features/Coach/Build/RecentRunsReader.swift#RecentRunsReader.updatePlanHealthRuns": "d520f9fddc155a42",
-        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.logRunElsewhere": "51838f8f299f372d"
+        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.logRunElsewhere": "c2a65666d44a15f0"
       }
     },
     "What's a back-to-back run?": {

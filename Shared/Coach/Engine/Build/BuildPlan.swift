@@ -14,6 +14,9 @@ struct CoachRun: Codable, Hashable, Identifiable {
     var climb: Double
     /// The planned run the runner started it from, if any.
     var plannedSessionID: UUID?
+    /// A run logged by hand for a later day's run: the day that run was planned for, so taking the log back puts
+    /// it there again.
+    var movedFrom: Date?
 
     init(id: UUID = UUID(), start: Date, meters: Double, climb: Double = 0, plannedSessionID: UUID? = nil) {
         self.id = id

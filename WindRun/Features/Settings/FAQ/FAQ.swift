@@ -210,7 +210,7 @@ extension FAQ {
                     "Every 4th week is an easy week, 25% under the building week before it. It gives your body time to catch up on the work, so you start the next weeks fresher. Here's how a plan can build up:",
                     .figure(.buildUp),
                     "You can space easy weeks every 3 to 6 weeks in Plan settings, or tap the weeks you want. The week of your event is always an easy one, and the event itself counts toward it.",
-                    "Before race day you ease off for 1 or 2 weeks: 2 for anything longer than a 10K, 1 for a 5K or 10K, and you can change it. With 2, the week before your event is a taper week: half your last building week, with no long run and one pace run kept to stay sharp.",
+                    "Before race day you ease off for 1 or 2 weeks: 2 for anything longer than a 10K, 1 for a 5K or 10K, and you can change it. With 2, the week before your event is a taper week: half your last building week, all easy runs, with no long run.",
                 ]
             ),
             Entry(

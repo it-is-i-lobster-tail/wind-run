@@ -150,7 +150,8 @@ private struct BuildUpChart: View {
                 }
                 GridRow {
                     LegendItem(color: color(.taper), title: "Taper week")
-                    LegendItem(color: color(.event), title: "Event week")
+                    // As on the plan's timeline: the event week is an easy week, marked with the flag.
+                    Label("Event week", systemImage: "flag.checkered")
                 }
             }
             .font(.caption)
@@ -167,7 +168,7 @@ private struct BuildUpChart: View {
         case .building: .accentColor
         case .easy: .accentColor.opacity(VisualOpacity.standard)
         case .taper: .orange.opacity(VisualOpacity.standard)
-        case .event: .orange
+        case .event: .accentColor.opacity(VisualOpacity.standard)
         }
     }
 
