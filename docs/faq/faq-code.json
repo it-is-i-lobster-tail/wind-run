@@ -10,7 +10,7 @@
     "Why was Wind Run made?": {
       "code": {
         "README.md": "7c00a0e07ecfcfe9",
-        "PRIVACY.md": "e68b9401415aac1e"
+        "PRIVACY.md": "975b994c46fceac3"
       }
     },
     "Who is Wind Run for?": {
@@ -21,7 +21,7 @@
     },
     "Is my running private?": {
       "code": {
-        "PRIVACY.md": "e68b9401415aac1e"
+        "PRIVACY.md": "975b994c46fceac3"
       }
     },
     "How do I start a run?": {
@@ -93,7 +93,7 @@
         "WindRun/Features/Coach/Start/CoachStartView.swift#CoachStartView": "5e61f49f594e4d6a",
         "WindRun/Features/Coach/Build/BuildSetupView.swift#BuildSetupView": "a8f471087ec17fb6",
         "WindRun/Features/Coach/Build/BuildSetupModel.swift#BuildSetupModel": "a4b4707cc3741c42",
-        "WindRun/Features/Coach/Build/RecentRunsReader.swift#RecentRunsReader": "76930167d127646d"
+        "WindRun/Features/Coach/Build/RecentRunsReader.swift#RecentRunsReader": "f84bb4326ccd0d20"
       }
     },
     "How does the coach plan each week?": {
@@ -439,13 +439,13 @@
     },
     "How do I move this week's long run?": {
       "code": {
-        "WindRun/Features/Coach/Build/BuildPlanView.swift#BuildPlanView": "a17a4be00e2b02fb",
+        "WindRun/Features/Coach/Build/BuildPlanView.swift#BuildPlanView": "4b7eed90736a7038",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.moveLongRun": "91b615f229e3508b"
       }
     },
     "Can I change a coach workout?": {
       "code": {
-        "WindRun/Features/Coach/Build/BuildWorkoutDetailView.swift#BuildWorkoutDetailView": "40dd6d7a14dfd103",
+        "WindRun/Features/Coach/Build/BuildWorkoutDetailView.swift#BuildWorkoutDetailView": "39a2970c4425a767",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.setLighter": "521afc9f82ff8ca1",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.useEasyRun": "cdd123554dd9eb45"
       }
@@ -469,6 +469,13 @@
         "Shared/Coach/Engine/Build/BuildPlanner.swift#BuildPlanner.weekKind": "7b8d319e3def30a7",
         "WindRun/Features/Coach/Build/BuildSetupView.swift#BuildSetupView": "a8f471087ec17fb6",
         "WindRun/Features/Coach/Build/BuildSheets.swift#BuildPlanSettingsView": "1d4249f3ae234208"
+      }
+    },
+    "What if I ran without Wind Run?": {
+      "code": {
+        "WindRun/Features/Coach/Build/RanElsewhere.swift": "abdec8b1c4f5f4bb",
+        "WindRun/Features/Coach/Build/RecentRunsReader.swift#RecentRunsReader.updatePlanHealthRuns": "d520f9fddc155a42",
+        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.logRunElsewhere": "51838f8f299f372d"
       }
     },
     "What's a back-to-back run?": {

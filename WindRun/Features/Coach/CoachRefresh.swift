@@ -40,6 +40,15 @@ private struct CoachRefresh: ViewModifier {
 
     private func refresh() {
         guard let plan else { return }
-        BuildService(context: modelContext).refresh(plan)
+        let service = BuildService(context: modelContext)
+        service.refresh(plan)
+        // Runs other apps saved to Apple Health count too: once they're read, the plan catches up with them.
+        let since = Calendar.current.date(byAdding: .day, value: -BuildService.runsBefore, to: plan.startDate) ?? plan.startDate
+        let context = modelContext
+        Task {
+            if await RecentRunsReader.updatePlanHealthRuns(in: context, since: since) {
+                BuildService(context: context).refresh(plan)
+            }
+        }
     }
 }

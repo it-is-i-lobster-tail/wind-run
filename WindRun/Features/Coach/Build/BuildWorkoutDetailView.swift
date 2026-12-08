@@ -42,9 +42,14 @@ struct BuildWorkoutDetailView: View {
                 }
 
                 if workout.isDone {
-                    DoneRunCard(workout: workout, run: CoachDoneRun.run(for: workout, in: modelContext), unit: unit)
+                    if let run = CoachDoneRun.run(for: workout, in: modelContext) {
+                        DoneRunCard(workout: workout, run: run, unit: unit)
+                    } else {
+                        OtherDoneRunCard(workout: workout, unit: unit)
+                    }
                 } else if !BuildRunStart.canStart(workout) {
                     Text("Long runs finish at least eight days before your event.")
+                    RanElsewhereButton(workout: workout, unit: unit)
                 } else {
                     Button {
                         Trace.tap("Coach workout", "Start run", ["kind": workout.kind])
@@ -60,6 +65,7 @@ struct BuildWorkoutDetailView: View {
                     LiveSensorReadyChips()
                         .frame(maxWidth: .infinity)
                     CoachWorkoutChanges(workout: workout)
+                    RanElsewhereButton(workout: workout, unit: unit)
                 }
             }
             .padding()

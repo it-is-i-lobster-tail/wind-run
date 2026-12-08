@@ -237,7 +237,7 @@ extension FAQ {
                 answer: [
                     "Open a run that's still to come from your week on the Coach tab and tap Change workout. Make this run 25% shorter takes a quarter off it, and Restore planned distance puts it back.",
                     "For a speed session, Run easy instead turns it into an easy run, and Restore planned effort turns it back.",
-                    "Want to do another day's run today? Open it and tap Do it today. It swaps days with today's run.",
+                    "Want to do another day's run today? Tap Do today next to it on the Coach tab, and it becomes today's workout on the Run tab and your watch. Today's run moves to its day. Do it today on the run's page starts it straight away.",
                     shot("coach-change-workout", "Change workout, on a run from your week."),
                 ]
             ),
@@ -259,6 +259,14 @@ extension FAQ {
                 answer: [
                     "Pick 1 or 2 weeks under Race day, in setup or Plan settings. Anything longer than a 10K starts at 2 weeks, and a 5K or 10K at 1.",
                     "With 1 week, only your event week is lighter. With 2, the week before it is a taper week too: half your last building week, no long run, and one pace run to stay sharp.",
+                ]
+            ),
+            Entry(
+                question: "What if I ran without Wind Run?",
+                answer: [
+                    "Runs other apps save to Apple Health, such as a Garmin or Apple's Workout app, count on their own once you've let Wind Run read your workouts. They tick off that day's run with their real distance.",
+                    "For a run that isn't in Health, open the run on the Coach tab and tap I ran this elsewhere, then type how far you went. Remove this run takes it back.",
+                    "Short of the plan? Only the week's total counts: the rest is shared over the week's runs left.",
                 ]
             ),
             Entry(

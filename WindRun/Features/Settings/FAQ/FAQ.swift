@@ -192,7 +192,7 @@ extension FAQ {
                     "Go further's setup is one form: your event, its date, the days you run, your usual long day, and how long to ease off before race day. The date is optional: without one, the plan is one 8-week block. Your weekly distance and climb right now are filled in from the last 4 weeks of runs, including ones other apps saved to Apple Health, and you can change them.",
                     "A timeline under the form shows when you'd reach your peak week, at 10% a week and at 5% a week, and redraws as you change anything.",
                     "If even 10% a week can't get you there, the plan still starts. It says your goal is ambitious and that you may need to walk some of your event.",
-                    "Once the plan starts, only runs recorded with Wind Run count toward each week.",
+                    "Once the plan starts, runs recorded with Wind Run count toward each week, and so do runs other apps save to Apple Health (once you've allowed Wind Run to read them) and runs you log with I ran this elsewhere.",
                     shot("coach-start", "Go further or Go faster, on the Coach tab."),
                 ]
             ),
@@ -219,7 +219,7 @@ extension FAQ {
                     "The long run comes first, on your usual long day, and takes the biggest share. The run after it is the shortest, to help you recover.",
                     .figure(.weekSplit),
                     "With 5 or more run days, the long run gets twice the share of each of the others.",
-                    "Runs can be done in any order. Open another day's run and tap Do it today, and the two days swap.",
+                    "Runs can be done in any order. Tap Do today next to another day's run, and it swaps days with today's.",
                     "You can move one week's long run from that week's page, and change your usual long day in Plan settings. The last seven days before your event are only easy runs and rest, and a taper week has no long run.",
                     "A long run never goes past 20 mi (32 km). On bigger weeks the rest moves to the run after it, so it becomes a back-to-back run.",
                 ]

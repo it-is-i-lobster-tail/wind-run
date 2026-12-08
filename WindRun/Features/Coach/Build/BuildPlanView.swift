@@ -132,20 +132,36 @@ struct BuildPlanView: View {
                             .foregroundStyle(.secondary)
                     }
                     // Runs from other apps in Health fill setup's numbers in, but the week counts Wind Run's.
-                    Text("Do the week's runs in any order. Runs you record with Wind Run count toward the week.")
+                    Text("Do the week's runs in any order. Runs from Wind Run and Apple Health count toward the week.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                let doneMeters = CoachDoneRun.meters(in: week, context: modelContext)
+                let doneMeters = CoachDoneRun.meters(in: week, context: modelContext, others: service.runs(for: state))
                 ForEach(stored.workouts) { workout in
-                    NavigationLink(value: workout) {
-                        WorkoutRow(
-                            workout: workout, unit: unit, climb: state.climb(ofSession: workout.sessionID),
-                            doneMeters: workout.sessionID.flatMap { doneMeters[$0] } ?? workout.runs.first { $0.status == .complete }?.distanceMeters
-                        )
+                    HStack(alignment: .center, spacing: 8) {
+                        NavigationLink(value: workout) {
+                            WorkoutRow(
+                                workout: workout, unit: unit, climb: state.climb(ofSession: workout.sessionID),
+                                doneMeters: workout.sessionID.flatMap { doneMeters[$0] } ?? workout.runs.first { $0.status == .complete }?.distanceMeters
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .simultaneousGesture(TapGesture().onEnded { Trace.tap("Coach plan", "This week's run") })
+                        // "Do this workout": a later run moves to today and becomes today's workout (the owner,
+                        // 2026-12-08).
+                        if let id = workout.sessionID, BuildEngine.canDoToday(id, state: state, now: .now, calendar: .current) {
+                            Button("Do today") {
+                                Trace.tap("Coach plan", "Do today", ["kind": workout.kind])
+                                perform { state, runs, now, calendar in
+                                    BuildEngine.doToday(id, state: state, runs: runs, now: now, calendar: calendar)
+                                }
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .accessibilityHint("Makes this today's workout. Today's run moves to its day.")
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .simultaneousGesture(TapGesture().onEnded { Trace.tap("Coach plan", "This week's run") })
                 }
                 let alternatives = week.longRunDestinations(on: .now, event: state.goalDate, calendar: .current)
                 if !alternatives.isEmpty {
