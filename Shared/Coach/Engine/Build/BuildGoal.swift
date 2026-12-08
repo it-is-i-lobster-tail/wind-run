@@ -146,6 +146,9 @@ struct BuildSettings: Codable, Hashable {
     /// The days the runner runs. Only a way to split the week; the week's total is what counts.
     var runDays: [Weekday]
     var easyWeeks: EasyWeekSchedule
+    /// Weeks of taper at the end, the event week included: 1 is just the event week, 2 adds a taper week before it.
+    /// Nil in plans saved before this, which had the event week only.
+    var taperWeeks: Int?
     var targetPace: ClosedRange<Double>?
     var speedWork: Bool?
     var preferredLongDay: Weekday?
@@ -159,6 +162,9 @@ struct BuildSettings: Codable, Hashable {
     var hasEventDate: Bool?
 
     var isSpeed: Bool { speed != nil }
+    /// The weeks of taper this plan uses, 1 or 2. A plan with no event date ends in a distance check, not a race, so
+    /// it has no taper week.
+    var taper: Int { hasDate ? (taperWeeks ?? 1).clamped(to: BuildLimits.taperWeekChoices) : 1 }
     /// True unless the runner picked no date.
     var hasDate: Bool { hasEventDate ?? true }
 
@@ -206,6 +212,21 @@ enum BuildLimits {
     static let minGrowth = 0.05
     /// An easy week is 25% under the last building week (the recovery-week rule the coach always had).
     static let easyWeekShare = 0.75
+    /// The taper week, the one before the event week, is half the last building week with no long run, and keeps
+    /// its pace session (the owner, 2026-12-07: taper 7 to 14 days out by about 50%, with just enough intensity to
+    /// hold fitness).
+    static let taperShare = 0.5
+    /// The runner picks 1 or 2 weeks of taper (the event week, or a taper week and the event week). Plans saved
+    /// before had the event week only.
+    static let taperWeekChoices = 1 ... 2
+
+    /// A new plan's taper: 2 weeks for anything over 10K, 1 for a 10K or shorter (the owner, 2026-12-08).
+    static func defaultTaperWeeks(forMeters meters: Double) -> Int {
+        meters > RaceDistance.tenK + 1 ? 2 : 1
+    }
+    /// No training long run goes past 20 mi (about 3 to 3.5 hours at an easy pace). What the long run would be past
+    /// it is run the next day (the owner, 2026-12-07).
+    static let longRunMaxMeters = 32_186.88
     /// The peak week is 1.5 times the event, and never under 16 km (10 mi) for distance.
     static let peakMultiple = 1.5
     static let minimumPeakMeters = 16_093.44

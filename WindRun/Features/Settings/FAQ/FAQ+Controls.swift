@@ -206,7 +206,7 @@ extension FAQ {
             Entry(
                 question: "Where are my plan's settings?",
                 answer: [
-                    "On the Coach tab, tap the settings button at the top right. Plan settings lets you change your run days and your usual long run day, choose how easy weeks are planned, and set heart rate coaching.",
+                    "On the Coach tab, tap the settings button at the top right. Plan settings lets you change your run days and your usual long run day, choose how easy weeks are planned, pick how long to ease off before race day, and set heart rate coaching.",
                     "Runs you've done this week stay where they are. What's left of the week is shared over your new days.",
                     shot("coach-plan-settings", "The settings button opens Plan settings."),
                 ]
@@ -237,6 +237,7 @@ extension FAQ {
                 answer: [
                     "Open a run that's still to come from your week on the Coach tab and tap Change workout. Make this run 25% shorter takes a quarter off it, and Restore planned distance puts it back.",
                     "For a speed session, Run easy instead turns it into an easy run, and Restore planned effort turns it back.",
+                    "Want to do another day's run today? Open it and tap Do it today. It swaps days with today's run.",
                     shot("coach-change-workout", "Change workout, on a run from your week."),
                 ]
             ),
@@ -251,6 +252,20 @@ extension FAQ {
                 question: "What happens when my plan ends?",
                 answer: [
                     "The Coach tab says well done, with how long you trained and your biggest week. Tap Plan your next event to start a new plan from where you are now.",
+                ]
+            ),
+            Entry(
+                question: "How long do I ease off before race day?",
+                answer: [
+                    "Pick 1 or 2 weeks under Race day, in setup or Plan settings. Anything longer than a 10K starts at 2 weeks, and a 5K or 10K at 1.",
+                    "With 1 week, only your event week is lighter. With 2, the week before it is a taper week too: half your last building week, no long run, and one pace run to stay sharp.",
+                ]
+            ),
+            Entry(
+                question: "What's a back-to-back run?",
+                answer: [
+                    "A long run never goes past 20 mi (32 km), about 3 to 3½ hours. When a big week would make it longer, the rest goes on the run after it. When that's the next day, it's called a back-to-back run.",
+                    "Running again on tired legs builds endurance with much less wear than one all-day run. Race day is the only run allowed to be longer.",
                 ]
             ),
         ]),

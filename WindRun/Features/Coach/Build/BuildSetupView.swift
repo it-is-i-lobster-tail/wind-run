@@ -30,6 +30,7 @@ struct BuildSetupView: View {
                 whereYouAreGoing
                 runDays
                 easyWeeks
+                if model.settings.hasDate { taper }
                 timeline
             }
             .scrollDismissesKeyboard(.immediately)
@@ -122,6 +123,21 @@ struct BuildSetupView: View {
             Text("Run days")
         } footer: {
             Text(DayChip.footer(runs: model.settings.runDays.count))
+        }
+    }
+
+    private var taper: some View {
+        Section {
+            Picker("Ease off before race day", selection: Binding(get: { model.settings.taper }, set: { model.settings.taperWeeks = $0 })) {
+                Text("1 week").tag(1)
+                Text("2 weeks").tag(2)
+            }
+        } header: {
+            Text("Race day")
+        } footer: {
+            Text(model.settings.taper == 1
+                ? "Your event week is lighter, so you're fresh on race day."
+                : "Half the running the week before, then a light event week, so you're fresh on race day.")
         }
     }
 

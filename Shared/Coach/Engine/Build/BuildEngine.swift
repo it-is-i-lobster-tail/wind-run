@@ -95,10 +95,10 @@ enum BuildEngine {
                 state.holdNext = false
             }
         } else {
-            kind = BuildPlanner.weekKind(number, count: count, schedule: state.settings.easyWeeks)
+            kind = BuildPlanner.weekKind(number, count: count, schedule: state.settings.easyWeeks, taperWeeks: state.settings.taper)
             switch kind {
-            case .goal, .easy:
-                target = state.base.scaled(by: BuildLimits.easyWeekShare)
+            case .goal, .easy, .taper:
+                target = state.base.scaled(by: kind == .taper ? BuildLimits.taperShare : BuildLimits.easyWeekShare)
             default:
                 let hold = state.holdsNextBuildingWeek
                 let timeline = BuildPlanner.timeline(state.settings, planCalendar: state.planCalendar, from: number, base: state.base, hold: hold)
@@ -127,15 +127,26 @@ enum BuildEngine {
         guard week.target.meters > 0 else { return [] }
         let dates = BuildPlanner.runDates(week: week.number, planCalendar: state.planCalendar, runDays: state.settings.runDays, from: from, calendar: calendar)
         guard week.kind == .goal else {
-            let shares = BuildPlanner.allocation(state.settings)
-            return dates.map { date in
+            var shares = BuildPlanner.allocation(state.settings)
+            if week.kind == .taper {
+                // No long run in the taper week (the owner, 2026-12-07): the long day gets an easy run's share.
+                let longDay = state.settings.longDay
+                if let easiest = shares.filter({ $0.key != longDay }).values.max() { shares[longDay] = easiest }
+            }
+            // The shares stay as they are, for pace practice to find its run; the week's runs add up to its target.
+            let sum = shares.values.reduce(0, +)
+            let scale = week.kind == .taper && sum > 0 ? 1 / sum : 1
+            var planned = dates.map { date in
                 let day = Weekday(of: date, calendar: calendar)
                 let share = shares[day] ?? 0
-                let kind: BuildSessionKind = day == state.settings.longDay ? .long : .easy
-                var session = BuildSession(date: date, kind: kind, target: week.target.scaled(by: share))
+                // The taper week has no long run: the last one is the week before (the owner, 2026-12-07).
+                let kind: BuildSessionKind = day == state.settings.longDay && week.kind != .taper ? .long : .easy
+                var session = BuildSession(date: date, kind: kind, target: week.target.scaled(by: share * scale))
                 session.allocationShare = share
                 return session
             }
+            BuildPlanner.capLongRun(&planned, calendar: calendar)
+            return planned
         }
         // The goal week: easy runs before the event, and the event on the day.
         let goal = state.settings.goal
@@ -288,6 +299,7 @@ enum BuildEngine {
                 climb: max(0, min(cap.climb, volume.climb) - cut.climb)
             )
         }
+        BuildPlanner.capLongRun(&week.sessions, calendar: calendar)
     }
 
     /// Closes a finished week. A building week under 90% done is repeated; two weeks in a row under half done start
@@ -400,6 +412,14 @@ enum BuildEngine {
     static func changeEasyWeeks(_ schedule: EasyWeekSchedule, state: BuildPlanState, runs: [CoachRun], now: Date, calendar: Calendar) -> BuildPlanState {
         var state = state
         state.settings.easyWeeks = schedule
+        replanCurrentWeek(&state, runs: runs, now: now, calendar: calendar, keepTarget: false)
+        return refresh(state, runs: runs, now: now, calendar: calendar)
+    }
+
+    /// Taper for 1 or 2 weeks. The current week is planned again if it changes kind.
+    static func changeTaper(_ weeks: Int, state: BuildPlanState, runs: [CoachRun], now: Date, calendar: Calendar) -> BuildPlanState {
+        var state = state
+        state.settings.taperWeeks = weeks.clamped(to: BuildLimits.taperWeekChoices)
         replanCurrentWeek(&state, runs: runs, now: now, calendar: calendar, keepTarget: false)
         return refresh(state, runs: runs, now: now, calendar: calendar)
     }
@@ -617,7 +637,7 @@ extension BuildEngine {
         for i in week.sessions.indices where week.sessions[i].status.isPlanned {
             let session = week.sessions[i]
             var practice: BuildPractice?
-            if week.kind == .building, state.openInjuries.isEmpty, session.kind == .easy, session.isToDo,
+            if week.kind == .building || week.kind == .taper, state.openInjuries.isEmpty, session.kind == .easy, session.isToDo,
                BuildGoal.allowsLongRun(on: session.date, before: state.goalDate, calendar: calendar),
                !nextToLongRun(session.date) {
                 if settings.targetPace != nil, session.id == paceSlot, paceShare != nil {

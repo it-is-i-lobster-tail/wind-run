@@ -264,6 +264,21 @@ struct BuildPlanSettingsView: View {
                     }
                 }
 
+                if !settings.isSpeed, settings.hasDate {
+                    Section {
+                        Picker("Ease off before race day", selection: Binding(get: { settings.taper }, set: { settings.taperWeeks = $0 })) {
+                            Text("1 week").tag(1)
+                            Text("2 weeks").tag(2)
+                        }
+                    } header: {
+                        Text("Race day")
+                    } footer: {
+                        Text(settings.taper == 1
+                            ? "Your event week is lighter, so you're fresh on race day."
+                            : "Half the running the week before, then a light event week, so you're fresh on race day.")
+                    }
+                }
+
                 HeartRateSettingsSections(settings: $heartRate)
 
                 Section {
@@ -351,6 +366,11 @@ struct BuildPlanSettingsView: View {
                 state.settings.targetPace = settings.targetPace
                 state.settings.speedWork = settings.speedWork
                 return BuildEngine.refresh(state, runs: runs, now: now, calendar: calendar)
+            }
+        }
+        if settings.taper != before.taper {
+            service.perform(on: plan) { state, runs, now, calendar in
+                BuildEngine.changeTaper(settings.taper, state: state, runs: runs, now: now, calendar: calendar)
             }
         }
         if settings.easyWeeks != before.easyWeeks {

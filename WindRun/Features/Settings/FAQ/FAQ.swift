@@ -189,7 +189,7 @@ extension FAQ {
                 question: "How do I set up a plan?",
                 answer: [
                     "Open the Coach tab and pick Go further to build your weekly distance, or Go faster to run a race distance faster. One plan runs at a time.",
-                    "Go further's setup is one form: your event, its date, the days you run and your usual long day. The date is optional: without one, the plan is one 8-week block. Your weekly distance and climb right now are filled in from the last 4 weeks of runs, including ones other apps saved to Apple Health, and you can change them.",
+                    "Go further's setup is one form: your event, its date, the days you run, your usual long day, and how long to ease off before race day. The date is optional: without one, the plan is one 8-week block. Your weekly distance and climb right now are filled in from the last 4 weeks of runs, including ones other apps saved to Apple Health, and you can change them.",
                     "A timeline under the form shows when you'd reach your peak week, at 10% a week and at 5% a week, and redraws as you change anything.",
                     "If even 10% a week can't get you there, the plan still starts. It says your goal is ambitious and that you may need to walk some of your event.",
                     "Once the plan starts, only runs recorded with Wind Run count toward each week.",
@@ -210,6 +210,7 @@ extension FAQ {
                     "Every 4th week is an easy week, 25% under the building week before it. It gives your body time to catch up on the work, so you start the next weeks fresher. Here's how a plan can build up:",
                     .figure(.buildUp),
                     "You can space easy weeks every 3 to 6 weeks in Plan settings, or tap the weeks you want. The week of your event is always an easy one, and the event itself counts toward it.",
+                    "Before race day you ease off for 1 or 2 weeks: 2 for anything longer than a 10K, 1 for a 5K or 10K, and you can change it. With 2, the week before your event is a taper week: half your last building week, with no long run and one pace run kept to stay sharp.",
                 ]
             ),
             Entry(
@@ -218,7 +219,9 @@ extension FAQ {
                     "The long run comes first, on your usual long day, and takes the biggest share. The run after it is the shortest, to help you recover.",
                     .figure(.weekSplit),
                     "With 5 or more run days, the long run gets twice the share of each of the others.",
-                    "You can move one week's long run from that week's page, and change your usual long day in Plan settings. The last seven days before your event are only easy runs and rest.",
+                    "Runs can be done in any order. Open another day's run and tap Do it today, and the two days swap.",
+                    "You can move one week's long run from that week's page, and change your usual long day in Plan settings. The last seven days before your event are only easy runs and rest, and a taper week has no long run.",
+                    "A long run never goes past 20 mi (32 km). On bigger weeks the rest moves to the run after it, so it becomes a back-to-back run.",
                 ]
             ),
             Entry(
