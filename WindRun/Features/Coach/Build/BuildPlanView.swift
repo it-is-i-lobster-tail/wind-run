@@ -203,7 +203,7 @@ struct BuildPlanView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else if let peak = outlook.planPeakWeek {
-                Text("Peak week \(outlook.calendar.end(of: peak, calendar: .current).formatted(.dateTime.month(.abbreviated).day())), then the plan holds it until your event week.")
+                Text("Peak week \(outlook.calendar.end(of: peak, calendar: .current).formatted(.dateTime.month(.abbreviated).day())), then the plan holds it until your \(outlook.weeks.contains { $0.kind == .taper } ? "taper week" : "event week").")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

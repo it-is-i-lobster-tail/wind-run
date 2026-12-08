@@ -122,6 +122,7 @@ private struct BuildUpChart: View {
                             .scaledToFit()
                             .frame(maxHeight: flagHeight)
                             .opacity(week.kind == .event ? 1 : 0)
+                            .accessibilityHidden(true)
                         UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
                             .fill(color(week.kind))
                             .frame(height: barHeight * week.share)

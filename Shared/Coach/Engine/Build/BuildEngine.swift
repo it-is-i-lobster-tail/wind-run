@@ -291,7 +291,8 @@ enum BuildEngine {
             let fraction = (session.allocationShare ?? 0) / weight
             let capShare = session.kind == .long ? max(longShare, BuildLimits.longRunMaxShare) : longShare
             let beforeTaper = BuildGoal.allowsLongRun(on: session.date, before: state.goalDate, calendar: calendar)
-            let cap = week.target.scaled(by: beforeTaper ? capShare : min(capShare, session.allocationShare ?? 0))
+            // A taper week's shares are scaled to fill the week, so its runs keep the usual cap.
+            let cap = week.target.scaled(by: beforeTaper || week.kind == .taper ? capShare : min(capShare, session.allocationShare ?? 0))
             let cut = session.lighterReduction ?? .zero
             let volume = remaining.scaled(by: fraction)
             week.sessions[index].target = smallRemainder ? .zero : WeekVolume(
