@@ -23,7 +23,6 @@ struct RanElsewhereButton: View {
                 Trace.tap("Coach workout", "I ran this elsewhere", ["kind": workout.kind])
                 asks = true
             }
-            .frame(maxWidth: .infinity)
             .sheet(isPresented: $asks) {
                 RanElsewhereSheet(planned: item.session.target.meters, unit: unit) { meters in
                     BuildService(context: modelContext).perform(on: plan) { state, runs, now, calendar in
@@ -55,7 +54,7 @@ private struct RanElsewhereSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    NumberRow(title: "Distance", value: $distance, unit: unit.symbol, maxDigits: 5)
+                    NumberRow(title: "Distance", value: $distance, unit: unit.symbol, maxDigits: 5, selectsAll: true)
                 } footer: {
                     Text("Counts toward this week like a run recorded with Wind Run. Runs other apps save to Apple Health count on their own.")
                 }
@@ -100,10 +99,10 @@ struct OtherDoneRunCard: View {
                     .font(.headline)
                     .foregroundStyle(.tint)
                 if let run {
-                    Text("\(RunFormat.distance(run.meters, unit: unit)), \(logged != nil ? "logged by hand" : "from Apple Health").")
+                    Text("\(RunFormat.plannedDistance(run.meters, unit: unit)), \(logged != nil ? "logged by hand" : "from Apple Health").")
                     if short, let target = workout.targetMeters {
                         let left = max(0, target - run.meters)
-                        Text("The other \(RunFormat.distance(left, unit: unit)) is shared over the rest of the week's runs, since only the week's total counts.")
+                        Text("The other \(RunFormat.plannedDistance(left, unit: unit)) is shared over the rest of the week's runs, since only the week's total counts.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }

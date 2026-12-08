@@ -165,7 +165,7 @@ private struct DoneRunCard: View {
                 .buttonStyle(.plain)
                 if short, let target = workout.targetMeters {
                     let left = max(0, target - run.distanceMeters)
-                    Text("\(RunFormat.distance(run.distanceMeters, unit: unit)) of \(RunFormat.plannedDistance(target, unit: unit)). The other \(RunFormat.distance(left, unit: unit)) is shared over the rest of the week's runs, since only the week's total counts.")
+                    Text("\(RunFormat.distance(run.distanceMeters, unit: unit)) of \(RunFormat.plannedDistance(target, unit: unit)). The other \(RunFormat.plannedDistance(left, unit: unit)) is shared over the rest of the week's runs, since only the week's total counts.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }

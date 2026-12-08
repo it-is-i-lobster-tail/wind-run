@@ -258,14 +258,14 @@ extension FAQ {
                 question: "How long do I ease off before race day?",
                 answer: [
                     "Pick 1 or 2 weeks under Race day, in setup or Plan settings. Anything longer than a 10K starts at 2 weeks, and a 5K or 10K at 1.",
-                    "With 1 week, only your event week is lighter. With 2, the week before it is a taper week too: half your last building week, no long run, and one pace run to stay sharp.",
+                    "With 1 week, only your event week is lighter. With 2, the week before it is a taper week too: half your last building week, all easy runs, with no long run.",
                 ]
             ),
             Entry(
                 question: "What if I ran without Wind Run?",
                 answer: [
                     "Runs other apps save to Apple Health, such as a Garmin or Apple's Workout app, count on their own once you've let Wind Run read your workouts. They tick off that day's run with their real distance.",
-                    "For a run that isn't in Health, open the run on the Coach tab and tap I ran this elsewhere, then type how far you went. Remove this run takes it back.",
+                    "For a run that isn't in Health, open the run on the Coach tab and tap I ran this elsewhere, then type how far you went. A later run counts today and the other runs stay on their days. Remove this run takes it back and puts the run on its own day again.",
                     "Short of the plan? Only the week's total counts: the rest is shared over the week's runs left.",
                 ]
             ),
