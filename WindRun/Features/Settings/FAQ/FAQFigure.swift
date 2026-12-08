@@ -117,12 +117,16 @@ private struct BuildUpChart: View {
                     VStack(spacing: 4) {
                         // Resizable, so at the largest text sizes it shrinks to its column
                         // instead of making the row wider than the screen.
-                        Image(systemName: "flag.checkered")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxHeight: flagHeight)
-                            .opacity(week.kind == .event ? 1 : 0)
-                            .accessibilityHidden(true)
+                        // Only the event week draws its flag; the others keep the same space empty.
+                        if week.kind == .event {
+                            Image(systemName: "flag.checkered")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(maxHeight: flagHeight)
+                                .accessibilityHidden(true)
+                        } else {
+                            Color.clear.frame(height: flagHeight)
+                        }
                         UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
                             .fill(color(week.kind))
                             .frame(height: barHeight * week.share)
