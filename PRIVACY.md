@@ -1,6 +1,6 @@
 # Wind Run Privacy Policy
 
-Last updated: December 1, 2026
+Last updated: December 9, 2026
 
 ## The Short Version
 
@@ -56,7 +56,7 @@ Export Runs saves files only when you ask, and leaves out locations, dates, time
 
 ## Third Parties
 
-Wind Run contains no third-party code, SDKs or services. It only uses Apple's own services, iCloud, Apple Health, Apple Maps and Apple Weather, as described above. The offline map data comes from Overture Maps and OpenStreetMap contributors and is part of the app, so nothing is sent to them. Settings → Legal → Offline Map Data lists its credits.
+Wind Run includes two open-source libraries, ZIPFoundation and Garmin's FIT SDK, to read Strava exports. They run only on your device and send nothing anywhere. Apart from them, Wind Run contains no third-party code or SDKs, and it only uses Apple's own services, iCloud, Apple Health, Apple Maps and Apple Weather, as described above. The offline map data comes from Overture Maps and OpenStreetMap contributors and is part of the app, so nothing is sent to them. Settings → Legal → Offline Map Data lists its credits.
 
 ## Deleting Your Data
 
