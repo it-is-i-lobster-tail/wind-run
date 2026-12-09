@@ -664,7 +664,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Wind Run";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Wind Run reads heart rate and distance during workouts, plus pedal cadence and power during rides. During runs it also reads steps and running power.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Wind Run saves the runs and rides you finish, with their routes, to Apple Health when you turn that on. Heart rate also needs workouts allowed, because it comes from a workout session.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Wind Run uses your location to map and measure your runs. It never leaves your device.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Wind Run uses your location to map and measure your runs. Routes go to your iPhone, and only leave your devices if you turn on iCloud Sync or Save workouts to Health.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Wind Run counts your steps during a run and notices when you stop, so it can show your cadence, measure treadmill distance and pause the clock, and reads the barometer to measure hills.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.stanleycloud.WindRun;
@@ -702,7 +702,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Wind Run";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Wind Run reads heart rate and distance during workouts, plus pedal cadence and power during rides. During runs it also reads steps and running power.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Wind Run saves the runs and rides you finish, with their routes, to Apple Health when you turn that on. Heart rate also needs workouts allowed, because it comes from a workout session.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Wind Run uses your location to map and measure your runs. It never leaves your device.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Wind Run uses your location to map and measure your runs. Routes go to your iPhone, and only leave your devices if you turn on iCloud Sync or Save workouts to Health.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Wind Run counts your steps during a run and notices when you stop, so it can show your cadence, measure treadmill distance and pause the clock, and reads the barometer to measure hills.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.stanleycloud.WindRun;
