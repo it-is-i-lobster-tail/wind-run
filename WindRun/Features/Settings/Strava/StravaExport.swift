@@ -28,6 +28,12 @@ nonisolated enum StravaError: LocalizedError {
 
 /// Keeps one index of the archive. Only the manifest and selected activity recordings are read.
 actor StravaExport {
+    /// The largest `activities.csv` read. Years of daily activities with long descriptions come to a few
+    /// megabytes; anything near this is not a Strava export, and reading it could run the iPhone out of memory.
+    nonisolated static let manifestByteLimit = 32 * 1024 * 1024
+    /// The most activity rows read, past the header. Many times what one person logs in a lifetime.
+    nonisolated static let rowLimit = 100_000
+
     nonisolated let activities: [StravaActivity]
     nonisolated let skipped: Int
     private let archive: Archive?
@@ -46,7 +52,7 @@ actor StravaExport {
                 entries = [:]
                 root = ""
                 guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-                      size <= 128 * 1024 * 1024 else { throw StravaError.manifest }
+                      size <= Self.manifestByteLimit else { throw StravaError.manifest }
                 manifest = try Data(contentsOf: url, options: .mappedIfSafe)
             } else {
                 let zip = try Archive(url: url, accessMode: .read)
@@ -57,7 +63,8 @@ actor StravaExport {
                 }
                 root = String(entry.path.dropLast("activities.csv".count))
                 entries = Dictionary(files.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
-                manifest = try Self.read(entry, from: zip)
+                guard entry.uncompressedSize <= Self.manifestByteLimit else { throw StravaError.manifest }
+                manifest = try Self.read(entry, from: zip, limit: Self.manifestByteLimit)
             }
             (activities, skipped) = try Self.parse(manifest)
         } catch {
@@ -70,8 +77,7 @@ actor StravaExport {
         if scoped { url.stopAccessingSecurityScopedResource() }
     }
 
-    private static func read(_ entry: Entry, from zip: Archive) throws -> Data {
-        let limit = 128 * 1024 * 1024
+    private static func read(_ entry: Entry, from zip: Archive, limit: Int = 128 * 1024 * 1024) throws -> Data {
         guard entry.uncompressedSize <= limit else { throw StravaError.track }
         var data = Data()
         let checksum = try zip.extract(entry) { chunk in
@@ -89,7 +95,7 @@ actor StravaExport {
     }
 
     nonisolated static func parse(_ data: Data) throws -> ([StravaActivity], Int) {
-        guard let text = String(data: data, encoding: .utf8) else { throw StravaError.manifest }
+        guard data.count <= manifestByteLimit, let text = String(data: data, encoding: .utf8) else { throw StravaError.manifest }
         let rows = try csv(text)
         guard let header = rows.first else { throw StravaError.manifest }
         let columns = Dictionary(grouping: header.indices, by: { header[$0] })
@@ -162,6 +168,8 @@ actor StravaExport {
             } else if !quoted && c.isNewline {
                 row.append(value)
                 if row.count > 1 || !value.isEmpty { rows.append(row) }
+                // The header plus `rowLimit` activities.
+                guard rows.count <= rowLimit else { throw StravaError.manifest }
                 row = []
                 value = ""
             } else { value.append(c) }

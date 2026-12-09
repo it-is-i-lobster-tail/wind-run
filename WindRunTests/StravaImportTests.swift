@@ -115,4 +115,13 @@ struct StravaImportTests {
         }
         #expect(throws: (any Error).self) { try StravaExport.parse(Data("random,csv".utf8)) }
     }
+
+    @Test func oversizedManifestsAreRefused() throws {
+        let header = "Activity ID,Activity Date,Activity Name,Activity Type,Elapsed Time,Distance\n"
+        let row = "7,2024-07-05T22:40:00Z,Run,Run,1200,4\n"
+        let atLimit = header + String(repeating: row, count: StravaExport.rowLimit)
+        #expect(try StravaExport.parse(Data(atLimit.utf8)).0.count == StravaExport.rowLimit)
+        #expect(throws: StravaError.self) { try StravaExport.parse(Data((atLimit + row).utf8)) }
+        #expect(throws: StravaError.self) { try StravaExport.parse(Data(count: StravaExport.manifestByteLimit + 1)) }
+    }
 }
