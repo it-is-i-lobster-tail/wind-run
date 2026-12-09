@@ -169,13 +169,14 @@ actor StravaExport {
                 row.append(value)
                 if row.count > 1 || !value.isEmpty { rows.append(row) }
                 // The header plus `rowLimit` activities.
-                guard rows.count <= rowLimit else { throw StravaError.manifest }
+                guard rows.count <= rowLimit + 1 else { throw StravaError.manifest }
                 row = []
                 value = ""
             } else { value.append(c) }
         }
         guard !quoted else { throw StravaError.manifest }
         if !row.isEmpty || !value.isEmpty { rows.append(row + [value]) }
+        guard rows.count <= rowLimit + 1 else { throw StravaError.manifest }
         return rows
     }
 }
