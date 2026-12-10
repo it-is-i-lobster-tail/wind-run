@@ -106,7 +106,7 @@ extension FAQ {
                 question: "How do I start a run?",
                 answer: [
                     "Open the Run tab and tap Start Run. That's it: no setup, no goal.",
-                    "With a coach plan running, Today's Workout sits beside it. The Workout tab has more ways to start: a Distance Run, a Timed Run, a Free Run, a ride, a hike, or one of your own workouts.",
+                    "With a coach plan running, today's run sits in a row under it: tap it to open the workout and start. The Workout tab has more ways to start: a Distance Run, a Timed Run, a Free Run, a ride, a hike, or one of your own workouts.",
                     "Tap Finish when you're done. Wind Run asks first, so a bump in your pocket can't end your run. A run that looks started by mistake, such as a few seconds long, can be thrown away instead of saved.",
                 ]
             ),
