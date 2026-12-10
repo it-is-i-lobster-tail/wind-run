@@ -6,7 +6,7 @@
 import SwiftData
 import SwiftUI
 
-/// Two ways to start: a free run, or today's workout from the coach. Then the runs you've done.
+/// Start Run, the coach's day under it, then the runs you've done.
 struct RunHomeView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
@@ -51,7 +51,7 @@ struct RunHomeView: View {
             ScrollView {
                 VStack(spacing: LayoutMetrics.sectionSpacing * 2) {
                     VStack(spacing: LayoutMetrics.sectionSpacing) {
-                        StartButtons(today: today.today, unit: unit, freeRun: { startRun() }, workout: { startRun($0) }, showCoach: showCoach)
+                        StartButtons(today: today.today, unit: unit, freeRun: { startRun() }, showCoach: showCoach)
                         SensorReadyChips(check: readyCheck) { path.append(SensorCheckRoute()) }
                             .onAppear {
                                 chipsShowing = true
@@ -72,6 +72,9 @@ struct RunHomeView: View {
             .traceScreen("Run")
             .navigationDestination(for: Run.self) { run in
                 RunDetailView(run: run)
+            }
+            .navigationDestination(for: CoachWorkout.self) { workout in
+                BuildWorkoutDetailView(workout: workout)
             }
             .navigationDestination(for: SensorCheckRoute.self) { _ in
                 SensorCheckView()
@@ -204,59 +207,59 @@ struct RunHomeView: View {
 /// Workout trends: weekly distance and comparisons, also under Search history on the Map.
 struct TrendsRoute: Hashable {}
 
-/// "Start Run", and beside it today's workout from the coach when there's a plan.
+/// One big "Start Run", and under it a slim row with the coach's day when there's a plan (the owner, 2026-12-10:
+/// two big circles felt cluttered). Today's workout opens its page, where it starts; any other day opens Coach.
 private struct StartButtons: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     let today: CoachToday?
     let unit: DistanceUnit
     let freeRun: () -> Void
-    let workout: (CoachWorkout) -> Void
     let showCoach: () -> Void
 
     var body: some View {
-        if let today {
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: LayoutMetrics.sectionSpacing))
-                : AnyLayout(HStackLayout(alignment: .top, spacing: LayoutMetrics.sectionSpacing))
-            layout {
-                StartBubble(
-                    title: "Start Run",
-                    systemImage: "figure.run",
-                    caption: "Just run",
-                    isProminent: true,
-                    action: freeRun
-                )
-                VStack { coachBubble(today) }
-            }
-            .frame(maxWidth: .infinity)
-        } else {
+        VStack(spacing: LayoutMetrics.sectionSpacing) {
             StartBubble(title: "Start Run", systemImage: "figure.run", size: StartBubble.soloSize, isProminent: true, action: freeRun)
+                .frame(maxWidth: .infinity)
+            if let today { coachRow(today) }
         }
     }
 
     @ViewBuilder
-    private func coachBubble(_ today: CoachToday) -> some View {
+    private func coachRow(_ today: CoachToday) -> some View {
         switch today {
         case .workout(let session):
-            StartBubble(
-                title: "Today's Workout",
+            let target = CoachFormat.targetSummary(session.target, unit: unit)
+            NavigationLink(value: session) {
                 // Not the checkered flag: that's Finish on the run screen.
-                systemImage: "figure.run.square.stack",
-                caption: session.title,
-                detail: CoachFormat.targetSummary(session.target, unit: unit),
-                isProminent: true
-            ) { workout(session) }
-            CoachWorkoutChanges(workout: session)
+                CoachDayRow(
+                    systemImage: "figure.run.square.stack",
+                    title: target.isEmpty ? "Today: \(session.title)" : "Today: \(target)",
+                    detail: target.isEmpty ? nil : session.title,
+                    isDue: true
+                )
+            }
+            .buttonStyle(.plain)
+            .simultaneousGesture(TapGesture().onEnded { Trace.tap("Run", "Today's workout row") })
+            .accessibilityHint("Opens today's workout")
         case .done(let next):
-            StartBubble(title: "Done Today", systemImage: "checkmark", caption: nextCaption(next), hint: "Opens Coach", action: showCoach)
+            coachButton("Done today", systemImage: "checkmark.circle.fill", detail: nextCaption(next))
         case .rest(let next):
-            StartBubble(title: "Rest Day", systemImage: "moon.zzz", caption: nextCaption(next), hint: "Opens Coach", action: showCoach)
+            coachButton("Rest day", systemImage: "moon.zzz", detail: nextCaption(next))
         case .startsLater(let start, let next):
-            StartBubble(title: "Plan Starts Soon", systemImage: "calendar", caption: next == nil ? startCaption(start) : nextCaption(next), hint: "Opens Coach", action: showCoach)
+            coachButton("Plan starts soon", systemImage: "calendar", detail: next == nil ? startCaption(start) : nextCaption(next))
         case .paused:
-            StartBubble(title: "Plan Paused", systemImage: "pause", caption: "Resume it in Coach", hint: "Opens Coach", action: showCoach)
+            coachButton("Plan paused", systemImage: "pause.circle", detail: "Resume it in Coach")
         }
+    }
+
+    private func coachButton(_ title: String, systemImage: String, detail: String) -> some View {
+        Button {
+            Trace.tap("Run", "Coach day row", ["title": title])
+            showCoach()
+        } label: {
+            CoachDayRow(systemImage: systemImage, title: title, detail: detail, isDue: false)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens Coach")
     }
 
     /// "Starts tomorrow", "Starts Monday" or "Starts Nov 9".
@@ -281,6 +284,43 @@ private struct StartButtons: View {
             date.formatted(.dateTime.month(.abbreviated).day())
         }
         return "Next: \(day), \(next.title)"
+    }
+}
+
+/// The coach's day in one slim row under Start Run: what's due today, or that it's done and what's next.
+private struct CoachDayRow: View {
+    let systemImage: String
+    let title: String
+    let detail: String?
+    /// A workout to run today, in the accent; other days are plain.
+    let isDue: Bool
+
+    var body: some View {
+        HStack(spacing: LayoutMetrics.compactSpacing) {
+            Image(systemName: systemImage)
+                .font(.title3)
+                .foregroundStyle(isDue ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                if let detail {
+                    Text(detail)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, LayoutMetrics.compactSpacing)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect)
+        .windRunGlassCard(interactive: true)
+        .accessibilityElement(children: .combine)
     }
 }
 

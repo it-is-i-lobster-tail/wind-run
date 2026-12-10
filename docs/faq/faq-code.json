@@ -26,7 +26,7 @@
     },
     "How do I start a run?": {
       "code": {
-        "WindRun/Features/Run/RunHomeView.swift#StartButtons": "3732b6e2698a71e9",
+        "WindRun/Features/Run/RunHomeView.swift#StartButtons": "665d42b6259f894c",
         "WindRun/Features/Run/ActiveRunView.swift#ActiveRunView.controls": "c6388158836760aa",
         "WindRun/Features/Workouts/WorkoutsHomeView.swift#WorkoutsHomeView": "9ef534c1130c1571"
       }
@@ -287,7 +287,7 @@
     },
     "What's on the Run tab?": {
       "code": {
-        "WindRun/Features/Run/RunHomeView.swift#RunHomeView": "a642e659c6e17d39",
+        "WindRun/Features/Run/RunHomeView.swift#RunHomeView": "68d69cedd3ec1d02",
         "WindRun/Features/Run/RunHomeView.swift#StartBubble": "da65527748cab01b",
         "WindRun/Features/Coach/Plan/CoachToday.swift#CoachToday": "9feb69d0d052a593"
       }
