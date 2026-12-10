@@ -26,7 +26,7 @@
     },
     "How do I start a run?": {
       "code": {
-        "WindRun/Features/Run/RunHomeView.swift#StartButtons": "665d42b6259f894c",
+        "WindRun/Features/Run/RunHomeView.swift#StartButtons": "35d54e156e081d2c",
         "WindRun/Features/Run/ActiveRunView.swift#ActiveRunView.controls": "c6388158836760aa",
         "WindRun/Features/Workouts/WorkoutsHomeView.swift#WorkoutsHomeView": "9ef534c1130c1571"
       }
