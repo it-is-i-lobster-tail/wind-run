@@ -23,7 +23,7 @@ struct LegalDocument: Hashable {
 extension LegalDocument {
     static let privacyPolicy = LegalDocument(
         title: "Privacy Policy",
-        lastUpdated: "December 1, 2026",
+        lastUpdated: "December 9, 2026",
         sections: [
             Section(
                 heading: "The Short Version",
@@ -79,7 +79,7 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Third Parties",
-                body: "Wind Run contains no third-party code, SDKs or services. It only uses Apple's own services, iCloud, Apple Health, Apple Maps and Apple Weather, as described above. The offline map data comes from Overture Maps and OpenStreetMap contributors and is part of the app, so nothing is sent to them. Settings → Legal → Offline Map Data lists its credits."
+                body: "Wind Run includes two open-source libraries, ZIPFoundation and Garmin's FIT SDK, to read Strava exports. They run only on your device and send nothing anywhere. Apart from them, Wind Run contains no third-party code or SDKs, and it only uses Apple's own services, iCloud, Apple Health, Apple Maps and Apple Weather, as described above. The offline map data comes from Overture Maps and OpenStreetMap contributors and is part of the app, so nothing is sent to them. Settings → Legal → Offline Map Data lists its credits."
             ),
             Section(
                 heading: "Deleting Your Data",
