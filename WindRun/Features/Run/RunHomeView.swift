@@ -232,7 +232,7 @@ private struct StartButtons: View {
                 // Not the checkered flag: that's Finish on the run screen.
                 CoachDayRow(
                     systemImage: "figure.run.square.stack",
-                    title: target.isEmpty ? "Today: \(session.title)" : "Today: \(target)",
+                    title: target.isEmpty ? "Coach's run: \(session.title)" : "Coach's run: \(target)",
                     detail: target.isEmpty ? nil : session.title,
                     isDue: true
                 )

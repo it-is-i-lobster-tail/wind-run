@@ -34,7 +34,7 @@ extension FAQ {
                 question: "What's on the Run tab?",
                 answer: [
                     "Start Run, the big circle, starts a run straight away.",
-                    "With a coach plan, a row under it shows your coach's day. On a run day it shows today's run, such as Today: 6.0 km, and tapping it opens that workout so you can start it. On a rest day, a day you've already run, or while your plan is paused or hasn't started, it says so, such as Rest day or Done today, with your next run, and tapping it opens the Coach tab.",
+                    "With a coach plan, a row under it shows your coach's day. On a run day it shows today's run, such as Coach's run: 6.0 km, and tapping it opens that workout so you can start it. On a rest day, a day you've already run, or while your plan is paused or hasn't started, it says so, such as Rest day or Done today, with your next run, and tapping it opens the Coach tab.",
                     "Under that, History lists the runs you've done by month. Tap one to open it.",
                     shot("run-start", "Start Run starts a run straight away."),
                 ]
