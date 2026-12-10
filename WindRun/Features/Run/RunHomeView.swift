@@ -295,12 +295,15 @@ private struct CoachDayRow: View {
     /// A workout to run today, in the accent; other days are plain.
     let isDue: Bool
 
+    /// Grows with the text, so the icon keeps clear of the words at the largest sizes.
+    @ScaledMetric(relativeTo: .title3) private var iconWidth = 28.0
+
     var body: some View {
         HStack(spacing: LayoutMetrics.compactSpacing) {
             Image(systemName: systemImage)
                 .font(.title3)
                 .foregroundStyle(isDue ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .frame(width: 28)
+                .frame(width: iconWidth)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.subheadline.weight(.semibold))

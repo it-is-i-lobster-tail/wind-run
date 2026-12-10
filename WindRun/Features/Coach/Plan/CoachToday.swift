@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// What the coach has for today, for the Run screen's second start button.
+/// What the coach has for today, for the coach row under the Run screen's Start Run.
 enum CoachToday: Equatable {
     /// A run still to do today.
     case workout(CoachWorkout)
