@@ -111,10 +111,18 @@ struct BuildService {
         Trace.log(.coach, "Unreadable plan stopped")
     }
 
-    /// The finished Wind Run runs the plan can count: from 4 weeks before its first week on, or every run.
+    /// The runs the plan can count, from 4 weeks before its first week on, or every run: Wind Run's own, ones logged
+    /// by hand ("I ran this elsewhere"), and other apps' runs in Apple Health. A Health run on a day with a run logged
+    /// by hand is taken to be the same run.
     func runs(for state: BuildPlanState? = nil) -> [CoachRun] {
         let since = state.flatMap { calendar.date(byAdding: .day, value: -Self.runsBefore, to: $0.planCalendar.firstStart) }
-        return RecentRunsReader.appRuns(in: context, since: since)
+        let own = RecentRunsReader.appRuns(in: context, since: since)
+        let logged = state?.otherRuns ?? []
+        let calendar = calendar
+        let health = RecentRunsReader.planHealthRuns.filter { run in
+            run.start >= (since ?? .distantPast) && !logged.contains { calendar.isDate($0.start, inSameDayAs: run.start) }
+        }
+        return (own + logged + health).sorted { $0.start < $1.start }
     }
 
     // MARK: Calls
@@ -306,7 +314,7 @@ enum BuildProjection {
                 syncSteps(practice, meters: session.target.meters, pace: pace, workout: workout, context: context)
             }
             let eventTitle = speed.map { $0.hasRaceDate ? "Race" : "Time trial" } ?? (hasDate ? session.kind.name : "Distance check")
-            let title = speedWorkout?.kind.title ?? practice?.title ?? (session.kind == .event ? eventTitle : session.kind.name)
+            let title = speedWorkout?.kind.title ?? practice?.title ?? (session.kind == .event ? eventTitle : session.title)
             workout.update(
                 kind: session.kind.rawValue,
                 dayOffset: dayOffset,

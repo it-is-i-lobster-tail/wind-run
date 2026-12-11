@@ -33,9 +33,9 @@ extension FAQ {
             Entry(
                 question: "What's on the Run tab?",
                 answer: [
-                    "Start Run, the big circle, starts a run straight away. With a coach plan, Today's Workout sits beside it.",
-                    "On a rest day, a day you've already run, or while your plan is paused or hasn't started, that circle says so, such as Rest Day or Done Today, and tapping it opens the Coach tab.",
-                    "Under the circles, History lists the runs you've done by month. Tap one to open it.",
+                    "Start Run, the big circle, starts a run straight away.",
+                    "With a coach plan, a row under it shows your coach's day. On a run day it shows today's run, such as Coach's run: 6.0 km, and tapping it opens that workout so you can start it. On a rest day, a day you've already run, or while your plan is paused or hasn't started, it says so, such as Rest day or Done today, with your next run, and tapping it opens the Coach tab.",
+                    "Under that, History lists the runs you've done by month. Tap one to open it.",
                     shot("run-start", "Start Run starts a run straight away."),
                 ]
             ),
@@ -206,7 +206,7 @@ extension FAQ {
             Entry(
                 question: "Where are my plan's settings?",
                 answer: [
-                    "On the Coach tab, tap the settings button at the top right. Plan settings lets you change your run days and your usual long run day, choose how easy weeks are planned, and set heart rate coaching.",
+                    "On the Coach tab, tap the settings button at the top right. Plan settings lets you change your run days and your usual long run day, choose how easy weeks are planned, pick how long to ease off before race day, and set heart rate coaching.",
                     "Runs you've done this week stay where they are. What's left of the week is shared over your new days.",
                     shot("coach-plan-settings", "The settings button opens Plan settings."),
                 ]
@@ -237,6 +237,7 @@ extension FAQ {
                 answer: [
                     "Open a run that's still to come from your week on the Coach tab and tap Change workout. Make this run 25% shorter takes a quarter off it, and Restore planned distance puts it back.",
                     "For a speed session, Run easy instead turns it into an easy run, and Restore planned effort turns it back.",
+                    "Want to do another day's run today? Tap Do today next to it on the Coach tab, and it becomes today's workout on the Run tab and your watch. Today's run moves to its day. Do it today on the run's page starts it straight away.",
                     shot("coach-change-workout", "Change workout, on a run from your week."),
                 ]
             ),
@@ -251,6 +252,28 @@ extension FAQ {
                 question: "What happens when my plan ends?",
                 answer: [
                     "The Coach tab says well done, with how long you trained and your biggest week. Tap Plan your next event to start a new plan from where you are now.",
+                ]
+            ),
+            Entry(
+                question: "How long do I ease off before race day?",
+                answer: [
+                    "Pick 1 or 2 weeks under Race day, in setup or Plan settings. Anything longer than a 10K starts at 2 weeks, and a 5K or 10K at 1.",
+                    "With 1 week, only your event week is lighter. With 2, the week before it is a taper week too: half your last building week, all easy runs, with no long run.",
+                ]
+            ),
+            Entry(
+                question: "What if I ran without Wind Run?",
+                answer: [
+                    "Runs other apps save to Apple Health, such as a Garmin or Apple's Workout app, count on their own once you've let Wind Run read your workouts. They tick off that day's run with their real distance.",
+                    "For a run that isn't in Health, open the run on the Coach tab and tap I ran this elsewhere, then type how far you went. A later run counts today and the other runs stay on their days. Remove this run takes it back and puts the run on its own day again.",
+                    "Short of the plan? Only the week's total counts: the rest is shared over the week's runs left.",
+                ]
+            ),
+            Entry(
+                question: "What's a back-to-back run?",
+                answer: [
+                    "A long run never goes past 20 mi (32 km), about 3 to 3½ hours. When a big week would make it longer, the rest goes on the run after it. When that's the next day, it's called a back-to-back run.",
+                    "Running again on tired legs builds endurance with much less wear than one all-day run. Race day is the only run allowed to be longer.",
                 ]
             ),
         ]),

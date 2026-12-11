@@ -58,15 +58,42 @@ enum RecentRunsReader {
         return (own + health).sorted { $0.start < $1.start }
     }
 
+    /// Running workouts other apps saved to Health, for a running plan to count (the owner, 2026-12-08). Read on the
+    /// device and kept in memory only: the plan keeps just which session each one ticked off and the week's total.
+    private(set) static var planHealthRuns: [CoachRun] = []
+
+    /// Reads Health's runs from other apps again for the plan, without ever asking for access: only once the runner
+    /// has answered Health's prompt (setup asks). A run Wind Run saved, or one within 10 minutes of a Wind Run run,
+    /// counts once. True when they changed.
+    static func updatePlanHealthRuns(in context: ModelContext, since: Date, now: Date = .now) async -> Bool {
+        guard HKHealthStore.isHealthDataAvailable(),
+              (try? await store.statusForAuthorizationRequest(toShare: [], read: [HKObjectType.workoutType()])) == .unnecessary
+        else { return false }
+        let read = await healthRuns(from: since, to: now, asks: false)
+        guard read.outcome == "read" else { return false }
+        let own = appRuns(in: context, since: since)
+        let window = FetchDescriptor<Run>(predicate: #Predicate { $0.startDateValue >= since })
+        let saved = Set(((try? context.fetch(window)) ?? []).compactMap(\.healthWorkoutID))
+        let runs = read.runs.filter { workout in
+            !saved.contains(workout.id) && !own.contains { abs($0.start.timeIntervalSince(workout.start)) < sameRunWindow }
+        }
+        guard runs != planHealthRuns else { return false }
+        planHealthRuns = runs
+        Trace.log(.coach, "Health runs read for the plan", ["count": runs.count])
+        return true
+    }
+
     /// Running workouts in Health between the dates, with their distance and climb, and how the reading went:
-    /// "read", "unavailable", or "error" with the error logged.
-    private static func healthRuns(from start: Date, to now: Date) async -> (runs: [CoachRun], outcome: String) {
+    /// "read", "unavailable", or "error" with the error logged. `asks` false never shows Health's prompt.
+    private static func healthRuns(from start: Date, to now: Date, asks: Bool = true) async -> (runs: [CoachRun], outcome: String) {
         guard HKHealthStore.isHealthDataAvailable() else { return ([], "unavailable") }
-        do {
-            try await store.requestAuthorization(toShare: [], read: [HKObjectType.workoutType()])
-        } catch {
-            Logger.health.info("Health reading for setup wasn't allowed: \(error)")
-            return ([], "error")
+        if asks {
+            do {
+                try await store.requestAuthorization(toShare: [], read: [HKObjectType.workoutType()])
+            } catch {
+                Logger.health.info("Health reading for setup wasn't allowed: \(error)")
+                return ([], "error")
+            }
         }
         let ownBundle = Bundle.main.bundleIdentifier ?? ""
         let descriptor = HKSampleQueryDescriptor(

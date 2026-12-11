@@ -24,12 +24,16 @@ enum CoachDoneRun {
         return run(id: runID, in: context)
     }
 
-    /// The distance of each session's run in `week`, by session, for the week's list.
-    static func meters(in week: BuildWeek, context: ModelContext) -> [UUID: Double] {
+    /// The distance of each session's run in `week`, by session, for the week's list. `others` are the plan's runs
+    /// Wind Run didn't record (logged by hand, or from Apple Health).
+    static func meters(in week: BuildWeek, context: ModelContext, others: [CoachRun] = []) -> [UUID: Double] {
         var meters: [UUID: Double] = [:]
         for session in week.sessions {
-            if let runID = session.status.runID, let run = run(id: runID, in: context) {
+            guard let runID = session.status.runID else { continue }
+            if let run = run(id: runID, in: context) {
                 meters[session.id] = run.distanceMeters
+            } else if let other = others.first(where: { $0.id == runID }) {
+                meters[session.id] = other.meters
             }
         }
         return meters

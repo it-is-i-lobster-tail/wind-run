@@ -56,6 +56,8 @@ enum BuildWeekKind: String, Codable, Hashable {
     case holding
     /// 25% under the last building week.
     case easy
+    /// The week before the event week: half the last building week, with a pace session kept in it.
+    case taper
     /// The last week, ending on the goal date: an easy week with the event in it.
     case goal
     /// An injury's recovery or return weeks.
@@ -68,6 +70,7 @@ enum BuildWeekKind: String, Codable, Hashable {
         case .building: "Building week"
         case .holding: "Same as last week"
         case .easy: "Easy week"
+        case .taper: "Taper week"
         case .goal: "Event week"
         case .recovery: "Recovery week"
         case .paused: "Paused"
@@ -154,7 +157,7 @@ struct BuildTimeline: Hashable {
         weeks.first { $0.volume.reaches(peak) }?.number
     }
 
-    var easyWeekCount: Int { weeks.filter { $0.kind == .easy || $0.kind == .goal }.count }
+    var easyWeekCount: Int { weeks.filter { $0.kind == .easy || $0.kind == .taper || $0.kind == .goal }.count }
 }
 
 /// Builds a Build Distance plan's weeks: weekly mileage and climb from where the runner is to the peak week, never
@@ -177,16 +180,16 @@ enum BuildPlanner {
         var firstRate: Double?
         if first <= count {
             for number in first ... count {
-                let kind = weekKind(number, count: count, schedule: schedule)
+                let kind = weekKind(number, count: count, schedule: schedule, taperWeeks: settings.taper)
                 switch kind {
-                case .goal, .easy:
-                    weeks.append(TimelineWeek(number: number, kind: kind, volume: current.scaled(by: BuildLimits.easyWeekShare)))
+                case .goal, .easy, .taper:
+                    weeks.append(TimelineWeek(number: number, kind: kind, volume: current.scaled(by: kind == .taper ? BuildLimits.taperShare : BuildLimits.easyWeekShare)))
                 default:
                     if hold, number == first {
                         weeks.append(TimelineWeek(number: number, kind: .holding, volume: current))
                         continue
                     }
-                    let left = buildingWeeks(from: number, count: count, schedule: schedule)
+                    let left = buildingWeeks(from: number, count: count, schedule: schedule, taperWeeks: settings.taper)
                     let meterRate = rate(from: current.meters, to: peak.meters, weeks: left)
                     let climbRate = rate(from: current.climb, to: peak.climb, weeks: left)
                     if firstRate == nil { firstRate = meterRate }
@@ -218,15 +221,21 @@ enum BuildPlanner {
         WeekVolume(meters: BuildLimits.floorMeters, climb: peakClimb * BuildLimits.climbFloorShare)
     }
 
-    static func weekKind(_ number: Int, count: Int, schedule: EasyWeekSchedule) -> BuildWeekKind {
+    static func weekKind(_ number: Int, count: Int, schedule: EasyWeekSchedule, taperWeeks: Int = 1) -> BuildWeekKind {
         if number == count { return .goal }
+        if isTaperWeek(number, count: count, taperWeeks: taperWeeks) { return .taper }
         return schedule.isEasy(number) ? .easy : .building
     }
 
+    /// The week before the event week, when the plan tapers for 2 weeks and is long enough to have a week to build in.
+    static func isTaperWeek(_ number: Int, count: Int, taperWeeks: Int) -> Bool {
+        taperWeeks >= 2 && count >= 4 && number == count - 1
+    }
+
     /// Building weeks from `number` up to the goal week.
-    static func buildingWeeks(from number: Int, count: Int, schedule: EasyWeekSchedule) -> Int {
+    static func buildingWeeks(from number: Int, count: Int, schedule: EasyWeekSchedule, taperWeeks: Int = 1) -> Int {
         guard number < count else { return 0 }
-        return (number ..< count).filter { !schedule.isEasy($0) }.count
+        return (number ..< count).filter { !schedule.isEasy($0) && !isTaperWeek($0, count: count, taperWeeks: taperWeeks) }.count
     }
 
     /// The growth each building week needs to reach `peak` in `weeks`, never under 5% or over 10%. Zero once the
@@ -314,5 +323,32 @@ extension BuildPlanner {
         guard fit < runs else { return Set(0 ..< runs) }
         let order = (longIndex.map { [$0] } ?? []) + (0 ..< runs).filter { $0 != longIndex }
         return Set(order.prefix(fit))
+    }
+}
+
+extension BuildPlanner {
+    /// No training long run is longer than `BuildLimits.longRunMaxMeters`. What it would be past that goes on the run
+    /// after it (the next one that's still planned), so a long goal is trained as a long run and a second day on tired
+    /// legs, not one all-day run. Race day is the exception, and it isn't a long run here.
+    static func capLongRun(_ sessions: inout [BuildSession], calendar: Calendar) {
+        for index in sessions.indices where sessions[index].status.isPlanned { sessions[index].followsLongRun = nil }
+        guard let longIndex = sessions.indices.first(where: { sessions[$0].kind == .long && sessions[$0].isToDo }) else { return }
+        let long = sessions[longIndex]
+        guard long.target.meters > BuildLimits.longRunMaxMeters else { return }
+        let others = sessions.indices.filter { sessions[$0].kind == .easy && sessions[$0].status.isPlanned }
+        let after = others.filter { sessions[$0].date > long.date }.min { sessions[$0].date < sessions[$1].date }
+        let before = others.filter { sessions[$0].date < long.date }.max { sessions[$0].date < sessions[$1].date }
+        guard let carrier = after ?? before else { return }
+        // The run that carries it never ends up longer than the long run: with too few run days for the week, the
+        // long run keeps what's left.
+        let room = max(0, BuildLimits.longRunMaxMeters - sessions[carrier].target.meters)
+        let excess = min(long.target.meters - BuildLimits.longRunMaxMeters, room)
+        guard excess > 0 else { return }
+        let climb = long.target.climb * excess / long.target.meters
+        sessions[longIndex].target = WeekVolume(meters: long.target.meters - excess, climb: long.target.climb - climb)
+        let carried = sessions[carrier].target
+        sessions[carrier].target = WeekVolume(meters: carried.meters + excess, climb: carried.climb + climb)
+        let days = calendar.dateComponents([.day], from: long.date, to: sessions[carrier].date).day
+        sessions[carrier].followsLongRun = days == 1 ? true : nil
     }
 }

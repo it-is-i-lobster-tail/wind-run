@@ -30,6 +30,7 @@ struct BuildSetupView: View {
                 whereYouAreGoing
                 runDays
                 easyWeeks
+                if model.settings.hasDate { taper }
                 timeline
             }
             .scrollDismissesKeyboard(.immediately)
@@ -82,7 +83,7 @@ struct BuildSetupView: View {
             Text((model.filledFromRuns
                 ? "Filled in from your last 4 weeks of runs in Wind Run and Apple Health. Change it if it's off."
                 : "Your usual week of running lately, and how much it climbs.")
-                + " Once your plan starts, the runs you record with Wind Run count toward each week.")
+                + " Once your plan starts, runs from Wind Run and Apple Health count toward each week.")
         }
     }
 
@@ -122,6 +123,21 @@ struct BuildSetupView: View {
             Text("Run days")
         } footer: {
             Text(DayChip.footer(runs: model.settings.runDays.count))
+        }
+    }
+
+    private var taper: some View {
+        Section {
+            Picker("Ease off before race day", selection: Binding(get: { model.settings.taper }, set: { model.settings.taperWeeks = $0 })) {
+                Text("1 week").tag(1)
+                Text("2 weeks").tag(2)
+            }
+        } header: {
+            Text("Race day")
+        } footer: {
+            Text(model.settings.taper == 1
+                ? "Your event week is lighter, so you're fresh on race day."
+                : "Half the running the week before, then a light event week, so you're fresh on race day.")
         }
     }
 
@@ -194,14 +210,17 @@ struct NumberRow: View {
     /// Whole numbers only, for climb.
     var whole = false
     var maxDigits: Int?
+    /// Selects the number when the field is tapped, so typing replaces a filled-in number.
+    var selectsAll = false
 
     @State private var text = ""
+    @State private var selection: TextSelection?
     @FocusState private var focused: Bool
 
     var body: some View {
         LabeledContent(title) {
             HStack(spacing: 4) {
-                TextField(title, text: $text)
+                TextField(title, text: $text, selection: $selection)
                     .focused($focused)
                     .keyboardType(whole ? .numberPad : .decimalPad)
                     .multilineTextAlignment(.trailing)
@@ -228,7 +247,11 @@ struct NumberRow: View {
             if !focused { text = formatted(value) }
         }
         .onChange(of: focused) { _, focused in
-            if !focused { text = formatted(value) }
+            if !focused {
+                text = formatted(value)
+            } else if selectsAll {
+                selection = TextSelection(range: text.startIndex ..< text.endIndex)
+            }
         }
     }
 
