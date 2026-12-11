@@ -579,7 +579,7 @@
 				INFOPLIST_FILE = WindRun/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Wind Run";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Wind Run reads heart rate and distance during workouts, plus pedal cadence and power during rides. It reads your weight for calories, and coach setup reads your last 4 weeks of runs to fill in your weekly mileage and climb. During Strava import you can read matching workouts, GPS routes and heart rate to fill missing readings.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Wind Run reads heart rate and distance during workouts, plus pedal cadence and power during rides. It reads your weight for calories, and coach setup reads your last 4 weeks of runs to fill in your weekly mileage and climb, and your plan counts runs other apps save. During Strava import you can read matching workouts, GPS routes and heart rate to fill missing readings.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Wind Run saves the runs and rides you finish, with their routes, to Apple Health when you turn that on. Heart rate also needs workouts allowed, because it comes from a workout session.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Wind Run uses your location to map and measure your runs. Routes stay on your iPhone unless you turn on iCloud sync.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Wind Run counts your steps during a run and notices when you stop, so it can show your cadence, measure treadmill distance and pause the clock, and reads the barometer to measure hills for elevation and calories. Steps and climbs are kept with your runs.";
@@ -621,7 +621,7 @@
 				INFOPLIST_FILE = WindRun/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Wind Run";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Wind Run reads heart rate and distance during workouts, plus pedal cadence and power during rides. It reads your weight for calories, and coach setup reads your last 4 weeks of runs to fill in your weekly mileage and climb. During Strava import you can read matching workouts, GPS routes and heart rate to fill missing readings.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Wind Run reads heart rate and distance during workouts, plus pedal cadence and power during rides. It reads your weight for calories, and coach setup reads your last 4 weeks of runs to fill in your weekly mileage and climb, and your plan counts runs other apps save. During Strava import you can read matching workouts, GPS routes and heart rate to fill missing readings.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Wind Run saves the runs and rides you finish, with their routes, to Apple Health when you turn that on. Heart rate also needs workouts allowed, because it comes from a workout session.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Wind Run uses your location to map and measure your runs. Routes stay on your iPhone unless you turn on iCloud sync.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Wind Run counts your steps during a run and notices when you stop, so it can show your cadence, measure treadmill distance and pause the clock, and reads the barometer to measure hills for elevation and calories. Steps and climbs are kept with your runs.";

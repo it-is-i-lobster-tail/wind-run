@@ -169,7 +169,10 @@ struct CoachBasicsTests {
         let answers = SavedBuildAnswers(BuildPlannerTests.fiftyK(), at: BuildPlannerTests.now)
         let decoded = try JSONDecoder().decode(SavedBuildAnswers.self, from: JSONEncoder().encode(answers))
         #expect(decoded == answers)
-        #expect(decoded.settings(recent: nil, now: BuildPlannerTests.now, calendar: Self.calendar) == BuildPlannerTests.fiftyK())
+        // The taper isn't saved: a new plan picks it from the event, 2 weeks for a 50K.
+        var expected = BuildPlannerTests.fiftyK()
+        expected.taperWeeks = 2
+        #expect(decoded.settings(recent: nil, now: BuildPlannerTests.now, calendar: Self.calendar) == expected)
     }
 
     // MARK: The week now

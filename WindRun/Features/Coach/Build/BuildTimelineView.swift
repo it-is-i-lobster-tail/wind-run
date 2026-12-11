@@ -26,6 +26,7 @@ struct BuildTimelineChart: View {
     /// plain colors so every chart draws them the same.
     private static let buildingColor = Color.accentColor
     private static let easyColor = Color.accentColor.opacity(0.35)
+    private static let taperColor = Color.orange.opacity(0.45)
     private static let recoveryColor = Color.secondary.opacity(0.35)
     private static let runColor = Color.primary.opacity(0.5)
 
@@ -39,18 +40,15 @@ struct BuildTimelineChart: View {
                 chart(unitSymbol: unit.heightSymbol, value: { unit.height(fromMeters: $0.climb) }, describe: { unit.climb($0.climb) }, peak: unit.height(fromMeters: timeline.peak.climb), height: 80, flagsEvent: false)
                     .accessibilityLabel("Weekly climb by week")
             }
-            HStack(spacing: 14) {
-                if runThrough != nil {
-                    legend("Run", color: Self.runColor)
+            // One row when it fits, else two, now that a taper week can add a fifth entry.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) {
+                    legendWeeks
+                    legendEnd
                 }
-                legend("Building", color: Self.buildingColor)
-                legend("Easy week", color: Self.easyColor)
-                if weeks.contains(where: { $0.kind == .recovery }) {
-                    legend("Recovery", color: Self.recoveryColor)
-                }
-                HStack(spacing: 5) {
-                    Image(systemName: "flag.checkered")
-                    Text("Event")
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 14) { legendWeeks }
+                    HStack(spacing: 14) { legendEnd }
                 }
             }
             .font(.caption)
@@ -183,6 +181,7 @@ struct BuildTimelineChart: View {
         } else {
             switch week.kind {
             case .easy, .goal: Self.easyColor
+            case .taper: Self.taperColor
             case .recovery, .paused: Self.recoveryColor
             case .building, .holding: Self.buildingColor
             }
@@ -195,6 +194,27 @@ struct BuildTimelineChart: View {
             .foregroundStyle(color)
             .cornerRadius(2)
 
+    }
+
+    @ViewBuilder private var legendWeeks: some View {
+        if runThrough != nil {
+            legend("Run", color: Self.runColor)
+        }
+        legend("Building", color: Self.buildingColor)
+        legend("Easy week", color: Self.easyColor)
+    }
+
+    @ViewBuilder private var legendEnd: some View {
+        if weeks.contains(where: { $0.kind == .taper }) {
+            legend("Taper", color: Self.taperColor)
+        }
+        if weeks.contains(where: { $0.kind == .recovery }) {
+            legend("Recovery", color: Self.recoveryColor)
+        }
+        HStack(spacing: 5) {
+            Image(systemName: "flag.checkered")
+            Text("Event")
+        }
     }
 
     private func legend(_ title: String, color: Color) -> some View {

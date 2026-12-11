@@ -10,7 +10,7 @@
     "Why was Wind Run made?": {
       "code": {
         "README.md": "fcab80594933d0c8",
-        "PRIVACY.md": "af0861e173686f5f"
+        "PRIVACY.md": "cc9d84c607c4d8bb"
       }
     },
     "Who is Wind Run for?": {
@@ -21,12 +21,12 @@
     },
     "Is my running private?": {
       "code": {
-        "PRIVACY.md": "af0861e173686f5f"
+        "PRIVACY.md": "cc9d84c607c4d8bb"
       }
     },
     "How do I start a run?": {
       "code": {
-        "WindRun/Features/Run/RunHomeView.swift#StartButtons": "3732b6e2698a71e9",
+        "WindRun/Features/Run/RunHomeView.swift#StartButtons": "35d54e156e081d2c",
         "WindRun/Features/Run/ActiveRunView.swift#ActiveRunView.controls": "c6388158836760aa",
         "WindRun/Features/Workouts/WorkoutsHomeView.swift#WorkoutsHomeView": "9ef534c1130c1571"
       }
@@ -83,7 +83,7 @@
     },
     "What does the coach do?": {
       "code": {
-        "Shared/Coach/Engine/Build/BuildGoal.swift#BuildLimits": "ab9750b4463d3a9e",
+        "Shared/Coach/Engine/Build/BuildGoal.swift#BuildLimits": "3742b0f270fdbf7d",
         "Shared/Coach/Engine/Build/BuildGoal.swift#GoalEvent": "ef6341cd99781964",
         "Shared/Coach/Engine/Build/BuildPlanner.swift#BuildPlanner.shares": "f2902f55ccf4ca33"
       }
@@ -91,29 +91,29 @@
     "How do I set up a plan?": {
       "code": {
         "WindRun/Features/Coach/Start/CoachStartView.swift#CoachStartView": "5e61f49f594e4d6a",
-        "WindRun/Features/Coach/Build/BuildSetupView.swift#BuildSetupView": "0153034740fbeb34",
-        "WindRun/Features/Coach/Build/BuildSetupModel.swift#BuildSetupModel": "3663afa2305fb9e4",
-        "WindRun/Features/Coach/Build/RecentRunsReader.swift#RecentRunsReader": "76930167d127646d"
+        "WindRun/Features/Coach/Build/BuildSetupView.swift#BuildSetupView": "3df9a5093b3b6ac1",
+        "WindRun/Features/Coach/Build/BuildSetupModel.swift#BuildSetupModel": "a4b4707cc3741c42",
+        "WindRun/Features/Coach/Build/RecentRunsReader.swift#RecentRunsReader": "f84bb4326ccd0d20"
       }
     },
     "How does the coach plan each week?": {
       "code": {
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.close": "7c4aab6a4577b4c1",
-        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.plan": "938194dc6586cfa0",
+        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.plan": "08a81c8a80170263",
         "Shared/Coach/Engine/Build/BuildPlanner.swift#BuildPlanner.rate": "14661913710bbd13"
       }
     },
     "Why are some weeks easier?": {
       "code": {
         "Shared/Coach/Engine/Build/BuildGoal.swift#EasyWeekSchedule": "fdcb16fc66474e44",
-        "Shared/Coach/Engine/Build/BuildPlanner.swift#BuildPlanner.weekKind": "693140f059fd7e06",
-        "WindRun/Features/Coach/Build/BuildSheets.swift#BuildPlanSettingsView": "fe3620a4b21dd088"
+        "Shared/Coach/Engine/Build/BuildPlanner.swift#BuildPlanner.weekKind": "7b8d319e3def30a7",
+        "WindRun/Features/Coach/Build/BuildSheets.swift#BuildPlanSettingsView": "1d4249f3ae234208"
       }
     },
     "How is my week split into runs?": {
       "code": {
         "Shared/Coach/Engine/Build/BuildPlanner.swift#BuildPlanner.shares": "f2902f55ccf4ca33",
-        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.sessions": "21caa5ae49f3e561",
+        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.sessions": "3119550651380f49",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.moveLongRun": "91b615f229e3508b",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.runsBeforeEvent": "5568f32530fe6c3b"
       }
@@ -135,7 +135,7 @@
     },
     "What if I miss runs?": {
       "code": {
-        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.shareRemainder": "d4ddf83b5f463c34",
+        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.shareRemainder": "b3cdf00e0606e722",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.close": "7c4aab6a4577b4c1",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.setLighter": "521afc9f82ff8ca1"
       }
@@ -164,13 +164,13 @@
     },
     "Which distance do I build from after an easy week?": {
       "code": {
-        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.plan": "938194dc6586cfa0"
+        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.plan": "08a81c8a80170263"
       }
     },
     "What makes my next building week grow, hold, or restart?": {
       "code": {
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.close": "7c4aab6a4577b4c1",
-        "Shared/Coach/Engine/Build/BuildGoal.swift#BuildLimits": "ab9750b4463d3a9e"
+        "Shared/Coach/Engine/Build/BuildGoal.swift#BuildLimits": "3742b0f270fdbf7d"
       }
     },
     "What can I search for?": {
@@ -287,7 +287,7 @@
     },
     "What's on the Run tab?": {
       "code": {
-        "WindRun/Features/Run/RunHomeView.swift#RunHomeView": "a642e659c6e17d39",
+        "WindRun/Features/Run/RunHomeView.swift#RunHomeView": "68d69cedd3ec1d02",
         "WindRun/Features/Run/RunHomeView.swift#StartBubble": "da65527748cab01b",
         "WindRun/Features/Coach/Plan/CoachToday.swift#CoachToday": "9feb69d0d052a593"
       }
@@ -420,7 +420,7 @@
     },
     "Where are my plan's settings?": {
       "code": {
-        "WindRun/Features/Coach/Build/BuildSheets.swift#BuildPlanSettingsView": "fe3620a4b21dd088",
+        "WindRun/Features/Coach/Build/BuildSheets.swift#BuildPlanSettingsView": "1d4249f3ae234208",
         "WindRun/Features/Coach/Build/BuildSheets.swift#LongRunPicker": "146c4832e630f030",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.changeRunDays": "98e3ba6be926292c"
       }
@@ -433,19 +433,19 @@
     },
     "How do I stop a plan?": {
       "code": {
-        "WindRun/Features/Coach/Build/BuildSheets.swift#BuildPlanSettingsView": "fe3620a4b21dd088",
+        "WindRun/Features/Coach/Build/BuildSheets.swift#BuildPlanSettingsView": "1d4249f3ae234208",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.stop": "c81ba7f71f77e8fe"
       }
     },
     "How do I move this week's long run?": {
       "code": {
-        "WindRun/Features/Coach/Build/BuildPlanView.swift#BuildPlanView": "4502802f95ca2998",
+        "WindRun/Features/Coach/Build/BuildPlanView.swift#BuildPlanView": "c6a7b9b91e1f13fa",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.moveLongRun": "91b615f229e3508b"
       }
     },
     "Can I change a coach workout?": {
       "code": {
-        "WindRun/Features/Coach/Build/BuildWorkoutDetailView.swift#BuildWorkoutDetailView": "9994819cf60b8965",
+        "WindRun/Features/Coach/Build/BuildWorkoutDetailView.swift#BuildWorkoutDetailView": "39a2970c4425a767",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.setLighter": "521afc9f82ff8ca1",
         "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.useEasyRun": "cdd123554dd9eb45"
       }
@@ -461,6 +461,27 @@
     "What happens when my plan ends?": {
       "code": {
         "WindRun/Features/Coach/Start/CoachStartView.swift#FinishedPlanCard": "82155ec79d426084"
+      }
+    },
+    "How long do I ease off before race day?": {
+      "code": {
+        "Shared/Coach/Engine/Build/BuildGoal.swift#BuildLimits": "3742b0f270fdbf7d",
+        "Shared/Coach/Engine/Build/BuildPlanner.swift#BuildPlanner.weekKind": "7b8d319e3def30a7",
+        "WindRun/Features/Coach/Build/BuildSetupView.swift#BuildSetupView": "3df9a5093b3b6ac1",
+        "WindRun/Features/Coach/Build/BuildSheets.swift#BuildPlanSettingsView": "1d4249f3ae234208"
+      }
+    },
+    "What if I ran without Wind Run?": {
+      "code": {
+        "WindRun/Features/Coach/Build/RanElsewhere.swift": "f825fad1cd6f42c4",
+        "WindRun/Features/Coach/Build/RecentRunsReader.swift#RecentRunsReader.updatePlanHealthRuns": "d520f9fddc155a42",
+        "Shared/Coach/Engine/Build/BuildEngine.swift#BuildEngine.logRunElsewhere": "c2a65666d44a15f0"
+      }
+    },
+    "What's a back-to-back run?": {
+      "code": {
+        "Shared/Coach/Engine/Build/BuildPlanner.swift#BuildPlanner.capLongRun": "16b609376358d0e9",
+        "Shared/Coach/Engine/Build/BuildPlan.swift#BuildSession": "788a2f91c296fd9f"
       }
     },
     "What's on a run's page?": {

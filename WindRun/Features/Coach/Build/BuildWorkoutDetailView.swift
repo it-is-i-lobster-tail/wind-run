@@ -42,15 +42,21 @@ struct BuildWorkoutDetailView: View {
                 }
 
                 if workout.isDone {
-                    DoneRunCard(workout: workout, run: CoachDoneRun.run(for: workout, in: modelContext), unit: unit)
+                    if let run = CoachDoneRun.run(for: workout, in: modelContext) {
+                        DoneRunCard(workout: workout, run: run, unit: unit)
+                    } else {
+                        OtherDoneRunCard(workout: workout, unit: unit)
+                    }
                 } else if !BuildRunStart.canStart(workout) {
                     Text("Long runs finish at least eight days before your event.")
+                    RanElsewhereButton(workout: workout, unit: unit)
                 } else {
                     Button {
                         Trace.tap("Coach workout", "Start run", ["kind": workout.kind])
                         start()
                     } label: {
-                        Label("Start run", systemImage: "figure.run")
+                        // Another day's run can be done today: it swaps days with today's (the owner, 2026-12-08).
+                        Label(isToday ? "Start run" : "Do it today", systemImage: "figure.run")
                             .font(.headline)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, LayoutMetrics.compactSpacing)
@@ -59,6 +65,7 @@ struct BuildWorkoutDetailView: View {
                     LiveSensorReadyChips()
                         .frame(maxWidth: .infinity)
                     CoachWorkoutChanges(workout: workout)
+                    RanElsewhereButton(workout: workout, unit: unit)
                 }
             }
             .padding()
@@ -67,6 +74,10 @@ struct BuildWorkoutDetailView: View {
         .navigationTitle((workout.scheduledDate ?? .now).formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
         .navigationBarTitleDisplayMode(.inline)
         .traceScreen("Coach workout")
+    }
+
+    private var isToday: Bool {
+        workout.scheduledDate.map { Calendar.current.isDateInToday($0) } ?? true
     }
 
     /// "About 380 m of climb." from the plan, in the unit picked now.
@@ -154,7 +165,7 @@ private struct DoneRunCard: View {
                 .buttonStyle(.plain)
                 if short, let target = workout.targetMeters {
                     let left = max(0, target - run.distanceMeters)
-                    Text("\(RunFormat.distance(run.distanceMeters, unit: unit)) of \(RunFormat.plannedDistance(target, unit: unit)). The other \(RunFormat.distance(left, unit: unit)) is shared over the rest of the week's runs, since only the week's total counts.")
+                    Text("\(RunFormat.distance(run.distanceMeters, unit: unit)) of \(RunFormat.plannedDistance(target, unit: unit)). The other \(RunFormat.plannedDistance(left, unit: unit)) is shared over the rest of the week's runs, since only the week's total counts.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
