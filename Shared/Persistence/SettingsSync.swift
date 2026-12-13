@@ -64,6 +64,9 @@ final class SettingsSync: NSObject {
     nonisolated static let liveRunIDField = "liveRunID"
     /// Asks the other device for its live run, such as when the watch app has just opened.
     nonisolated static let liveRunHelloField = "liveRunHello"
+    /// The watch asking the iPhone for its settings, such as a newly paired watch still waiting for the age
+    /// check's answer. Asking wakes the iPhone app, so it answers even when nobody opens it.
+    nonisolated static let settingsHelloField = "settingsHello"
     /// Sent by the device showing the other's run while it's on screen there, true, and when it stops, false.
     nonisolated static let liveRunWatchingField = "liveRunWatching"
     /// Marks a message that carries the whole application context, sent as well while the other device is
@@ -206,18 +209,7 @@ final class SettingsSync: NSObject {
 
     /// What goes to the other device. The context replaces the last one, so it always carries everything.
     func applicationContext() -> [String: Any] {
-        var context: [String: Any] = [:]
-        if changedAt > .distantPast {
-            context[Self.settingsField] = lastSynced
-            context[Self.changedAtField] = changedAt
-            let dates = keyChangedAt.filter { Self.keys.contains($0.key) }
-            context[Self.keyChangedAtField] = dates
-            // Settings changed back to nothing, so the other device drops them too.
-            let removed = dates.keys.filter { lastSynced[$0] == nil }.sorted()
-            if !removed.isEmpty {
-                context[Self.removedField] = removed
-            }
-        }
+        var context = settingsContext()
         #if os(iOS)
         context[Self.runReceiptSupportField] = true
         if let coachToday = defaults.data(forKey: Self.coachTodayKey) {
@@ -230,6 +222,24 @@ final class SettingsSync: NSObject {
             context[Self.powerJackRunsField] = powerJackRuns
         }
         #endif
+        return context
+    }
+
+    /// Just the settings, small enough to answer a message with. Sent once anything was set, even if it was
+    /// set before this device started watching for changes, such as an age check passed at first launch.
+    func settingsContext() -> [String: Any] {
+        var context: [String: Any] = [:]
+        if changedAt > .distantPast || !lastSynced.isEmpty {
+            context[Self.settingsField] = lastSynced
+            context[Self.changedAtField] = changedAt
+            let dates = keyChangedAt.filter { Self.keys.contains($0.key) }
+            context[Self.keyChangedAtField] = dates
+            // Settings changed back to nothing, so the other device drops them too.
+            let removed = dates.keys.filter { lastSynced[$0] == nil }.sorted()
+            if !removed.isEmpty {
+                context[Self.removedField] = removed
+            }
+        }
         return context
     }
 
@@ -398,6 +408,20 @@ final class SettingsSync: NSObject {
     #endif
 
     #if os(watchOS)
+    /// Asks the iPhone for its settings while the watch has no age check answer, such as just after it was
+    /// paired, when the iPhone may not have sent anything to it yet. The answer is merged like a context.
+    func askForSettingsIfWaiting() {
+        guard AgeCheck.status(in: defaults) == nil else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isCompanionAppInstalled, session.isReachable else { return }
+        Trace.log(.watch, "Asking the iPhone for settings")
+        session.sendMessage([Self.settingsHelloField: true], replyHandler: { [weak self] reply in
+            self?.receiveContext(reply)
+        }, errorHandler: { error in
+            Trace.error("Couldn't ask the iPhone for settings", error)
+        })
+    }
+
     /// Keeps a finished run back from the iPhone until `sendRun`, such as while the runner checks a
     /// treadmill run's distance, so the iPhone doesn't get it with the distance before it was fixed.
     func holdRun(_ id: UUID) {
@@ -540,9 +564,14 @@ final class SettingsSync: NSObject {
         isApplyingReceived = true
         defer { isApplyingReceived = false }
         for key in Self.keys {
-            let ours = ourDates[key] ?? ourChangedAt
+            #if os(iOS)
+            // Only the iPhone asks Apple for the age; it never takes the watch's copy of the answer.
+            if key == AgeCheck.storageKey { continue }
+            #endif
             let theirs = Self.theirChangeDate(for: key, theirDates: theirDates, ourDates: ourDates, received: received)
-            guard theirs > ours else { continue }
+            let hasOurs = ourDates[key] != nil || defaults.object(forKey: key) != nil
+            guard Self.theirsWins(theirs: theirs, ours: ourDates[key] ?? ourChangedAt, hasOurs: hasOurs, theyHaveIt: values[key] != nil)
+            else { continue }
             if removed.contains(key) {
                 defaults.removeObject(forKey: key)
             } else if let value = values[key] {
@@ -573,6 +602,14 @@ final class SettingsSync: NSObject {
         ])
     }
 
+    /// Whether the other device's value for a setting replaces this one's. A setting this device has never had
+    /// always takes theirs: otherwise any change here, such as on a newly paired watch, would make every older
+    /// setting from the iPhone lose, the age check's answer included.
+    static func theirsWins(theirs: Date, ours: Date, hasOurs: Bool, theyHaveIt: Bool) -> Bool {
+        if !hasOurs && theyHaveIt { return true }
+        return theirs > ours
+    }
+
     /// When the other device last changed `key`, to weigh against when it last changed here.
     static func theirChangeDate(for key: String, theirDates: [String: Date]?, ourDates: [String: Date], received: Date) -> Date {
         // An older app only says when anything last changed.
@@ -593,6 +630,7 @@ final class SettingsSync: NSObject {
         receive(parts)
         sendPendingRuns()
         sendUnsentHealthIDs()
+        askForSettingsIfWaiting()
         #endif
         // A run already going on the other device shows at once, rather than at its next reading.
         LiveRunLink.shared.askForRemote()
@@ -698,6 +736,7 @@ extension SettingsSync: WCSessionDelegate {
         guard session.isReachable else { return }
         Task { @MainActor in
             self.sendPendingRuns()
+            self.askForSettingsIfWaiting()
             LiveRunLink.shared.askForRemote()
         }
     }
@@ -716,6 +755,18 @@ extension SettingsSync: WCSessionDelegate {
     /// A message that waits for an answer, such as a link test's try.
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
         if LinkProbe.receive(message, replyHandler: replyHandler) { return }
+        #if os(iOS)
+        if message[Self.settingsHelloField] != nil {
+            nonisolated(unsafe) let reply = replyHandler
+            Task { @MainActor in
+                Trace.log(.watch, "Watch asked for settings")
+                reply(self.settingsContext())
+                // The rest, such as today's coach sessions, follows in the context.
+                self.send()
+            }
+            return
+        }
+        #endif
         _ = receiveLive(message)
         replyHandler([:])
     }
