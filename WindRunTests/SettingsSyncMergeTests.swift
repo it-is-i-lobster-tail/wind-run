@@ -58,6 +58,42 @@ struct SettingsSyncMergeTests {
         #expect(sync.changedAt == sent)
     }
 
+    @Test func aSettingNeverHadHereTakesTheirsEvenIfOlder() {
+        // Such as a newly paired watch that changed something of its own before the iPhone's settings came.
+        let sync = SettingsSync(defaults: defaults)
+        defaults.set(later, forKey: "settingsChangedAt")
+
+        sync.receive([HapticPattern.storageKey: HapticPattern.strong.rawValue], changedAt: sent, keyChangedAt: [HapticPattern.storageKey: sent])
+
+        #expect(defaults.string(forKey: HapticPattern.storageKey) == HapticPattern.strong.rawValue)
+        #expect(sync.keyChangedAt[HapticPattern.storageKey] == sent)
+    }
+
+    @Test func whoseValueWins() {
+        #expect(SettingsSync.theirsWins(theirs: sent, ours: later, hasOurs: false, theyHaveIt: true))
+        #expect(!SettingsSync.theirsWins(theirs: sent, ours: later, hasOurs: true, theyHaveIt: true))
+        #expect(SettingsSync.theirsWins(theirs: later, ours: sent, hasOurs: true, theyHaveIt: true))
+        #expect(!SettingsSync.theirsWins(theirs: sent, ours: later, hasOurs: false, theyHaveIt: false))
+    }
+
+    @Test func theIPhoneNeverTakesTheWatchsAgeAnswer() {
+        let sync = SettingsSync(defaults: defaults)
+
+        sync.receive([AgeCheck.storageKey: AgeCheck.Status.adult.rawValue], changedAt: later, keyChangedAt: [AgeCheck.storageKey: later])
+
+        #expect(defaults.object(forKey: AgeCheck.storageKey) == nil)
+    }
+
+    @Test func settingsSetBeforeWatchingStillGoToTheWatch() {
+        // Such as an age check passed before the sync started: no change was seen, so there's no date.
+        defaults.set(AgeCheck.Status.adult.rawValue, forKey: AgeCheck.storageKey)
+        let sync = SettingsSync(defaults: defaults)
+        sync.observeDefaults()
+
+        let settings = sync.settingsContext()["settings"] as? [String: String]
+        #expect(settings?[AgeCheck.storageKey] == AgeCheck.Status.adult.rawValue)
+    }
+
     @Test func watchSyncedSettingsAlsoGoToICloud() {
         // Except the age answer: each iPhone asks Apple itself, and only its own watch takes the answer.
         #expect(Set(SettingsSync.keys).subtracting([AgeCheck.storageKey]).isSubset(of: Set(CloudSettings.keys)))
