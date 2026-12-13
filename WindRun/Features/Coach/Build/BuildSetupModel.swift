@@ -33,6 +33,7 @@ final class BuildSetupModel {
             opening.goal.event = event
             opening.goal.meters = meters
             opening.goal.peakWeekMeters = BuildGoal.defaultPeak(forMeters: meters)
+            opening.taperWeeks = BuildLimits.defaultTaperWeeks(forMeters: meters)
         }
         if let goalDate {
             opening.goal.date = calendar.startOfDay(for: goalDate)
@@ -184,6 +185,7 @@ final class BuildSetupModel {
     private func presetPeak() {
         settings.goal.peakWeekMeters = BuildGoal.defaultPeak(forMeters: settings.goal.meters)
         settings.goal.peakWeekClimbMeters = BuildGoal.defaultPeakClimb(forClimb: settings.goal.climbMeters)
+        settings.taperWeeks = BuildLimits.defaultTaperWeeks(forMeters: settings.goal.meters)
     }
 
     /// The answers to keep for the next setup.

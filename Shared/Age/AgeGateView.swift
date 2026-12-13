@@ -74,6 +74,14 @@ private struct AgeGate: ViewModifier {
         } else {
             AgeCheckView()
                 .traceScreen("Age: waiting for iPhone")
+                .task {
+                    // Keeps asking the iPhone while this shows, such as on a newly paired watch the iPhone
+                    // hasn't sent anything to yet. The iPhone needn't be open: asking wakes it.
+                    while !Task.isCancelled, AgeCheck.status() == nil {
+                        SettingsSync.shared.askForSettingsIfWaiting()
+                        try? await Task.sleep(for: .seconds(10))
+                    }
+                }
         }
     }
 }
