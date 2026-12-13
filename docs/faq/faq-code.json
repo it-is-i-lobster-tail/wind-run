@@ -233,7 +233,7 @@
       "code": {
         "WindRunWatch/Features/WatchRootView.swift#WatchRootView": "b111442231f6687c",
         "Shared/Watch/WatchSavedWorkout.swift#WatchSavedWorkout": "1e16a65a63a430da",
-        "Shared/Persistence/SettingsSync.swift#SettingsSync": "c30263fbb9723092"
+        "Shared/Persistence/SettingsSync.swift#SettingsSync": "14909ab48c9fdc8a"
       }
     },
     "Can my runs go to Apple Health?": {
@@ -649,7 +649,7 @@
     "Can I change settings on my watch?": {
       "code": {
         "WindRunWatch/Features/WatchSettingsView.swift#WatchSettingsView": "9efcf64125cb214f",
-        "Shared/Persistence/SettingsSync.swift#SettingsSync": "c30263fbb9723092"
+        "Shared/Persistence/SettingsSync.swift#SettingsSync": "14909ab48c9fdc8a"
       }
     },
     "Can I control a run from my other device?": {
