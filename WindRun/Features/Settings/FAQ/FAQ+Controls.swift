@@ -25,7 +25,7 @@ extension FAQ {
                 question: "Why does Wind Run ask if I'm 18 or older?",
                 answer: [
                     "Wind Run is for adults. Where the law asks for it, Apple asks whether to share your age range with Wind Run.",
-                    "Wind Run only learns whether you're 18 or older, never your age or where you are, and keeps that on your iPhone. Your Apple Watch waits for your iPhone's answer.",
+                    "Wind Run only learns whether you're 18 or older, never your age or where you are, and keeps that on your iPhone. Your Apple Watch takes your iPhone's answer. A newly paired watch asks your iPhone for it by itself, so keep your iPhone nearby.",
                 ]
             ),
         ]),
