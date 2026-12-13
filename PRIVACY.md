@@ -1,6 +1,6 @@
 # Wind Run Privacy Policy
 
-Last updated: December 1, 2026
+Last updated: December 9, 2026
 
 ## The Short Version
 
@@ -20,7 +20,7 @@ If you allow Motion & Fitness, Wind Run counts your steps for cadence and, on a 
 
 ## Apple Health
 
-Apple Health is optional and off until you turn it on. With Save workouts to Health on, Wind Run adds each finished run or ride to Health as a workout with its distance, route and calories. With your permission it reads heart rate, resting heart rate, steps, distance, running power, and cycling cadence and power during a workout, your weight for calories, your date of birth and sex for race comparisons, and your last 4 weeks of workouts when you set up the coach. During Strava import review, you can ask Wind Run to check Health for workouts and heart rate around the selected activity. If you enable it, available route and heart-rate readings fill missing data in the imported workout and sync with that workout when iCloud Sync is on. Health data is used only to show and measure your runs inside Wind Run. It is never used for advertising, never sold, and never shared with anyone. Deleting a run can also remove its workout from Health when you ask. You can change what Wind Run may read or save at any time in the Health app or in iOS Settings.
+Apple Health is optional and off until you turn it on. With Save workouts to Health on, Wind Run adds each finished run or ride to Health as a workout with its distance, route and calories. With your permission it reads heart rate, resting heart rate, steps, distance, running power, and cycling cadence and power during a workout, your weight for calories, your date of birth and sex for race comparisons, your last 4 weeks of workouts when you set up the coach, and, once you've allowed that, the running workouts other apps save to Health while a coach plan runs, so they count toward its weeks. The coach keeps only which planned run each one ticked off and the week's total distance, never the workout itself. During Strava import review, you can ask Wind Run to check Health for workouts and heart rate around the selected activity. If you enable it, available route and heart-rate readings fill missing data in the imported workout and sync with that workout when iCloud Sync is on. Health data is used only to show and measure your runs inside Wind Run. It is never used for advertising, never sold, and never shared with anyone. Deleting a run can also remove its workout from Health when you ask. You can change what Wind Run may read or save at any time in the Health app or in iOS Settings.
 
 ## Age and Sex for Race Comparisons
 
@@ -56,7 +56,7 @@ Export Runs saves files only when you ask, and leaves out locations, dates, time
 
 ## Third Parties
 
-Wind Run contains no third-party code, SDKs or services. It only uses Apple's own services, iCloud, Apple Health, Apple Maps and Apple Weather, as described above. The offline map data comes from Overture Maps and OpenStreetMap contributors and is part of the app, so nothing is sent to them. Settings → Legal → Offline Map Data lists its credits.
+Wind Run includes two open-source libraries, ZIPFoundation and Garmin's FIT SDK, to read Strava exports. They run only on your device and send nothing anywhere. Apart from them, Wind Run contains no third-party code or SDKs, and it only uses Apple's own services, iCloud, Apple Health, Apple Maps and Apple Weather, as described above. The offline map data comes from Overture Maps and OpenStreetMap contributors and is part of the app, so nothing is sent to them. Settings → Legal → Offline Map Data lists its credits.
 
 ## Deleting Your Data
 

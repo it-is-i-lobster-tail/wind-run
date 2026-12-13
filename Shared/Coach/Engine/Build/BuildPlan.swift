@@ -14,6 +14,9 @@ struct CoachRun: Codable, Hashable, Identifiable {
     var climb: Double
     /// The planned run the runner started it from, if any.
     var plannedSessionID: UUID?
+    /// A run logged by hand for a later day's run: the day that run was planned for, so taking the log back puts
+    /// it there again.
+    var movedFrom: Date?
 
     init(id: UUID = UUID(), start: Date, meters: Double, climb: Double = 0, plannedSessionID: UUID? = nil) {
         self.id = id
@@ -69,6 +72,12 @@ struct BuildSession: Codable, Hashable, Identifiable {
     var lighterReduction: WeekVolume?
     /// Mileage removed when a long run would fall in the final seven days.
     var taperRest: WeekVolume?
+    /// True on the run the day after a long run that hit the long-run limit, carrying what the long run would have
+    /// been past it.
+    var followsLongRun: Bool?
+
+    /// What the run is called.
+    var title: String { followsLongRun == true ? "Back-to-back run" : kind.name }
 
     var reduction: WeekVolume { taperRest ?? lighterReduction ?? .zero }
 
@@ -242,6 +251,9 @@ struct BuildPlanState: Codable, Hashable {
     var injuries: [BuildInjury]
     /// The time zone the plan's days are in. Nil in plans saved before it was kept.
     var timeZoneID: String? = nil
+    /// Runs done without Wind Run that the runner logged by hand ("I ran this elsewhere"), with only their day and
+    /// distance. Nil in plans saved before.
+    var otherRuns: [CoachRun]? = nil
 
     var openInjuries: [BuildInjury] { injuries.filter(\.isOpen) }
 
