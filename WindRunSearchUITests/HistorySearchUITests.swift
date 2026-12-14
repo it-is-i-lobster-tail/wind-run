@@ -12,6 +12,34 @@ final class HistorySearchUITests: XCTestCase {
         return app
     }
 
+    func testCompareFromSimilarRunInSearchSheet() {
+        let app = launch()
+        let result = app.buttons["workoutSearchResult"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 15))
+        result.tap()
+        let more = app.buttons.matching(identifier: "More actions").firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        more.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Find Similar'")).firstMatch.tap()
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        result.tap()
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        more.tap()
+        app.buttons["Compare"].tap()
+        let picker = app.navigationBars["Compare sessions"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        let otherRun = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "4 × 400 m")).element(boundBy: 1)
+        XCTAssertTrue(otherRun.waitForExistence(timeout: 5))
+        otherRun.tap()
+        picker.buttons["Compare"].tap()
+        let change = app.buttons["Change sessions"]
+        XCTAssertTrue(change.waitForExistence(timeout: 10))
+        change.tap()
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        picker.buttons["Cancel"].tap()
+        XCTAssertTrue(change.waitForExistence(timeout: 10))
+    }
+
     func testFreeRunsOpenFromRepeatWorkouts() {
         let app = launch()
         let trends = app.buttons["Workout trends and comparisons"]
