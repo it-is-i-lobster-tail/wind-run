@@ -14,7 +14,7 @@ final class FAQSearchUITests: XCTestCase {
         let question = app.buttons["How fast does my weekly distance grow?"]
         XCTAssertTrue(question.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["What is Wind Run?"].exists)
-        let figure = app.staticTexts["Building from 20 km toward a 30 km peak"]
+        let figure = app.staticTexts["Weekly increase to aim for 30 km from 20 km"]
         XCTAssertFalse(figure.exists)
         question.tap()
         XCTAssertTrue(figure.waitForExistence(timeout: 5))
