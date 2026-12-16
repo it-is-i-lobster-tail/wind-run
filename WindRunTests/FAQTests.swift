@@ -50,11 +50,11 @@ struct FAQTests {
         let text = Self.allText
         #expect(BuildLimits.maxGrowth == 0.10 && text.contains("never grows more than 10%"))
         #expect(BuildLimits.minGrowth == 0.05 && text.contains("from 5% to 10%"))
-        #expect(BuildLimits.easyWeekShare == 0.75 && text.contains("25% under the building week"))
+        #expect(BuildLimits.easyWeekShare == 0.75 && text.contains("25% less than your last building week"))
         #expect(BuildLimits.peakMultiple == 1.5 && text.contains("1.5 times the event's distance"))
         #expect(abs(BuildLimits.minimumPeakMeters - 16_093.44) < 0.01 && text.contains("never under 16 km (10 mi)"))
         #expect(BuildLimits.doneShare == 0.90 && text.contains("once you've run 90% of it"))
-        #expect(BuildLimits.lowShare == 0.50 && text.contains("Under half, two weeks running"))
+        #expect(BuildLimits.lowShare == 0.50 && text.contains("under 50% of your target twice in a row"))
         #expect(EasyWeekSchedule.standard == .every(4) && text.contains("Every 4th week is an easy week"))
         #expect(EasyWeekSchedule.spacing == 3 ... 6 && text.contains("every 3 to 6 weeks"))
         #expect(BuildPlanner.recentWeeks == 4 && text.contains("last 4 weeks of runs"))
