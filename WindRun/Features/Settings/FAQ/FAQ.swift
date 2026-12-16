@@ -97,7 +97,9 @@ extension FAQ {
                 answer: [
                     "Apple can get some location details. For runs outside the US, Wind Run sends Apple Maps a point near the start to find the town. If you turn on Weather for Runs, Apple Weather gets the time and rough starting area.",
                     "Open in Maps sends your starting point to Apple Maps. Share can show your route in a picture. Check the map before sending it.",
-                    "Your runs stay on your devices unless you use iCloud Sync or share them. You can also save a copy in Apple Health. Wind Run has no server, ads or tracking. For details, open Wind Run's Settings › Legal › Privacy Policy.",
+                    "Your paired Apple Watch and iPhone share live readings. Your watch sends finished runs to your iPhone. You can also save runs in iCloud or Apple Health.",
+                    "PowerJack can read your saved custom workout names, icons and IDs on your iPhone. When you save a PowerJack run, PowerJack can read your active time, distance and finish time. It doesn't get your route or heart rate. The run step can sync through iCloud even with Wind Run's iCloud Sync off.",
+                    "Wind Run has no server, ads or tracking. For details, open Wind Run's Settings › Legal › Privacy Policy.",
                 ]
             ),
         ]),
