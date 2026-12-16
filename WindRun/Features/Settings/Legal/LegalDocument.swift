@@ -23,19 +23,19 @@ struct LegalDocument: Hashable {
 extension LegalDocument {
     static let privacyPolicy = LegalDocument(
         title: "Privacy Policy",
-        lastUpdated: "December 9, 2026",
+        lastUpdated: "December 16, 2026",
         sections: [
             Section(
                 heading: "The Short Version",
-                body: "Wind Run does not collect, sell or share any of your data. There are no accounts, no ads, no analytics and no tracking. The developer never sees your runs."
+                body: "Wind Run has no accounts, ads, analytics or tracking. The developer never sees your runs or sells your data. Wind Run exchanges data with your paired Apple Watch and makes a list of saved custom workouts available to PowerJack on your iPhone. The sections below explain what the apps share and when Apple services receive data."
             ),
             Section(
                 heading: "What Stays on Your Devices",
-                body: "Your runs, routes, heart rate readings, steps, workouts, coach plans, injury reports and settings are stored on your iPhone and Apple Watch. Nothing is sent to the developer or to any server Wind Run runs, because there isn't one."
+                body: "Wind Run stores your runs, routes, heart rate readings, steps, workouts, coach plans, injury reports and settings on your devices. Wind Run has no server of its own."
             ),
             Section(
                 heading: "Location",
-                body: "Wind Run uses your location while you record a run, including with the screen locked, to map and measure it. Each route is saved with its run on your device. It only leaves your device through iCloud Sync or Save workouts to Health, if you turn those on, or in a file you choose to share."
+                body: "Wind Run uses your location while you record a run, including with the screen locked, to map and measure it. Your watch sends the route with the finished run to your paired iPhone. Saved workouts can also include map points that your iPhone sends to your watch.\n\nIf you turn on iCloud Sync or Save workouts to Health, the copy can include your route. Open in Maps sends your starting point to Apple Maps. If you use Share, the picture of your run can show your route, even near home. The Starting Point setting only affects Export Runs."
             ),
             Section(
                 heading: "Motion & Fitness",
@@ -43,7 +43,7 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Apple Health",
-                body: "Apple Health is optional and off until you turn it on. With Save workouts to Health on, Wind Run adds each finished run or ride to Health as a workout with its distance, route and calories. With your permission it reads heart rate, resting heart rate, steps, distance, running power, and cycling cadence and power during a workout, your weight for calories, your date of birth and sex for race comparisons, your last 4 weeks of workouts when you set up the coach, and, once you've allowed that, the running workouts other apps save to Health while a coach plan runs, so they count toward its weeks. The coach keeps only which planned run each one ticked off and the week's total distance, never the workout itself. During Strava import review, you can ask Wind Run to check Health for workouts and heart rate around the selected activity. If you enable it, available route and heart-rate readings fill missing data in the imported workout and sync with that workout when iCloud Sync is on. Health data is used only to show and measure your runs inside Wind Run. It is never used for advertising, never sold, and never shared with anyone. Deleting a run can also remove its workout from Health when you ask. You can change what Wind Run may read or save at any time in the Health app or in iOS Settings."
+                body: "Apple Health is optional and off until you turn it on. With Save workouts to Health on, Wind Run adds each finished run, ride or hike to Health as a workout with its distance, route and calories. With your permission it reads heart rate, resting heart rate, steps, distance, running power, and cycling cadence and power during a workout, your weight for calories, your date of birth and sex for race comparisons, your last 4 weeks of workouts when you set up the coach, and, once you've allowed that, the running workouts other apps save to Health while a coach plan runs, so they count toward its weeks. The coach keeps only which planned run each one ticked off and the week's total distance, never the workout itself. During Strava import review, you can ask Wind Run to check Health for workouts and heart rate around the selected activity. If you enable it, available route and heart-rate readings fill missing data in the imported workout and sync with that workout when iCloud Sync is on. Wind Run uses Health data for these features on your devices. It never sells Health data or uses it for advertising. Deleting a run can also remove its workout from Health when you ask. You can change what Wind Run may read or save at any time in the Health app or in iOS Settings."
             ),
             Section(
                 heading: "Age and Sex for Race Comparisons",
@@ -59,7 +59,11 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Apple Watch",
-                body: "Wind Run on Apple Watch records runs locally and sends finished runs directly to your paired iPhone. If you turn on iCloud Sync, the iPhone also syncs those runs to your private iCloud database. Settings such as units, call-outs and haptics, today's coach workouts and your saved workouts pass directly between your iPhone and watch."
+                body: "Wind Run uses Apple's Watch Connectivity to exchange data between your iPhone and paired watch, even with iCloud Sync off. The devices share units, displays, voice call-outs, vibration settings, weight for calories and how many recent treadmill distances matched the treadmill's display. Your iPhone supplies the age check result for both devices. It ignores any copy the watch sends back with its settings. Your iPhone also sends today's coach workouts, saved workouts with their steps and map points, and waiting PowerJack runs to your watch.\n\nThe device where you start a run records it. It can send the other device live updates with the activity, run ID, status, elapsed time, distance, pace, heart rate when available and the time the update was sent. These updates leave out the route. Live updates and the other device's Pause and Resume buttons need a connection between the devices. If they lose contact, the device you started on keeps recording. A Finish command can wait until the devices reconnect.\n\nWhen you finish on your watch, it sends the run to your iPhone. This can include the route, dates, times, time zone, distance, pauses, workout steps and goals, heart rate, step counts, height readings, calories, device and sensor details, and IDs linking the run to Apple Health, a coach workout or a PowerJack step. The watch keeps the run and retries the transfer until your iPhone confirms it saved the run. With iCloud Sync on, your iPhone also saves the run in your private iCloud database.\n\nThe watch keeps the five newest finished runs, runs from the last 30 days and any runs still waiting for confirmation. When the watch app starts, it removes older confirmed runs outside the newest five."
+            ),
+            Section(
+                heading: "PowerJack",
+                body: "PowerJack is a separate workout app. Wind Run automatically puts a list of your saved custom workouts in a folder both apps can read on your iPhone. The list contains each workout's name, icon and ID so you can pick it in PowerJack. This happens even if you never start a PowerJack run. It works without iCloud.\n\nWhen a run step becomes active in a PowerJack workout, the apps use that folder to share the step. The entry includes a step ID, title, status and dates, plus any time or distance goal or saved workout ID. If you start the run from that step and save it, Wind Run adds your active time, distance and finish date and time. The apps use the step ID to open the right screen. PowerJack doesn't receive your full run log, GPS route, heart rate readings, weight or Apple Health records through this feature.\n\nThe apps can also sync these step entries through a separate private area of your iCloud account that both apps can access. On iPhone, Wind Run's iCloud Sync is off by default. PowerJack's separate iCloud Backup setting is on by default. Either app can sync entries even if the other app's setting is off.\n\nOnce your iPhone has sent the PowerJack run list to your watch, the watch can still read shared entries in iCloud and send results for steps it knows about from iCloud, even after you turn off both settings on your iPhone.\n\nPowerJack removes a completed entry from the shared folder after copying the time and distance into its workout. The result and the name and ID of any workout you picked can stay in PowerJack's workout. When Wind Run refreshes the list, it removes waiting entries more than seven days old and any entries completed or skipped more than seven days ago."
             ),
             Section(
                 heading: "Maps",
@@ -79,11 +83,11 @@ extension LegalDocument {
             ),
             Section(
                 heading: "Third Parties",
-                body: "Wind Run includes two open-source libraries, ZIPFoundation and Garmin's FIT SDK, to read Strava exports. They run only on your device and send nothing anywhere. Apart from them, Wind Run contains no third-party code or SDKs, and it only uses Apple's own services, iCloud, Apple Health, Apple Maps and Apple Weather, as described above. The offline map data comes from Overture Maps and OpenStreetMap contributors and is part of the app, so nothing is sent to them. Settings → Legal → Offline Map Data lists its credits."
+                body: "Wind Run includes two open-source libraries, ZIPFoundation and Garmin's FIT SDK, to read Strava exports. They run only on your device and send nothing anywhere. Wind Run contains no other third-party code or SDKs. It uses Apple services and exchanges data with PowerJack as described above. The offline map data comes from Overture Maps and OpenStreetMap contributors and is part of the app, so nothing is sent to them. Settings → Legal → Offline Map Data lists its credits."
             ),
             Section(
                 heading: "Deleting Your Data",
-                body: "You can delete any run in the app. Turning iCloud Sync off can delete the copy in iCloud, and does unless you choose to keep it. Deleting Wind Run from a device deletes everything it kept on that device. Runs saved to Apple Health stay in Health until you delete them there."
+                body: "You can delete a run in Wind Run. With iCloud Sync on, Wind Run also removes that run from its private iCloud database when it syncs. If Wind Run saved it to Apple Health and still has permission, you can also delete the Apple Health copy or keep it. Deleting the run on your iPhone doesn't remove the watch's local copy or undo a completed step in PowerJack. PowerJack can still read a result Wind Run already shared, even if it hasn't copied that result into the workout yet.\n\nTurning off iCloud Sync lets you delete or keep Wind Run's iCloud copy. This choice doesn't erase the separate PowerJack entries in iCloud. Deleting Wind Run removes its local app data on that device. Copies on other devices, in Apple Health, in iCloud or in the folder PowerJack can still access may remain."
             ),
             Section(
                 heading: "Age and Children",
