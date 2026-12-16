@@ -18,19 +18,19 @@ struct FAQFigure: View {
             let base = 20.0
             let peak = 30.0
             let weeks = [4, 6, 10]
-            ComparisonFigure(title: "Building from 20 km toward a 30 km peak",
+            ComparisonFigure(title: "Weekly increase to aim for 30 km from 20 km",
                              labels: weeks.map { "\($0) building weeks left" },
                              values: weeks.map { 100 * BuildPlanner.rate(from: base, to: peak, weeks: $0) },
-                             maximum: 10, unit: "% per build")
+                             maximum: 10, unit: "%")
         case .easyBase:
-            ComparisonFigure(title: "An easy week between two building weeks",
-                             labels: ["Last building target", "Easy week", "Next build at 10%"],
+            ComparisonFigure(title: "Weekly goals with an easy week in between",
+                             labels: ["Last building target", "Easy week", "Next goal with a 10% increase"],
                              values: [20, 20 * BuildLimits.easyWeekShare,
                                       BuildPlanner.grow(20, by: BuildLimits.maxGrowth, to: 30)],
                              maximum: 22, unit: " km")
         case .completion:
-            ComparisonFigure(title: "Three finishes against a 20 km target",
-                             labels: ["Eligible to grow", "Hold the base", "Counts as a low week"],
+            ComparisonFigure(title: "Three examples toward a 20 km weekly goal",
+                             labels: ["Ready to build", "Repeat the target", "Below half · repeat once"],
                              values: [20 * BuildLimits.doneShare, 20 * BuildLimits.lowShare, 9],
                              maximum: 20, unit: " km")
         case .weeklyLoop:
@@ -51,19 +51,19 @@ private struct WeeklyLoopChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FlowStep(number: 1, title: "Run your week", detail: "Every run counts toward the week's distance, planned or not: from Wind Run, Apple Health, or logged by hand.")
+            FlowStep(number: 1, title: "Run your week", detail: "Every run counts, including runs from Apple Health and runs you log by hand.")
             FlowArrow()
-            FlowStep(number: 2, title: "The week ends", detail: "Then the coach plans the next one:")
+            FlowStep(number: 2, title: "The week ends", detail: "The coach plans next week's distance.")
             FlowArrow()
-            FlowQuestion(title: "Easy week next?", detail: "Every 4th week, the taper week, and the week of your event")
-            FlowOutcome(tone: .easeOff, when: "Yes", title: "Easy week", detail: "\(percent(1 - BuildLimits.easyWeekShare)) under your last building week, or \(percent(1 - BuildLimits.taperShare)) for a taper week.")
+            FlowQuestion(title: "Easy week next?", detail: "Check your easy week schedule, taper and event date.")
+            FlowOutcome(tone: .easeOff, when: "Yes", title: "Easy week", detail: "\(percent(1 - BuildLimits.easyWeekShare)) less than your last building week, or \(percent(1 - BuildLimits.taperShare)) for a taper week.")
             FlowArrow(label: "No")
-            FlowQuestion(title: "How much did you run?", detail: "Of your last week's distance")
-            FlowOutcome(tone: .stepUp, when: "\(percent(BuildLimits.doneShare)) or more", title: "Build", detail: "Up \(growth), whatever reaches your peak week in time.")
-            FlowOutcome(tone: .hold, when: "Under \(percent(BuildLimits.doneShare))", title: "Hold", detail: "The same distance again.")
-            FlowOutcome(tone: .easeOff, when: "Under half, two weeks running", title: "Start lower", detail: "From what you've really run lately.")
+            FlowQuestion(title: "How much of your target did you run?", detail: "Use the last full week you built or held your distance. Skip easy weeks.")
+            FlowOutcome(tone: .stepUp, when: "\(percent(BuildLimits.doneShare)) or more", title: "Build", detail: "Add \(growth) to your last building target, up to your peak.")
+            FlowOutcome(tone: .hold, when: "Under \(percent(BuildLimits.doneShare))", title: "Hold", detail: "Repeat your last building target unless the rule below applies.")
+            FlowOutcome(tone: .easeOff, when: "Under \(percent(BuildLimits.lowShare)) twice in a row", title: "Reset", detail: "Start from your average over up to 4 finished weeks, including easy weeks.")
             FlowArrow()
-            FlowStep(number: 3, title: "Next week's runs", detail: "Split over your run days, with the long run on your long day. Then the loop starts again.")
+            FlowStep(number: 3, title: "Next week's runs", detail: "The coach splits your distance across your run days.")
         }
     }
 }
@@ -157,7 +157,7 @@ private struct BuildUpChart: View {
             .font(.caption)
             .foregroundStyle(.secondary)
 
-            Text("Weekly distance by week, in a 16-week half marathon plan")
+            Text("Each bar is one week in a half marathon plan. Taller bars mean more distance. The flag marks race week.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -228,12 +228,12 @@ private struct WeekSplitChart: View {
 
             HStack(spacing: LayoutMetrics.sectionSpacing) {
                 LegendItem(color: .accentColor, title: "Long run")
-                LegendItem(color: .accentColor.opacity(VisualOpacity.standard), title: "The runs after it")
+                LegendItem(color: .accentColor.opacity(VisualOpacity.standard), title: "Other runs")
             }
             .font(.caption)
             .foregroundStyle(.secondary)
 
-            Text("Each run's share of the week, in the order you run them")
+            Text("Each run's share of your weekly distance, starting with the long run")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -246,12 +246,12 @@ private struct InjuryChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FlowStep(title: "Report injury", detail: "Pick how bad it is, and where it hurts if you like.")
+            FlowStep(title: "Report injury", detail: "Choose how bad it is. You can also say where it hurts.")
             FlowArrow()
             FlowQuestion(title: "How bad is it?")
             FlowOutcome(tone: .hold, when: "Mild", title: "Hold", detail: "Pain that fades within about 30 minutes after a run. Your distance stops growing until you tap It's better.")
-            FlowOutcome(tone: .pause, when: "Moderate", title: "Pause until you're cleared", detail: "You may need a physio. Tap Yes once a doctor or physio says you can train. Then a week off, and two weeks at \(half) of your week before.")
-            FlowOutcome(tone: .pause, when: "Severe", title: "Pause until you're ready", detail: "It hurts too much to run. Tap I'm ready to run again when it doesn't. Then two weeks at \(half) of your week before.", isLast: true)
+            FlowOutcome(tone: .pause, when: "Moderate", title: "Pause until you're cleared", detail: "You think you may need a physical therapist or you're seeing one and cleared to train. Tap Yes on the injury card only if you're medically cleared. The plan gives you a week off, then two weeks at \(half) of your previous weekly distance.")
+            FlowOutcome(tone: .pause, when: "Severe", title: "Pause until you're ready", detail: "It hurts too much to run. When you're ready to return, tap I'm ready to run again. The plan starts with two weeks at \(half) of your previous weekly distance.", isLast: true)
         }
     }
 }
