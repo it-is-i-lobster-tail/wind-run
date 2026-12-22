@@ -22,6 +22,13 @@ struct TraceToolTests {
         #expect(!name.contains(":"))
     }
 
+    @Test func aTraceDateIsInUTC() {
+        // Either side of midnight UTC, so a date in any other zone gets one of them wrong.
+        let midnight = Date(timeIntervalSince1970: 1_799_971_200)
+        #expect(Trace.day(midnight) == "2027-01-15")
+        #expect(Trace.day(midnight.addingTimeInterval(-1)) == "2027-01-14")
+    }
+
     // MARK: Reading a trace file
 
     @Test func aTraceFileSplitsIntoNumberedLinesWithoutBlanks() {
