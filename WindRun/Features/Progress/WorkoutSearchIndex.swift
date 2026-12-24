@@ -68,7 +68,8 @@ struct WorkoutSearchFacts: Codable, Equatable {
         // "2" added best efforts and route squares, "3" stopped a best effort from reading short of its
         // distance. "4" adds kilometer blocks, border memberships and four route landmarks.
         // "5" indexes nearby sections across band boundaries.
-        ["8", run.statusValue.rawValue, String(run.distanceMetersValue),
+        // Strava runs have their own number: "2" leaves out fixes stored without a position.
+        [run.isFromStrava ? "8.2" : "8", run.statusValue.rawValue, String(run.distanceMetersValue),
          String(run.endDateValue?.timeIntervalSinceReferenceDate ?? 0), String(run.altitudeDataValue?.count ?? 0),
          String(run.activeCaloriesValue ?? -1), String(run.routePackedCountValue ?? -1)].joined(separator: "|")
     }
@@ -91,6 +92,8 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
     var adjustedSegments: [Int: AdjustedRecordSegment]
     var cells: [Int64]
     var profile: WorkoutRouteProfile?
+    /// True when some stored fixes had no position, so a place found from them earlier may be wrong.
+    var leftOutFixes = false
 
     /// Everything the facts need, copied out of the run. A packed route is copied as its data and unpacked
     /// away from the screen; an older run's fixes are read out of their records here.
@@ -99,6 +102,7 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
         var readings: [RouteReading]
         var clock: PauseClock
         var usesEstimator: Bool
+        var isFromStrava: Bool
         var sport: WorkoutSport
         var meters: Double
         var barometer: Data?
@@ -113,6 +117,7 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
             }
             clock = run.pauseClock
             usesEstimator = run.usesDistanceEstimator
+            isFromStrava = run.isFromStrava
             sport = run.sport
             meters = run.distanceMeters
             barometer = run.altitudeDataValue
@@ -120,7 +125,8 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
     }
 
     static func make(_ input: Input) -> WorkoutSearchRouteFacts {
-        let readings = input.packed.flatMap(PackedRoute.decode) ?? input.readings
+        let stored = input.packed.flatMap(PackedRoute.decode) ?? input.readings
+        let readings = input.isFromStrava ? stored.positioned : stored
         let fixes = Run.activeRoute(readings, clock: input.clock, usesEstimator: input.usesEstimator, sport: input.sport)
         let barometer = input.barometer.flatMap { try? JSONDecoder().decode([AltitudeSample].self, from: $0) } ?? []
         let track = Run.altitudeTrack(for: fixes, barometer: barometer)
@@ -138,7 +144,8 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
             profile: WorkoutRouteProfile(fixes: fixes.map {
                 .init(point: .init(latitude: $0.sample.latitudeValue, longitude: $0.sample.longitudeValue),
                       meters: $0.meters, stretch: $0.stretch)
-            }))
+            }),
+            leftOutFixes: readings.count < stored.count)
     }
     /// Integrate flat-equivalent time along the measured route, then find the best
     /// continuous window independently for each distance. Missing grades split a window.
@@ -370,7 +377,7 @@ final class WorkoutSearchIndex {
             guard run.modelContext != nil, !run.isDeleted else { continue }
             guard WorkoutSearchFacts.fingerprint(of: run) == fingerprint else { continue }
             var entry = WorkoutSearchFacts(run: run, route: route)
-            if let old = facts[run.runIDValue], old.placeChecked {
+            if let old = facts[run.runIDValue], old.placeChecked, !route.leftOutFixes {
                 // An edited or synced run keeps its start, so keep the town already found until its places
                 // are worked out again from the new route.
                 entry.place = old.place
