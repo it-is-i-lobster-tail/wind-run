@@ -50,6 +50,13 @@ private struct WorkoutStartMap: View {
             let pins = HistoryMapCluster.make(starts, scale: scale)
             Map(position: $camera, selection: $selectedPin, scope: mapScope) {
                 UserAnnotation()
+                // Until the runner's location is known, the map frames what's on it. The pins are grouped by its
+                // zoom, so framing only them changed the zoom, which grouped them again, without end. This
+                // invisible line always covers the same area, whichever pins are showing.
+                if let area = HistoryMapStart.overview(of: starts) {
+                    MapPolyline(points: [MKMapPoint(x: area.minX, y: area.minY), MKMapPoint(x: area.maxX, y: area.maxY)])
+                        .stroke(.clear, lineWidth: 1)
+                }
                 ForEach(pins) { pin in
                     if let leading = pin.groups.first {
                         workoutMarker(pin, type: leading.type)

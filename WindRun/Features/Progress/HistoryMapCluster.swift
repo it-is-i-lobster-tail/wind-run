@@ -51,6 +51,24 @@ struct HistoryMapStart {
         point = MKMapPoint(coordinate)
         type = HistoryWorkoutType(run)
     }
+
+    /// The part of the map with every start in it, and some room around them. Nil without any.
+    static func overview(of starts: [Self]) -> MKMapRect? {
+        guard let first = starts.first?.point else { return nil }
+        var (left, right, top, bottom) = (first.x, first.x, first.y, first.y)
+        for start in starts {
+            left = min(left, start.point.x)
+            right = max(right, start.point.x)
+            top = min(top, start.point.y)
+            bottom = max(bottom, start.point.y)
+        }
+        let middle = MKMapPoint(x: (left + right) / 2, y: (top + bottom) / 2)
+        // A single start still shows its neighborhood.
+        let smallest = 2_000 * MKMapPointsPerMeterAtLatitude(middle.coordinate.latitude)
+        let width = max(smallest, (right - left) * 1.4)
+        let height = max(smallest, (bottom - top) * 1.4)
+        return MKMapRect(x: middle.x - width / 2, y: middle.y - height / 2, width: width, height: height)
+    }
 }
 
 struct HistoryMapScale: Equatable {
