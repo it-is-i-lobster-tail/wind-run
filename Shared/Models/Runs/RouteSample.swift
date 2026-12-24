@@ -152,6 +152,14 @@ nonisolated struct RouteReading: Equatable {
         speedAccuracyValue = sample.speedAccuracyValue
     }
 
+    /// Some watches write 0, 0 until they know where they are. It's a place in the Atlantic, thousands of
+    /// kilometers from the run, so it counts as no position. A 0 on its own is a real place.
+    static func isEmptyPosition(latitude: Double, longitude: Double) -> Bool {
+        latitude == 0 && longitude == 0
+    }
+
+    var hasPosition: Bool { !Self.isEmptyPosition(latitude: latitudeValue, longitude: longitudeValue) }
+
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitudeValue, longitude: longitudeValue)
     }
@@ -168,5 +176,13 @@ nonisolated struct RouteReading: Equatable {
             speedAccuracy: speedAccuracyValue,
             timestamp: timestamp
         )
+    }
+}
+
+nonisolated extension [RouteReading] {
+    /// Only the fixes with a position. Runs imported from Strava before the import left out the others still
+    /// have them stored.
+    var positioned: [RouteReading] {
+        allSatisfy(\.hasPosition) ? self : filter(\.hasPosition)
     }
 }

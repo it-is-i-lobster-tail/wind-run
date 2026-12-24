@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import SwiftData
 import Testing
@@ -114,6 +115,58 @@ struct StravaImportTests {
             #expect(recording.heart.first?.bpm == 145)
         }
         #expect(throws: (any Error).self) { try StravaExport.parse(Data("random,csv".utf8)) }
+    }
+
+    @Test func pointsAtZeroZeroAreLeftOutButKeepTheirHeartRate() throws {
+        func point(_ second: Int, _ lat: Double, _ lon: Double) -> String {
+            """
+            <Trackpoint><Time>2026-01-01T12:00:0\(second)Z</Time><Position><LatitudeDegrees>\(lat)</LatitudeDegrees>
+            <LongitudeDegrees>\(lon)</LongitudeDegrees></Position><HeartRateBpm><Value>14\(second)</Value></HeartRateBpm></Trackpoint>
+            """
+        }
+        // The equator and the prime meridian are real places on their own.
+        let points = [point(0, 0, 0), point(1, 0, 6.5), point(2, 51.5, 0), point(3, 0, 0)].joined()
+        let tcx = "<TrainingCenterDatabase><Activities><Activity><Lap><Track>\(points)</Track></Lap></Activity></Activities></TrainingCenterDatabase>"
+        let recording = try StravaRecording.decode(Data(tcx.utf8), filename: "1.tcx")
+        #expect(recording.route.map(\.latitudeValue) == [0, 51.5])
+        #expect(recording.route.map(\.longitudeValue) == [6.5, 0])
+        #expect(recording.heart.map(\.bpm) == [140, 141, 142, 143])
+    }
+
+    /// Runs imported before points at 0, 0 were left out still have them stored.
+    @Test(arguments: [true, false]) func pointsAtZeroZeroAlreadyStoredAreNotUsed(packed: Bool) throws {
+        let start = Date(timeIntervalSince1970: 1_720_200_000)
+        let stored = (0..<60).map { i in
+            let empty = i < 3 || i == 30
+            return RouteReading(timestamp: start.addingTimeInterval(Double(i) * 5), latitude: empty ? 0 : 42 + Double(i) * 0.0001,
+                                longitude: empty ? 0 : -71 + 0.0005 * sin(Double(i) / 4), altitude: 10, horizontalAccuracy: -1, verticalAccuracy: -2)
+        }
+        let container = WindRunSchema.makeContainer(inMemory: true)
+        let run = Run(startDate: start)
+        container.mainContext.insert(run)
+        run.statusValue = .complete
+        run.endDateValue = start.addingTimeInterval(300)
+        run.distanceMetersValue = 700
+        run.distanceMethodValue = Run.stravaDistanceMethod
+        if packed { run.packRoute(stored) } else { run.routeSamplesValue = stored.map(RouteSample.init) }
+        try container.mainContext.save()
+
+        #expect(run.routeReadings.count == 56)
+        #expect(!run.routeReadings.contains { !$0.hasPosition })
+        #expect(run.startLocation?.coordinate.latitude == stored[3].latitudeValue)
+        #expect((run.activeRoute.last?.meters ?? .infinity) < 1000)
+        let places = ComparisonSeries(run).coordinates.flatMap { $0 }
+        #expect(!places.isEmpty)
+        #expect(places.allSatisfy { $0.latitude > 41 })
+        let facts = WorkoutSearchRouteFacts.make(WorkoutSearchRouteFacts.Input(run: run))
+        #expect(facts.leftOutFixes)
+        #expect(facts.cells.count < 20)
+        // Nothing stored is rewritten.
+        #expect((packed ? run.packedRoute : run.sampleReadings) == stored)
+        // Wind Run's own recordings are read just as they were saved.
+        run.distanceMethodValue = DistanceEstimator.method
+        #expect(run.routeReadings == stored)
+        #expect(run.startLocation?.coordinate.latitude == 0)
     }
 
     @Test func oversizedManifestsAreRefused() throws {
