@@ -93,4 +93,23 @@ struct HistoryMapClusterTests {
         #expect(HistoryMapCluster.make(visits, scale: scale(widthMeters: 1_000)).count == 1)
         #expect(HistoryMapStart(Run()) == nil)
     }
+
+    @Test func overviewShowsEveryStartWithRoomAround() throws {
+        let visits = try [visit(longitude: -122.3), visit(longitude: -122), visit(longitude: -122.1)]
+        let overview = try #require(HistoryMapStart.overview(of: visits))
+        let span = visits[1].point.x - visits[0].point.x
+        #expect(visits.allSatisfy { overview.insetBy(dx: span * 0.15, dy: 0).contains($0.point) })
+        #expect(overview.width < span * 1.5)
+        // The order of the workouts, and how the pins are grouped, change nothing.
+        let again = try #require(HistoryMapStart.overview(of: visits.reversed() + visits))
+        #expect(MKMapRectEqualToRect(again, overview))
+    }
+
+    @Test func overviewOfOneStartIsItsNeighborhood() throws {
+        let start = try visit()
+        let overview = try #require(HistoryMapStart.overview(of: [start, start]))
+        #expect(abs(overview.width * MKMetersPerMapPointAtLatitude(45) - 2_000) < 1)
+        #expect(overview.contains(start.point))
+        #expect(HistoryMapStart.overview(of: []) == nil)
+    }
 }
