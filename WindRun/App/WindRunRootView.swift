@@ -16,7 +16,7 @@ private enum AppTab: String, Hashable {
 
     static var initial: Self {
         #if DEBUG
-        if ProgressDemo.isRequested { return .history }
+        if ProgressDemo.isRequested { return ProgressDemo.hasImportedRuns ? .settings : .history }
         if SettingsDemo.page != nil { return .settings }
         if WorkoutsDemo.page != nil { return .workout }
         if CoachDemo.page != nil { return .coach }

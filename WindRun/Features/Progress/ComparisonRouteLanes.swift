@@ -5,6 +5,10 @@ import SwiftUI
 struct ComparisonRouteLanes {
     static let inlineWidth: CGFloat = 5
     static let expandedWidth: CGFloat = 8
+    /// A longer gap between two fixes is a GPS error, not a trail to share, so it's drawn as one line. Cutting
+    /// one across an ocean into lane-sized pieces froze the page. Kept well above any straight road, since a
+    /// straight stretch reaches here as only its two ends.
+    static let longestSharedMeters: Double = 50_000
 
     struct Vertex {
         let point: MKMapPoint
@@ -29,7 +33,8 @@ struct ComparisonRouteLanes {
     init(routes coordinates: [[[CLLocationCoordinate2D]]]) {
         let latitude = coordinates.lazy.flatMap { $0 }.compactMap(\.first).first?.latitude ?? 0
         let tolerance = 12 * MKMapPointsPerMeterAtLatitude(latitude)
-        let routes = coordinates.map { route in route.map { Self.sample($0, step: tolerance) } }
+        let longest = Self.longestSharedMeters * MKMapPointsPerMeterAtLatitude(latitude)
+        let routes = coordinates.map { route in route.map { Self.sample($0, step: tolerance, longest: longest) } }
         var index = SegmentIndex(cellSize: tolerance * 2)
         for (run, stretches) in routes.enumerated() {
             for points in stretches {
@@ -50,7 +55,7 @@ struct ComparisonRouteLanes {
     }
 
     /// Bound segment lengths so lanes can join and split between sparse GPS fixes.
-    private static func sample(_ coordinates: [CLLocationCoordinate2D], step: Double) -> [MKMapPoint] {
+    private static func sample(_ coordinates: [CLLocationCoordinate2D], step: Double, longest: Double) -> [MKMapPoint] {
         guard let first = coordinates.first else { return [] }
         var points = [MKMapPoint(first)]
         for coordinate in coordinates.dropFirst() {
@@ -58,7 +63,7 @@ struct ComparisonRouteLanes {
             let dx = b.x - a.x, dy = b.y - a.y
             let distance = hypot(dx, dy)
             guard distance > 0 else { continue }
-            let count = Int(ceil(distance / step))
+            let count = distance > longest ? 1 : Int(ceil(distance / step))
             for i in 1...count {
                 let t = Double(i) / Double(count)
                 points.append(MKMapPoint(x: a.x + t * dx, y: a.y + t * dy))

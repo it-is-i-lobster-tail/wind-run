@@ -166,6 +166,8 @@ extension Run {
     var distanceMeters: Double { distanceMetersValue }
     var distanceMethod: String? { distanceMethodValue }
     static let stravaDistanceMethod = "strava"
+    /// The import saves fixes from other watches and apps, which may have none of their own position.
+    var isFromStrava: Bool { distanceMethodValue == Self.stravaDistanceMethod }
     var usesDistanceEstimator: Bool { distanceMethod != nil && distanceMethod != Self.stravaDistanceMethod }
     var gpsTrackMeters: Double? { gpsTrackMetersValue }
     var appleDistanceMeters: Double? { appleDistanceMetersValue }
@@ -215,10 +217,11 @@ extension Run {
     }
 
     /// The route in the order it was recorded, each fix read out of the store once. Much quicker than
-    /// `route` for walking a long run, since every read of a stored fix goes through SwiftData.
+    /// `route` for walking a long run, since every read of a stored fix goes through SwiftData. An
+    /// imported run's fixes without a position are left out.
     var routeReadings: [RouteReading] {
-        if let packed = packedRoute { return packed }
-        return sampleReadings
+        let readings = packedRoute ?? sampleReadings
+        return isFromStrava ? readings.positioned : readings
     }
 
     /// The packed route, or nil when the run hasn't been packed or the data can't be read.
@@ -250,13 +253,15 @@ extension Run {
     /// Where the run started: its first fix with a usable coordinate. Reads each fix's time once, and its
     /// place only when it's the earliest yet.
     var startLocation: CLLocation? {
-        if let packed = packedRoute { return Self.startLocation(in: packed) }
-        if !isFinished { return Self.startLocation(in: sampleReadings) }
+        if hasPackedRoute || !isFinished { return Self.startLocation(in: routeReadings) }
+        let imported = isFromStrava
         var first: (date: Date, sample: RouteSample)?
         for sample in routeSamplesValue ?? [] {
             let date = sample.timestampValue
             if let first, first.date <= date { continue }
-            guard CLLocationCoordinate2DIsValid(sample.coordinate) else { continue }
+            let place = sample.coordinate
+            guard CLLocationCoordinate2DIsValid(place) else { continue }
+            if imported, RouteReading.isEmptyPosition(latitude: place.latitude, longitude: place.longitude) { continue }
             first = (date, sample)
         }
         return first?.sample.location

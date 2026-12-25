@@ -4,7 +4,7 @@
     "What is Wind Run?": {
       "code": {
         "Shared/Models/Workouts/WorkoutGoalOptions.swift#WorkoutChoice": "7659ba27a12defb9",
-        "WindRun/App/WindRunRootView.swift#AppTab": "e91b69baaf6118bd"
+        "WindRun/App/WindRunRootView.swift#AppTab": "62fa663707199462"
       }
     },
     "Why was Wind Run made?": {
@@ -78,7 +78,7 @@
     "How do I delete a run?": {
       "code": {
         "WindRun/Features/Run/RunDeletion.swift#RunDeletion": "ccf159892e18173b",
-        "WindRun/Features/Run/RunDetailView.swift#RunDetailView.scrollingDetails": "c2b812a57dc55659"
+        "WindRun/Features/Run/RunDetailView.swift#RunDetailPage.scrollingDetails": "c2b812a57dc55659"
       }
     },
     "What does the coach do?": {
@@ -486,7 +486,7 @@
     },
     "What's on a run's page?": {
       "code": {
-        "WindRun/Features/Run/RunDetailView.swift#RunDetailView.scrollingDetails": "c2b812a57dc55659",
+        "WindRun/Features/Run/RunDetailView.swift#RunDetailPage.scrollingDetails": "c2b812a57dc55659",
         "WindRun/Features/Run/SectionPaceBars.swift#SectionPaceBars": "4255e8d4d6859ac3"
       }
     },
@@ -511,8 +511,8 @@
     },
     "What's in a run's ••• menu?": {
       "code": {
-        "WindRun/Features/Run/RunDetailView.swift#RunDetailView.scrollingDetails": "c2b812a57dc55659",
-        "WindRun/Features/Run/RunDetailView.swift#RunDetailView.compareButton": "40c338b0571701c4"
+        "WindRun/Features/Run/RunDetailView.swift#RunDetailPage.scrollingDetails": "c2b812a57dc55659",
+        "WindRun/Features/Run/RunDetailView.swift#RunDetailPage.compareButton": "40c338b0571701c4"
       }
     },
     "How do I compare runs?": {
@@ -548,7 +548,7 @@
     },
     "How do search filters work?": {
       "code": {
-        "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchContent": "437f3876d852ab1c",
+        "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchContent": "9314b2ea321d3330",
         "WindRun/Features/Progress/WorkoutSearchSuggestions.swift#WorkoutSearchRecents": "35872d9c3c5de4ca"
       }
     },
@@ -666,13 +666,13 @@
         "WindRun/Features/Settings/Strava/StravaFIT.swift": "93d95bf98abb92b6",
         "WindRun/Features/Settings/Strava/StravaImportReview.swift": "3be47fb486c5de95",
         "WindRun/Features/Settings/Strava/StravaImportView.swift": "418f7bc404dd2491",
-        "WindRun/Features/Settings/Strava/StravaRecording.swift": "897856facb75916c"
+        "WindRun/Features/Settings/Strava/StravaRecording.swift": "70a69257972f85d3"
       }
     },
     "Where are my running personal records?": {
       "code": {
         "WindRun/Features/Progress/RunningRecordsView.swift": "d2a6ed42072de557",
-        "WindRun/Features/Progress/WorkoutSearchIndex.swift#WorkoutSearchRouteFacts": "0d1ed0717f0ce429"
+        "WindRun/Features/Progress/WorkoutSearchIndex.swift#WorkoutSearchRouteFacts": "fbf81d52d7f5b402"
       }
     }
   }
