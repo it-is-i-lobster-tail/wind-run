@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prints the main commit whose Xcode Cloud build a staging or prod push should promote.
+# Prints the main commit whose Xcode Cloud build a prod push should submit.
 #
 #   scripts/release/built-commit.sh [commit] [main-ref]
 #

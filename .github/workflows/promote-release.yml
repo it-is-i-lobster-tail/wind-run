@@ -1,14 +1,14 @@
 name: App Store
 
 # Every merge of staging into prod submits the build Xcode Cloud made from that
-# main commit (the one beta testers have) for App Store review, tags the
+# main commit (the code beta testers have) for App Store review, tags the
 # release, and opens a pull request that moves main to the next version.
 on:
   push:
     branches: [prod]
   workflow_dispatch:
 
-# Beta and App Store promotions take turns with App Store Connect.
+# App Store submissions take turns with App Store Connect.
 concurrency:
   group: app-store-connect
   cancel-in-progress: false
