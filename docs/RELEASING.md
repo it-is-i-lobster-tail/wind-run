@@ -1,12 +1,12 @@
 # Releasing Wind Run
 
-Every commit on `main` is built once, by Xcode Cloud. Beta and the App Store get that same build, never a rebuild, so what testers checked is exactly what ships. Every build from `main` has a version of its own, such as **1.1.4 (57)**, which names it from alpha to release.
+Xcode Cloud makes every build. It pulls `main` for alpha and `staging` for beta by itself; GitHub sends it nothing. The App Store gets `main`'s build of the code beta testers had: the same files and version, but a different build number. Every merge into `main` has a version of its own, such as **1.1.4**, which names that code from alpha to release.
 
 | Branch | Channel | What happens on a push | Git record |
 | --- | --- | --- | --- |
 | `main` | Alpha: internal TestFlight group | Xcode Cloud archives, stamps the next build number, uploads, and sends the build to the internal group | none; Xcode Cloud links the commit to the build |
-| `staging` | Beta: external TestFlight group | The **Beta** workflow finds the build made from the merged `main` commit and gives it to the external group | tag `v0.2.0-beta.57` |
-| `prod` | App Store | The **App Store** workflow submits that build for review, then opens a pull request that moves `main` to the next version | tag `v0.2.0` and a GitHub Release |
+| `staging` | Beta: external TestFlight group | Xcode Cloud archives, stamps the version of the merged `main` commit and the next build number, uploads, and sends the build to the external group | none; Xcode Cloud links the commit to the build |
+| `prod` | App Store | The **App Store** workflow submits `main`'s build of that code for review, then opens a pull request that moves `main` to the next version | tag `v0.2.0` and a GitHub Release |
 
 ## Version and build number
 
@@ -18,7 +18,7 @@ Apple reads two numbers from every build, and rejects an upload whose pair it ha
 | `CFBundleVersion`, the build number | `CURRENT_PROJECT_VERSION` | Xcode Cloud's counter, stamped at build time; the file keeps a placeholder `1` |
 
 - Every target (app, watch app, Live Activity, tests) reads both from `Config/Version.xcconfig`, the base configuration of the project. No target sets them, because Apple requires the watch app and extensions to match the app.
-- The version is `MAJOR.MINOR.PATCH`, digits only. Apple allows no letters, so "alpha" and "beta" are TestFlight groups and tags, not part of the version.
+- The version is `MAJOR.MINOR.PATCH`, digits only. Apple allows no letters, so "alpha" and "beta" are TestFlight groups, not part of the version.
 - Build numbers come from one counter and only go up, across every version.
 - `scripts/release/check-version.sh` checks all of this. CI runs it on every pull request as the **Version check** job.
 
@@ -34,7 +34,7 @@ The patch number moves by itself. Before archiving, `ci_scripts/ci_pre_xcodebuil
 
 A merge into `staging` (or `prod`) counts as the `main` commit it merged, so a beta carries the same version as the alpha build of that commit.
 
-So the version alone says which build someone has, and a beta or release never reuses a version Apple has seen. `scripts/release/build-version.sh <commit>` prints the version of any commit's build; the beta and release tags (`v1.1.4-beta.57`, `v1.1.4`) record it too. The committed file keeps the line's starting version, and a local Xcode build shows that starting version.
+So the version says which code someone has, and the build number says which build of it: alpha and beta builds of the same code share a version. `scripts/release/build-version.sh <commit>` prints the version of any commit's build; the release tag (`v1.1.4`) records it too. The committed file keeps the line's starting version, and a local Xcode build shows that starting version.
 
 ### Which number to raise by hand
 
@@ -48,7 +48,7 @@ So the version alone says which build someone has, and a beta or release never r
 
 **Alpha.** Merge to `main`. Internal testers get the build when Xcode Cloud finishes. The notes they see list the latest commits (`ci_scripts/ci_post_xcodebuild.sh`).
 
-**Beta.** Open a pull request from `main` into `staging` and merge it. The Beta workflow waits (up to an hour) for Xcode Cloud to finish that commit's build and for App Store Connect to process it, then adds it to the external group with the commits since the last beta as its notes. Every beta is a new version, so each goes through Beta App Review (usually quick after the first) before external testers get it.
+**Beta.** Open a pull request from `main` into `staging` and merge it. External testers get the build when Xcode Cloud finishes, with the latest commits as its notes, as for alpha. No GitHub workflow is involved. Every beta is a new version, so each goes through Beta App Review (usually quick after the first) before external testers get it.
 
 **Release.** Fill in the version's App Store details in App Store Connect (What's New for every update; screenshots, description and privacy answers the first time), then open a pull request from `staging` into `prod` and merge it. The App Store workflow checks the version is higher than anything Apple has approved, submits the build for review, tags it and writes the GitHub Release. Approved versions release by themselves unless `APP_STORE_AUTOMATIC_RELEASE` is `false`.
 
@@ -56,7 +56,7 @@ So the version alone says which build someone has, and a beta or release never r
 
 **Rejected by App Review.** Fix it on `main` and promote again. The fix's build has the next patch, so the App Store workflow renames the rejected version in App Store Connect to it.
 
-**A failed promotion.** Re-run it from the Actions tab once the cause is fixed. The messages mean:
+**A failed App Store submission.** Re-run it from the Actions tab once the cause is fixed. The messages mean:
 
 | Message | What to do |
 | --- | --- |
@@ -71,12 +71,12 @@ So the version alone says which build someone has, and a beta or release never r
 
 Once, in App Store Connect:
 
-1. **Xcode Cloud workflow** for the `WindRun` scheme: start condition *Branch changes* on `main`; action *Archive*, iOS, deployment preparation *TestFlight and App Store* (an *Internal Testing Only* build can't go to external testers or the App Store); post-action *TestFlight Internal Testing* to the internal group. Its tests can stay off: GitHub runs them.
+1. **Xcode Cloud workflow** for the `WindRun` scheme: start condition *Branch changes* on `main`; action *Archive*, iOS, deployment preparation *TestFlight and App Store* (an *Internal Testing Only* build can't go to external testers or the App Store); post-action *TestFlight Internal Testing* to the internal group. Its tests can stay off: GitHub runs them. Beta needs the same for *Branch changes* on `staging`, with *TestFlight External Testing* to the external group as its post-action.
 2. **Build numbers:** if App Store Connect already holds builds that Xcode Cloud didn't make, set Xcode Cloud's next build number above the highest one (App Store Connect → Xcode Cloud → Settings → Build Number).
-3. **TestFlight groups:** an internal group for alpha and an external group named `Beta` (or set `TESTFLIGHT_BETA_GROUPS`). Fill in TestFlight → Test Information, which Beta App Review needs.
+3. **TestFlight groups:** an internal group for alpha and an external group for beta. Fill in TestFlight → Test Information, which Beta App Review needs.
 4. **API key:** Users and Access → Integrations → App Store Connect API → Team Keys, with the App Manager role.
 
-Once, in GitHub (Settings → Secrets and variables → Actions, or the `testflight` and `app-store` environments):
+Once, in GitHub (Settings → Secrets and variables → Actions, or the `app-store` environment):
 
 | Secret | What it is |
 | --- | --- |
@@ -87,7 +87,6 @@ Once, in GitHub (Settings → Secrets and variables → Actions, or the `testfli
 
 | Variable | What it is |
 | --- | --- |
-| `TESTFLIGHT_BETA_GROUPS` | External group names, comma-separated. `Beta` if unset. |
 | `APP_STORE_AUTOMATIC_RELEASE` | `false` to hold an approved version until it's released by hand. |
 
 Also turn on Settings → Actions → General → *Allow GitHub Actions to create and approve pull requests*, so the App Store workflow can open the "Start version" pull request.
@@ -105,4 +104,4 @@ The pieces are app-agnostic apart from a few names:
 - `ci_scripts/ci_pre_xcodebuild.sh` as is, for the per-merge patch number.
 - `fastlane/Fastfile` and `fastlane/app_store_connect.rb`: change `APP_IDENTIFIER`.
 - `ci_scripts/ci_post_xcodebuild.sh`: change the app name in the first line of the notes.
-- `.github/workflows/promote-beta.yml`, `promote-release.yml`, `promotion-guard.yml`, and the Version check job in `ci.yml`.
+- `.github/workflows/promote-release.yml`, `promotion-guard.yml`, and the Version check job in `ci.yml`.

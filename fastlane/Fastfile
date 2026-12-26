@@ -1,10 +1,8 @@
-# Promotion lanes, run by the Beta and App Store workflows on Linux runners.
+# The App Store lanes, run by the App Store workflow on a Linux runner.
 #
-# Xcode Cloud makes every build: each push to main is archived, stamped with
-# Xcode Cloud's build number and sent to the internal TestFlight group. These
-# lanes never build. They find the build Xcode Cloud made from a commit and
-# hand that same build to more people, so a version and build number such as
-# 0.2.0 (57) stay the same from alpha to the App Store. See docs/RELEASING.md.
+# Xcode Cloud makes every build, and sends main's to alpha and staging's to
+# beta by itself. These lanes never build: they find the build Xcode Cloud made
+# from a main commit and submit it for review. See docs/RELEASING.md.
 #
 # Locally they need the same environment variables the workflows pass in.
 
@@ -19,24 +17,6 @@ platform :ios do
   lane :find_build do |options|
     build = xcode_cloud_build(commit: options.fetch(:commit))
     UI.success("#{build[:version]} (#{build[:build_number]})")
-  end
-
-  desc "Give the build made from a main commit to the external beta groups"
-  lane :promote_beta do |options|
-    build = xcode_cloud_build(commit: options.fetch(:commit))
-    groups = ENV.fetch("TESTFLIGHT_BETA_GROUPS", "Beta").split(",").map(&:strip).reject(&:empty?)
-
-    upload_to_testflight(
-      api_key: api_key,
-      app_identifier: APP_IDENTIFIER,
-      distribute_only: true,
-      app_version: build[:version],
-      build_number: build[:build_number],
-      groups: groups,
-      distribute_external: true,
-      notify_external_testers: true,
-      changelog: beta_notes(commit: build[:commit]),
-    )
   end
 
   desc "Submit the build made from a main commit for App Store review"
@@ -103,16 +83,6 @@ platform :ios do
     commit = options.fetch(:commit)
     root = sh("git", "rev-parse", "--show-toplevel", log: false).strip
     sh(File.join(root, "scripts/release/build-version.sh"), commit, log: false).strip
-  end
-
-  # What's new for beta testers: the commits since the last beta, else the last few.
-  private_lane :beta_notes do |options|
-    commit = options.fetch(:commit)
-    previous = sh("git", "tag", "--merged", "#{commit}^", "--list", "v*-beta.*", "--sort=-creatordate", log: false).lines.first&.strip
-    range = previous ? ["#{previous}..#{commit}"] : ["-n", "15", commit]
-    notes = sh("git", "log", "--no-merges", "--pretty=- %s", *range, log: false).strip
-    notes = sh("git", "log", "-1", "--pretty=- %s", commit, log: false).strip if notes.empty?
-    notes[0, 3900]
   end
 
   private_lane :api_key do

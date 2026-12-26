@@ -144,13 +144,13 @@ The [workout search evaluation guide](scripts/search-evaluation/README.md) expla
 
 ## Releasing
 
-Three long-lived branches, each feeding the next through a pull request. Every commit on `main` is built once, by Xcode Cloud, and that same build moves on to beta and the App Store, so a version and build number such as 0.2.0 (57) stay the same all the way.
+Three long-lived branches, each feeding the next through a pull request. Xcode Cloud makes every build. It builds `main` for alpha and `staging` for beta, and the App Store gets `main`'s build of the code beta testers had. The version stays the same all the way; the build number differs between alpha and beta.
 
 | Branch | Takes pull requests from | On merge | Testers see |
 | --- | --- | --- | --- |
 | `main` | feature branches | Xcode Cloud builds, uploads and sends the build to the internal TestFlight group | alpha |
-| `staging` | `main` only | the Beta workflow gives that build to the external TestFlight group and tags `vX.Y.Z-beta.N` | beta |
-| `prod` | `staging` only | the App Store workflow submits that build for review, tags `vX.Y.Z` and opens the pull request that starts the next version | App Store |
+| `staging` | `main` only | Xcode Cloud builds, uploads and sends the build to the external TestFlight group | beta |
+| `prod` | `staging` only | the App Store workflow submits `main`'s build of that code for review, tags `vX.Y.Z` and opens the pull request that starts the next version | App Store |
 
 The version lives in `Config/Version.xcconfig`; Xcode Cloud stamps the build number. [docs/RELEASING.md](docs/RELEASING.md) has the rules, the setup (secrets, variables, rulesets, TestFlight groups) and what to do when something fails.
 
