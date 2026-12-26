@@ -6,6 +6,9 @@ import SwiftData
 enum ProgressDemo {
     static let testsSearch = ProcessInfo.processInfo.arguments.contains("-searchUITests")
 
+    /// Adds Strava runs from an early import, and starts in Settings, where they're listed.
+    static let hasImportedRuns = ProcessInfo.processInfo.arguments.contains("-importedDemo")
+
     static let isRequested: Bool = {
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-historyDemo") || arguments.contains("-progressDemo") { return true }
@@ -66,6 +69,14 @@ enum ProgressDemo {
                         legs: [Leg(seconds: course.seconds, meters: course.meters)], plan: plan, grade: course.grade)
             }
         }
+        // Two Strava runs saved the way early imports saved them, with fixes at 0, 0 before the watch knew
+        // where it was and once more on the way.
+        if hasImportedRuns {
+            let plan = WorkoutDraft(name: "Imported loop", main: .distance(meters: 5000)).save(replacing: nil, in: context)
+            for days in [1, 8] {
+                makeRun(context, daysAgo: days, variant: 40, legs: [Leg(seconds: 1600, meters: 5000)], plan: plan, imported: true)
+            }
+        }
         context.saveQuietly()
     }
 
@@ -77,7 +88,7 @@ enum ProgressDemo {
 
     private static func makeRun(_ context: ModelContext, daysAgo: Int, variant: Int, legs: [Leg],
                                 plan: IntervalPlan? = nil, goal: RunGoal? = nil, runID: UUID? = nil,
-                                grade: Double = 0) {
+                                grade: Double = 0, imported: Bool = false) {
         let calendar = Calendar.current
         let day = calendar.date(byAdding: .day, value: -daysAgo, to: calendar.startOfDay(for: .now))!
         let start = day.addingTimeInterval(Double(7 + variant % 4) * 3600 + 900)
@@ -133,6 +144,12 @@ enum ProgressDemo {
             log.append(RecordedStep(index: index, startElapsed: startTime, endElapsed: elapsed,
                                     startMeters: startMeters, endMeters: distance, cut: false))
         }
+        if imported {
+            for index in [0, 1, 2, fixes.count / 2] {
+                fixes[index].latitudeValue = 0
+                fixes[index].longitudeValue = 0
+            }
+        }
         run.routeSamplesValue = fixes
         run.heartRateSamplesValue = beats
         run.distanceMetersValue = distance
@@ -140,6 +157,10 @@ enum ProgressDemo {
         if plan != nil { run.saveStepLog(log) }
         run.activeCaloriesValue = (distance * 0.066).rounded()
         run.finish(at: start.addingTimeInterval(elapsed))
+        if imported {
+            run.distanceMethodValue = Run.stravaDistanceMethod
+            run.notesValue = "Imported loop"
+        }
         context.insert(run)
     }
 }

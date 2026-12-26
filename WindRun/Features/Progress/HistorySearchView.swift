@@ -150,7 +150,7 @@ private struct HistorySearchContent: View {
                 }
             }
             .navigationDestination(item: $selectedRun) { run in
-                SearchRunDetail(run: run).onAppear { remember(search.query) }
+                RunDetailView(run: run).onAppear { remember(search.query) }
             }
             .sheet(isPresented: $pickingWorkout) {
                 NavigationStack {
@@ -728,13 +728,4 @@ private struct HistoryRecordSummary: View {
             }
         }
     }
-}
-
-/// SwiftUI reevaluates the search destination when the detail pushes a comparison.
-/// Keep the destination input stable so rebuilding the detail cannot re-register
-/// its navigation destinations on every pass through the stack.
-private struct SearchRunDetail: View {
-    let run: Run
-
-    var body: some View { RunDetailView(run: run) }
 }

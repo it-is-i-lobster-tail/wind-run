@@ -34,4 +34,24 @@ struct ComparisonRouteLaneTests {
         #expect(routes[1][0].last?.lane == 0.5)
         #expect(routes[2][0].allSatisfy { $0.lane == 0 })
     }
+
+    /// A long straight stretch reaches the map as only its two ends, and still has to be shared.
+    @Test(arguments: [2_000.0, 40_000]) func longStraightRoutesShareLanesAllTheWay(meters: Double) {
+        let out = [point(0), point(meters)]
+        for other in [out, Array(out.reversed())] {
+            let routes = ComparisonRouteLanes(routes: [[out], [other]]).routes
+            #expect(routes[0][0].allSatisfy { $0.lane == -0.5 })
+            #expect(routes[1][0].allSatisfy { $0.lane == 0.5 })
+        }
+    }
+
+    /// A GPS error can put one fix on another continent. Filling that gap in froze the comparison page.
+    @Test func aJumpAcrossTheWorldIsOneLine() {
+        let astray = CLLocationCoordinate2D(latitude: 1, longitude: 1)
+        let route = [point(0), point(60), astray, point(120), point(180)]
+        let lanes = ComparisonRouteLanes(routes: [[route], [route]]).routes
+        #expect(lanes[0][0].count < 50)
+        #expect(lanes[0][0].first?.lane == -0.5)
+        #expect(lanes[1][0].last?.lane == 0.5)
+    }
 }

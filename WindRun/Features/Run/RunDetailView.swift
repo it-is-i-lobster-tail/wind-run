@@ -7,7 +7,30 @@ import MapKit
 import SwiftData
 import SwiftUI
 
+/// A run's page. Only passes on what it was given, so that a screen redrawing behind the page hands it the
+/// same values and the page isn't rebuilt. Without this, the page's own queries and navigation destinations
+/// made the list that opened it redraw, which rebuilt the page, over and over, and the app froze.
 struct RunDetailView: View {
+    let run: Run
+    /// Closes the recording flow after finishing.
+    var done: (() -> Void)?
+    var closeAfterDeletion: (() -> Void)?
+    var asksTreadmillDistance = false
+
+    var body: some View {
+        RunDetailPage(run: run, done: done, closeAfterDeletion: closeAfterDeletion, asksTreadmillDistance: asksTreadmillDistance)
+    }
+
+    /// "Start 52 ft  +120 ft  −118 ft": the height the run started at, then its climb and drop. A run with only
+    /// the barometer's climb doesn't know its height, so it shows just the climb and drop.
+    static func elevationDetail(_ elevation: ElevationSummary, unit: DistanceUnit) -> String {
+        let change = "\(RunFormat.elevation(elevation.gain, unit: unit, sign: .plus))  \(RunFormat.elevation(elevation.loss, unit: unit, sign: .minus))"
+        guard !elevation.isRelative, let start = elevation.profile.first?.meters else { return change }
+        return "Start \(RunFormat.elevation(start, unit: unit))  \(change)"
+    }
+}
+
+private struct RunDetailPage: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @AppStorage(DistanceUnit.storageKey) private var unit = DistanceUnit.kilometers
@@ -55,7 +78,7 @@ struct RunDetailView: View {
     @State private var maxScrollOffset: CGFloat = 0
     @State private var isShowingWeather = false
 
-    init(run: Run, done: (() -> Void)? = nil, closeAfterDeletion: (() -> Void)? = nil, asksTreadmillDistance: Bool = false) {
+    init(run: Run, done: (() -> Void)?, closeAfterDeletion: (() -> Void)?, asksTreadmillDistance: Bool) {
         self.run = run
         self.done = done
         self.closeAfterDeletion = closeAfterDeletion
@@ -192,14 +215,6 @@ struct RunDetailView: View {
             .accessibilityValue(weather.spoken(unit: unit))
             .accessibilityHint("Double tap for humidity, cloud cover and gusts.")
         }
-    }
-
-    /// "Start 52 ft  +120 ft  −118 ft": the height the run started at, then its climb and drop. A run with only
-    /// the barometer's climb doesn't know its height, so it shows just the climb and drop.
-    static func elevationDetail(_ elevation: ElevationSummary, unit: DistanceUnit) -> String {
-        let change = "\(RunFormat.elevation(elevation.gain, unit: unit, sign: .plus))  \(RunFormat.elevation(elevation.loss, unit: unit, sign: .minus))"
-        guard !elevation.isRelative, let start = elevation.profile.first?.meters else { return change }
-        return "Start \(RunFormat.elevation(start, unit: unit))  \(change)"
     }
 
     /// "Intervals · 4 × 4 min", "Coach · Long run" or "Run".
@@ -507,7 +522,7 @@ struct RunDetailView: View {
                 metric: .elevation, samples: elevation.profile.map(\.meters),
                 // Without a GPS level the barometer only knows the climb, so 0 is the start, not the sea.
                 name: elevation.isRelative ? "Height from start" : "Elevation",
-                detail: Self.elevationDetail(elevation, unit: unit),
+                detail: RunDetailView.elevationDetail(elevation, unit: unit),
                 legend: workLegend,
                 height: 120
             ) {

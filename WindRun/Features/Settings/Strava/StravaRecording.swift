@@ -9,7 +9,8 @@ nonisolated struct StravaRecording: Sendable {
 
     mutating func append(date: Date, latitude: Double?, longitude: Double?, altitude: Double?, bpm: Double?, speed: Double? = nil) {
         if let bpm, bpm.isFinite, bpm > 0 { heart.append((date, bpm)) }
-        guard let latitude, let longitude, (-90...90).contains(latitude), (-180...180).contains(longitude) else { return }
+        guard let latitude, let longitude, (-90...90).contains(latitude), (-180...180).contains(longitude),
+              !RouteReading.isEmptyPosition(latitude: latitude, longitude: longitude) else { return }
         let altitude = altitude.flatMap { $0.isFinite ? $0 : nil }
         let speed = speed.flatMap { $0.isFinite ? $0 : nil }
         route.append(RouteReading(timestamp: date, latitude: latitude, longitude: longitude,
