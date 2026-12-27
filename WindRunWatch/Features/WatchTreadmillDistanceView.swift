@@ -20,6 +20,8 @@ struct WatchTreadmillDistanceView: View {
     @State private var amount = 0.0
     @State private var startingAmount = 0.0
 
+    /// How far one step of the crown goes. A ride nothing measured starts from 0, so it climbs by tenths.
+    private var step: Double { run.sport.isRide && run.distanceMeters <= 0 ? 0.1 : 0.01 }
     private var unitName: String { unit == .kilometers ? "km" : "mi" }
 
     var body: some View {
@@ -35,13 +37,13 @@ struct WatchTreadmillDistanceView: View {
                         .foregroundStyle(.secondary)
                 }
                 .focusable()
-                .digitalCrownRotation($amount, from: 0, through: 200, by: 0.01, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+                .digitalCrownRotation($amount, from: 0, through: 200, by: step, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
                 .accessibilityLabel(run.sport.isRide ? "Ride distance" : "Treadmill distance")
                 .accessibilityValue("\(amount.formatted(.number.precision(.fractionLength(2)))) \(unit == .kilometers ? "kilometers" : "miles")")
                 .accessibilityAdjustableAction { direction in
                     switch direction {
-                    case .increment: amount += 0.01
-                    case .decrement: amount = max(0, amount - 0.01)
+                    case .increment: amount += step
+                    case .decrement: amount = max(0, amount - step)
                     @unknown default: break
                     }
                 }
