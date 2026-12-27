@@ -466,6 +466,8 @@ final class FAQShotsUITests: XCTestCase {
         Shot(name: "workouts-swipe", arguments: ["-workoutsDemo", "list"]) { app in
             let saved = try element(app.buttons, beginning: "Hill repeats")
             settle()
+            // Clear of the tab bar, which would take the swipe.
+            try scroll(to: saved, in: app, what: "Hill repeats", limit: 700)
             saved.swipeLeft()
             settle()
             return [union([try button(app, "Edit", timeout: 5), try button(app, "Delete", timeout: 5)])]

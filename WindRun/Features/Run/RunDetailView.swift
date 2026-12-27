@@ -67,6 +67,8 @@ private struct RunDetailPage: View {
     @State private var findingSimilar = false
     /// The treadmill distance sheet, at the end of a treadmill run or to change its distance later.
     @State private var treadmillAsk: TreadmillDistanceAsk?
+    /// Just finished without GPS: the machine's own distance is still to be asked for, over the summary.
+    @State private var isTreadmillAskDue: Bool
     /// Where the page's visible part ends, above the bottom bar and its fade, and where Recording details
     /// ends, both in screen points, so opening the details can bring all of it into view.
     @State private var visibleBottom: CGFloat = .infinity
@@ -82,8 +84,7 @@ private struct RunDetailPage: View {
         self.run = run
         self.done = done
         self.closeAfterDeletion = closeAfterDeletion
-        // Just finished on a treadmill: the treadmill's own distance is asked for over the summary.
-        _treadmillAsk = State(initialValue: asksTreadmillDistance ? .atFinish : nil)
+        _isTreadmillAskDue = State(initialValue: asksTreadmillDistance)
     }
 
     private static var newestEndedDescriptor: FetchDescriptor<Run> {
@@ -402,6 +403,14 @@ private struct RunDetailPage: View {
         }
         .sheet(item: $shared) { ShareSheet(items: [$0.url]) }
         .sheet(item: $treadmillAsk) { TreadmillDistanceSheet(run: run, ask: $0) }
+        // Asked once the "Finish this run?" alert has gone: a sheet put up while it's still closing never shows.
+        .task {
+            guard isTreadmillAskDue else { return }
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled else { return }
+            isTreadmillAskDue = false
+            treadmillAsk = .atFinish
+        }
         #if DEBUG
         // `-runDetailDemo treadmill` asks as if the sample treadmill run had just finished, once the push is done.
         .task {

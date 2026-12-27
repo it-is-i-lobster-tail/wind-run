@@ -793,7 +793,8 @@ final class RunRecorder {
     /// Time splits end and stops last whether or not a GPS fix arrives, so the clock is checked every second too.
     private func startClock() {
         #if os(watchOS)
-        guard paceCallouts != nil || spokenCue != nil || steps != nil || autoPause != nil || motion != nil || effectiveGoal != nil else { return }
+        // An indoor ride may have nothing else to follow, but it still notes how far it had got (`saveSensorsIfDue`).
+        guard paceCallouts != nil || spokenCue != nil || steps != nil || autoPause != nil || motion != nil || effectiveGoal != nil || run?.sport == .indoorCycling else { return }
         #endif
         // On the iPhone it always runs: the Lock Screen's display screen follows it.
         clockTask = Task { [weak self] in

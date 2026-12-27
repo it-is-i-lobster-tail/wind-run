@@ -171,7 +171,7 @@ extension FAQ {
                 question: "What if the app closes during a run?",
                 answer: [
                     "If you tap Back, recording continues. Tap Return to Run at the top of Wind Run to see the run again.",
-                    "If your iPhone closes the app, reopen it. Wind Run ends the run at the last saved GPS, heart rate, step or height reading. That works on a treadmill too. You lose anything after that reading. If there are no readings, the run disappears.",
+                    "If your iPhone closes the app, reopen it. Wind Run ends the run at the last saved GPS, heart rate, step or height reading. That works on a treadmill too, and an indoor ride saves its time as it goes. You lose anything after that. If there are no readings, the run disappears.",
                     "On Apple Watch, Wind Run can pick up the workout if the watch kept it running.",
                 ]
             ),

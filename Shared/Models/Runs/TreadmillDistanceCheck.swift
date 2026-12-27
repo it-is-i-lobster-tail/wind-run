@@ -103,9 +103,11 @@ extension TreadmillDistanceCheck {
         return HealthSync.shared.replaceWorkout(of: run, in: context, defaults: defaults)
     }
 
-    /// Meters as the box shows them: in `unit`, to two decimals, as a treadmill's console does.
+    /// Meters as the box shows them: in `unit`, to two decimals, as a treadmill's console does. Cut down, as
+    /// `RunFormat.distance` does, so the box and the distance around it agree.
     static func text(_ meters: Double, unit: DistanceUnit) -> String {
-        (meters / unit.meters).formatted(.number.precision(.fractionLength(2)).grouping(.never))
+        let hundredths = (max(0, meters / unit.meters) * 100 + 1e-6).rounded(.down) / 100
+        return hundredths.formatted(.number.precision(.fractionLength(2)).grouping(.never))
     }
 
     /// What's typed in the box, in meters, or nil when it isn't a distance.

@@ -78,7 +78,7 @@
     "How do I delete a run?": {
       "code": {
         "WindRun/Features/Run/RunDeletion.swift#RunDeletion": "ccf159892e18173b",
-        "WindRun/Features/Run/RunDetailView.swift#RunDetailPage.scrollingDetails": "c2b812a57dc55659"
+        "WindRun/Features/Run/RunDetailView.swift#RunDetailPage.scrollingDetails": "c617387c176ece24"
       }
     },
     "What does the coach do?": {
@@ -486,7 +486,7 @@
     },
     "What's on a run's page?": {
       "code": {
-        "WindRun/Features/Run/RunDetailView.swift#RunDetailPage.scrollingDetails": "c2b812a57dc55659",
+        "WindRun/Features/Run/RunDetailView.swift#RunDetailPage.scrollingDetails": "c617387c176ece24",
         "WindRun/Features/Run/SectionPaceBars.swift#SectionPaceBars": "4255e8d4d6859ac3"
       }
     },
@@ -511,7 +511,7 @@
     },
     "What's in a run's ••• menu?": {
       "code": {
-        "WindRun/Features/Run/RunDetailView.swift#RunDetailPage.scrollingDetails": "c2b812a57dc55659",
+        "WindRun/Features/Run/RunDetailView.swift#RunDetailPage.scrollingDetails": "c617387c176ece24",
         "WindRun/Features/Run/RunDetailView.swift#RunDetailPage.compareButton": "40c338b0571701c4"
       }
     },
@@ -678,7 +678,7 @@
     "Can I record a stationary bike or an indoor ride?": {
       "code": {
         "Shared/Models/Workouts/WorkoutSport.swift": "1d5a178c08bca784",
-        "Shared/Models/Runs/TreadmillDistanceCheck.swift": "274bedac3096efe5",
+        "Shared/Models/Runs/TreadmillDistanceCheck.swift": "c5f3d26c993656fe",
         "WindRun/Features/Run/TreadmillDistanceSheet.swift": "711a336414948bec"
       }
     },
