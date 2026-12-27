@@ -105,6 +105,7 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
         var isFromStrava: Bool
         var sport: WorkoutSport
         var meters: Double
+        var wheelMeters: Double?
         var barometer: Data?
 
         @MainActor init(run: Run) {
@@ -120,6 +121,7 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
             isFromStrava = run.isFromStrava
             sport = run.sport
             meters = run.distanceMeters
+            wheelMeters = run.wheelMeters
             barometer = run.altitudeDataValue
         }
     }
@@ -127,7 +129,7 @@ nonisolated struct WorkoutSearchRouteFacts: Sendable {
     static func make(_ input: Input) -> WorkoutSearchRouteFacts {
         let stored = input.packed.flatMap(PackedRoute.decode) ?? input.readings
         let readings = input.isFromStrava ? stored.positioned : stored
-        let fixes = Run.activeRoute(readings, clock: input.clock, usesEstimator: input.usesEstimator, sport: input.sport)
+        let fixes = Run.activeRoute(readings, clock: input.clock, usesEstimator: input.usesEstimator, sport: input.sport, wheelMeters: input.wheelMeters)
         let barometer = input.barometer.flatMap { try? JSONDecoder().decode([AltitudeSample].self, from: $0) } ?? []
         let track = Run.altitudeTrack(for: fixes, barometer: barometer)
         let elevation = track.map(Run.climbAndDrop)

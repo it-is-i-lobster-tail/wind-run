@@ -241,7 +241,9 @@ struct ActiveRunView: View {
             heartRateStopped: recorder.heartRateStopped,
             heartRateBlocked: recorder.heartRateBlocked,
             heartRateSilent: recorder.heartRateSilent(at: date),
-            goalReached: recorder.goalReached
+            goalReached: recorder.goalReached,
+            wheelIsMeasuring: recorder.wheelIsMeasuring(at: date),
+            bikeSensorIsCadenceOnly: recorder.bikeSensorIsCadenceOnly
         )
     }
 
@@ -253,7 +255,8 @@ struct ActiveRunView: View {
 
     /// The notices, most important first: location off, then Precise Location off, then GPS while running,
     /// with heart rate that stopped, never started or isn't coming in, and a goal reached, after any of them.
-    /// `gps` is only read while running with location on.
+    /// `gps` is only read while running with location on. While a bike sensor's wheel measures the distance,
+    /// nothing is said about GPS.
     static func notices(
         locationDenied: Bool,
         locationApproximate: Bool,
@@ -263,10 +266,14 @@ struct ActiveRunView: View {
         heartRateStopped: Bool,
         heartRateBlocked: HeartRateBlock? = nil,
         heartRateSilent: Bool = false,
-        goalReached: Bool
+        goalReached: Bool,
+        wheelIsMeasuring: Bool = false,
+        bikeSensorIsCadenceOnly: Bool = false
     ) -> [RunNotice] {
         var notices: [RunNotice] = []
-        if locationDenied {
+        if wheelIsMeasuring {
+            // The notices below are all about distance, which doesn't need GPS now.
+        } else if locationDenied {
             notices.append(.locationOff)
         } else if locationApproximate {
             notices.append(.preciseLocationOff)
@@ -276,6 +283,9 @@ struct ActiveRunView: View {
             case .weak: notices.append(.weakGPS)
             case .good: break
             }
+        }
+        if bikeSensorIsCadenceOnly {
+            notices.append(.bikeSensorCadenceOnly)
         }
         if noStepDistance {
             notices.append(.noStepCounter)
@@ -447,6 +457,7 @@ enum RunNotice: String, Identifiable, Equatable {
     case heartRateCouldNotStart
     case noHeartRate
     case noStepCounter
+    case bikeSensorCadenceOnly
     case goalReached
 
     var id: Self { self }
@@ -462,6 +473,7 @@ enum RunNotice: String, Identifiable, Equatable {
         case .heartRateCouldNotStart: "Heart rate couldn't start for this run."
         case .noHeartRate: "No heart rate coming in. Check your AirPods are in, or your watch or strap is on."
         case .noStepCounter: "Motion & Fitness is off, so this treadmill run can't count steps for distance."
+        case .bikeSensorCadenceOnly: "Your bike sensor is sending cadence only, so GPS measures your speed."
         case .goalReached: "Goal reached. Finish when you're ready."
         }
     }
@@ -472,6 +484,7 @@ enum RunNotice: String, Identifiable, Equatable {
         case .findingGPS, .weakGPS: "location"
         case .heartRateStopped, .heartRateHealthOff, .heartRateCouldNotStart, .noHeartRate: "heart.slash"
         case .noStepCounter: "shoeprints.fill"
+        case .bikeSensorCadenceOnly: "sensor.tag.radiowaves.forward"
         case .goalReached: "checkmark.circle.fill"
         }
     }

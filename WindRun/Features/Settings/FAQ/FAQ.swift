@@ -163,7 +163,7 @@ extension FAQ {
                     "It stops the clock when you stand still and starts it when you move again. Turn it on in Wind Run's Settings › Health & Motion.",
                     "Walking counts as moving. During a planned walk or recovery step, the clock keeps running even if you stop. If you tap Pause yourself, tap Resume to restart.",
                     "With Motion & Fitness access, Wind Run checks for movement even if Steps and cadence is off. If GPS speed is available, it must also show you've stopped. Footsteps restart the clock.",
-                    "Rides always use GPS speed alone. Outdoor runs and hikes use GPS alone when motion readings are missing. On a treadmill, auto-pause needs motion readings.",
+                    "Rides use speed alone, from your bike sensor if it's connected or from GPS. Outdoor runs and hikes use GPS alone when motion readings are missing. On a treadmill, auto-pause needs motion readings.",
                     shot("settings-auto-pause", "Auto-pause, in Health & Motion."),
                 ]
             ),
@@ -359,6 +359,7 @@ extension FAQ {
                     "Outdoors, Wind Run measures the length of your GPS route. GPS can place you a few meters to either side of the path. Those small zigzags can make a run look longer.",
                     "Wind Run smooths out the zigzags, skips jumps too far to be real and ignores drift while you stand still.",
                     "On a treadmill, Wind Run uses your steps. Allow Motion & Fitness so it can count them.",
+                    "On a ride with a bike speed sensor, Wind Run counts wheel turns instead. GPS fills in if the sensor drops out.",
                 ]
             ),
             Entry(
@@ -433,6 +434,7 @@ extension FAQ {
                 answer: [
                     "On your old iPhone, open Wind Run's Settings › Your Data and turn on iCloud Sync. Use the same Apple Account on your new iPhone and turn on iCloud Sync there too.",
                     "Wind Run doesn't tell you when syncing finishes. Check for warnings under iCloud Sync. Before you erase the old phone, compare your runs, routes, plans and settings on both phones.",
+                    "If you use a bike sensor, add it again on the new iPhone.",
                     "If you turn sync off, you can keep or delete the private iCloud copy. Your runs stay on your phone.",
                     shot("settings-icloud", "iCloud Sync, in Your Data."),
                 ]

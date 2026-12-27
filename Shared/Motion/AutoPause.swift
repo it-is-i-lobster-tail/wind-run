@@ -74,7 +74,7 @@ struct AutoPause {
         lastActivity = (activity, date)
     }
 
-    /// A GPS fix's speed in meters a second, negative when GPS doesn't know.
+    /// A GPS fix's or a bike sensor's speed in meters a second, negative when GPS doesn't know.
     mutating func fix(speed: CLLocationSpeed, at date: Date) {
         fixBefore = lastFix
         lastFix = (speed, date)

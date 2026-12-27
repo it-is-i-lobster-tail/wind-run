@@ -76,12 +76,22 @@ struct LiveRunView: View {
                 Grid(horizontalSpacing: 16, verticalSpacing: 8) {
                     GridRow {
                         reading("Distance", RunFormat.distance(status.meters(at: date, receivedAt: receivedAt), unit: unit))
-                        reading("Pace", RunFormat.pace(status.currentPace ?? status.averagePace, unit: unit))
+                        if status.sport == .cycling {
+                            reading("Speed", speedText)
+                        } else {
+                            reading("Pace", RunFormat.pace(status.currentPace ?? status.averagePace, unit: unit))
+                        }
                     }
-                    if status.beatsPerMinute != nil {
+                    if status.beatsPerMinute != nil || status.cyclingCadence != nil {
                         GridRow {
-                            reading("Heart Rate", RunFormat.heartRate(status.beatsPerMinute))
-                                .gridCellColumns(2)
+                            if status.beatsPerMinute != nil {
+                                reading("Heart Rate", RunFormat.heartRate(status.beatsPerMinute))
+                                    .gridCellColumns(status.cyclingCadence == nil ? 2 : 1)
+                            }
+                            if let cadence = status.cyclingCadence {
+                                reading("Cadence", "\(Int(cadence.rounded())) rpm")
+                                    .gridCellColumns(status.beatsPerMinute == nil ? 2 : 1)
+                            }
                         }
                     }
                 }
@@ -91,6 +101,12 @@ struct LiveRunView: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal)
         }
+    }
+
+    /// A stopped wheel reads 0, rather than the average so far.
+    private var speedText: String {
+        if status.isWheelStopped == true { return RunFormat.speed(metersPerSecond: 0, unit: unit) }
+        return RunFormat.speed(status.currentPace ?? status.averagePace, unit: unit)
     }
 
     private func caption(quiet: Bool) -> String {

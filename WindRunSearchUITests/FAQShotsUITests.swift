@@ -428,6 +428,11 @@ final class FAQShotsUITests: XCTestCase {
             [row(try element(app.textFields, beginning: "Weight"))]
         },
         settingSwitch("settings-auto-pause", page: "health", "Auto-pause"),
+        Shot(name: "settings-bike-sensor", arguments: ["-settingsDemo", "bike-sensor", "-bikeSensorDemo", "none"]) { app in
+            let add = try button(app, "Add Sensor")
+            settle()
+            return [add.frame]
+        },
         settingButton("settings-check-sensors", page: "health", "Check Sensors"),
         settingSwitch("settings-health", page: "health", "Save workouts to Health"),
         settingSwitch("settings-heart-rate", page: "health", "Heart rate"),

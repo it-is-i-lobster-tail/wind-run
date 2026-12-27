@@ -127,6 +127,12 @@ final class RunRecorder {
     /// Climb and drop from the barometer, for elevation and calories, or nil without one or without
     /// Motion & Fitness allowed.
     private var altimeter: AltimeterMonitor?
+    /// The bike sensor as of its last packet, on a ride with one connected.
+    private var bikeSensor: CyclingSensorTracker?
+    /// What the bike sensor has given the ride, or nil on one without a sensor.
+    private var bikeSensorReport: BikeSensorReport?
+    /// Pedal cadence so far, coasting left out, for the average.
+    private var pedaling: (sum: Double, count: Int) = (0, 0)
     /// The battery through this run, for its sensor report and the trace.
     private var battery: RunBatteryLog?
     /// Stops and starts the run on its own, or nil when auto-pause is off.
@@ -298,6 +304,7 @@ final class RunRecorder {
             startWorkoutSession(at: run.startDate, readsHeartRate: false)
         }
         hasNoStepDistance = !usesGPS && motion == nil && !asksForMotion && workoutSession == nil
+        startBikeSensor(for: run)
         saveSensorReport(for: run, measuresHeartRate: measuresHeartRate, countsSteps: countsSteps)
         startBatteryLog(for: run)
         // What actually started, which can differ from what was asked for: no motion without Motion &
@@ -375,6 +382,8 @@ final class RunRecorder {
     /// until there's enough running to say, or when GPS has gone quiet.
     func currentPace(at date: Date = .now) -> TimeInterval? {
         guard let run, run.status == .active else { return nil }
+        // The wheel knows the speed now. GPS has to work it out from the last 30 seconds.
+        if let speed = bikeSensor?.speed(at: date) { return speed > 0 ? 1_000 / speed : nil }
         return recentPace.pace(at: run.activeTime(at: date))
     }
 
@@ -452,7 +461,8 @@ final class RunRecorder {
             snapshot.metersToStart = latestLocation.distance(from: firstLocation)
         }
         snapshot.runningPower = heartRate?.runningPower
-        snapshot.cyclingCadence = heartRate?.cyclingCadence?.value(at: date)
+        snapshot.isWheelStopped = bikeSensor?.speed(at: date) == 0
+        snapshot.cyclingCadence = bikeSensor?.cadence(at: date) ?? heartRate?.cyclingCadence?.value(at: date)
         snapshot.cyclingPower = heartRate?.cyclingPower?.value(at: date)
         return snapshot
     }
@@ -488,6 +498,7 @@ final class RunRecorder {
         stopLocationUpdates()
         stopHeartRate()
         stopMotion()
+        stopBikeSensor()
         stopClock()
         let barometer = stopAltimeter()
         let batteryReport = battery?.finish()
@@ -544,6 +555,7 @@ final class RunRecorder {
         stopLocationUpdates()
         stopHeartRate()
         stopMotion()
+        stopBikeSensor()
         stopLiveActivity()
         stopClock()
         stopAltimeter()
@@ -635,6 +647,9 @@ final class RunRecorder {
         lastCountedFix = nil
         lastLocationState = nil
         lastTracedSignal = nil
+        bikeSensor = nil
+        bikeSensorReport = nil
+        pedaling = (0, 0)
     }
 
     /// Starts the barometer, carrying on from `earlier`, then the climb, which counts finer with a barometer.
@@ -833,7 +848,8 @@ final class RunRecorder {
             barometerUsed: altimeter != nil,
             locationAllowed: setup.location == .allowed,
             preciseLocation: setup.preciseLocation,
-            earbudsConnected: setup.earbudsConnected
+            earbudsConnected: setup.earbudsConnected,
+            bikeSensor: bikeSensorReport
         )
         run.saveSensorReport(report)
         Trace.log(.run, "Sensor report", [
@@ -850,10 +866,12 @@ final class RunRecorder {
         let setup = SensorSetup.current()
         let denied = locationDenied
         let approximate = locationApproximate
+        let bikeSensor = bikeSensorReport
         run.updateSensorReport { report in
             report.motionAllowed = setup.motionAllowed
             report.locationAllowed = setup.location == .allowed && !denied
             report.preciseLocation = setup.preciseLocation && !approximate
+            report.bikeSensor = bikeSensor
         }
     }
 
@@ -1189,12 +1207,64 @@ final class RunRecorder {
         receiveWaypoint(location, previousMeters: metersBefore, run: run)
         if firstLocation == nil { firstLocation = location }
         latestLocation = location
-        autoPause?.fix(speed: location.speedAccuracy >= 0 ? location.speed : -1, at: location.timestamp)
         noteSignal(at: .now)
+        // The wheel's own packets say how fast and how far while it's measuring.
+        guard !wheelIsMeasuring() else { return }
+        autoPause?.fix(speed: location.speedAccuracy >= 0 ? location.speed : -1, at: location.timestamp)
         distanceMoved(at: location.timestamp)
     }
 
-    /// The run's distance has moved on, from a GPS fix taken at `date` or, on a treadmill, from footsteps:
+    /// Whether a bike sensor's wheel is measuring the ride's distance, moving or not.
+    func wheelIsMeasuring(at date: Date = .now) -> Bool {
+        bikeSensor?.measuresWheel(at: date) ?? false
+    }
+
+    /// True while the rider's bike sensor sends pedal turns and no wheel turns.
+    var bikeSensorIsCadenceOnly: Bool { bikeSensor?.isCadenceOnly ?? false }
+
+    /// Connects to the bike sensor the rider added, for a ride on the iPhone. GPS measures until it answers.
+    private func startBikeSensor(for run: Run) {
+        #if os(iOS)
+        let sensor = BikeSensor.shared
+        guard run.sport == .cycling, sensor.isSaved else { return }
+        bikeSensorReport = BikeSensorReport()
+        sensor.onReading = { [weak self] reading, tracker in
+            self?.receive(reading, from: tracker)
+        }
+        sensor.hold(for: .ride)
+        #endif
+    }
+
+    private func stopBikeSensor() {
+        #if os(iOS)
+        guard bikeSensorReport != nil else { return }
+        BikeSensor.shared.onReading = nil
+        BikeSensor.shared.release(.ride)
+        #endif
+    }
+
+    /// A packet from the bike sensor, with `tracker` as it stood after it.
+    func receive(_ reading: CyclingSensorTracker.Reading, from tracker: CyclingSensorTracker) {
+        guard let run, !run.isFinished, run.sport == .cycling else { return }
+        if bikeSensor == nil { Trace.log(.motion, "Bike sensor's first packet", ["wheel": reading.hasWheel]) }
+        bikeSensor = tracker
+        var report = bikeSensorReport ?? BikeSensorReport()
+        report.wasHeard = true
+        report.isCadenceOnly = tracker.isCadenceOnly
+        if run.status == .active, let cadence = tracker.cadence(at: reading.date), cadence > 0 {
+            pedaling.sum += cadence
+            pedaling.count += 1
+            report.averageCadence = pedaling.sum / Double(pedaling.count)
+        }
+        if reading.hasWheel {
+            report.wheelMeters += run.recordWheelDistance(reading.meters, at: reading.date)
+        }
+        bikeSensorReport = report
+        if let speed = tracker.speed(at: reading.date) { autoPause?.fix(speed: speed, at: reading.date) }
+        if reading.hasWheel { distanceMoved(at: reading.date) }
+    }
+
+    /// The run's distance has moved on, from a GPS fix taken at `date` or, on a treadmill, from footsteps, or from a bike sensor:
     /// pace, splits and calories follow, and the steps and call-outs are checked.
     private func distanceMoved(at date: Date) {
         guard let run, !run.isFinished else { return }

@@ -1,6 +1,6 @@
 # Wind Run Privacy Policy
 
-Last updated: December 16, 2026
+Last updated: December 27, 2026
 
 ## The Short Version
 
@@ -32,6 +32,10 @@ The Speed coach can compare a race time with other finishers, and that works wit
 
 Heart rate comes through Apple's workout session from your Apple Watch, AirPods Pro 3, Powerbeats Pro 2 or a Bluetooth strap paired in iOS Settings. Each run notes which kinds of device recorded it, by hardware model and software version, never by the name you gave the device.
 
+## Bike Sensors
+
+A Bluetooth bike sensor is optional. Wind Run asks to use Bluetooth only when you tap Add Sensor, and connects only to the sensor you pick, during rides you start on your iPhone and while the Bike Sensor page is open. The sensor's name and Bluetooth identifier stay on that iPhone. Your wheel size is kept with your settings. Each ride keeps how much of its distance the sensor measured and your average cadence, never the sensor's name.
+
 ## iCloud Sync
 
 iCloud Sync is off until you turn it on. With it on, Wind Run keeps a copy of your runs, routes, plans and settings, including your weight, heart rate settings and Starting Point pins, in your own private iCloud database, so a new iPhone can pick up where you left off. Only your Apple Account can read that copy, and Apple handles it under Apple's Privacy Policy. When you turn iCloud Sync off, you choose whether to delete the iCloud copy or keep it there.
@@ -40,7 +44,7 @@ iCloud Sync is off until you turn it on. With it on, Wind Run keeps a copy of yo
 
 Wind Run uses Apple's Watch Connectivity to exchange data between your iPhone and paired watch, even with iCloud Sync off. The devices share units, displays, voice call-outs, vibration settings, weight for calories and how many recent treadmill distances matched the treadmill's display. Your iPhone supplies the age check result for both devices. It ignores any copy the watch sends back with its settings. Your iPhone also sends today's coach workouts, saved workouts with their steps and map points, and waiting PowerJack runs to your watch.
 
-The device where you start a run records it. It can send the other device live updates with the activity, run ID, status, elapsed time, distance, pace, heart rate when available and the time the update was sent. These updates leave out the route. Live updates and the other device's Pause and Resume buttons need a connection between the devices. If they lose contact, the device you started on keeps recording. A Finish command can wait until the devices reconnect.
+The device where you start a run records it. It can send the other device live updates with the activity, run ID, status, elapsed time, distance, pace, heart rate and pedal cadence when available and the time the update was sent. These updates leave out the route. Live updates and the other device's Pause and Resume buttons need a connection between the devices. If they lose contact, the device you started on keeps recording. A Finish command can wait until the devices reconnect.
 
 When you finish on your watch, it sends the run to your iPhone. This can include the route, dates, times, time zone, distance, pauses, workout steps and goals, heart rate, step counts, height readings, calories, device and sensor details, and IDs linking the run to Apple Health, a coach workout or a PowerJack step. The watch keeps the run and retries the transfer until your iPhone confirms it saved the run. With iCloud Sync on, your iPhone also saves the run in your private iCloud database.
 

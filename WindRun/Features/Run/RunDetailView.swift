@@ -123,7 +123,7 @@ private struct RunDetailPage: View {
             // Every fix read out of the store once and shared by everything below.
             let readings = run.routeReadings
             startLocation = Run.startLocation(in: readings)
-            let fixes = Run.activeRoute(readings, clock: run.pauseClock, usesEstimator: run.usesDistanceEstimator, sport: run.sport)
+            let fixes = Run.activeRoute(readings, clock: run.pauseClock, usesEstimator: run.usesDistanceEstimator, sport: run.sport, wheelMeters: run.wheelMeters)
             let track = run.altitudeTrack(for: fixes)
             let buffers = run.chartPauseBuffers
             let cadenceSeries = run.cadenceSeries(buffers: buffers)
@@ -933,7 +933,7 @@ private struct RecordingDetails: View {
                         }
                     }
                     if let apple {
-                        Text("\(devices?.recorder.kind.name ?? "Apple's workout") measured \(RunFormat.distance(apple, unit: unit)). The distance above is Wind Run's own GPS measure.")
+                        Text("\(devices?.recorder.kind.name ?? "Apple's workout") measured \(RunFormat.distance(apple, unit: unit)). \(run.usesWheelDistance ? "The distance above comes from your bike sensor, with GPS wherever it was silent." : "The distance above is Wind Run's own GPS measure.")")
                     }
                 }
                 .font(.footnote)

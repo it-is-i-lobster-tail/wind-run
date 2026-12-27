@@ -8,8 +8,8 @@ import Foundation
 
 /// Opens Settings on one of its pages, for simulator screenshots, which can't tap. Launch with
 /// `-settingsDemo PAGE`, where PAGE is top, or a `SettingsPage` raw value: personalization, health,
-/// appearance, data, starting-point, faq, legal, privacy, terms, developer or sensors. Privacy and terms open
-/// over Legal, starting-point over Your Data, and sensors (Check Sensors) over Health & Motion, as a tap
+/// appearance, data, starting-point, faq, legal, privacy, terms, developer, sensors or bike-sensor. Privacy and terms open
+/// over Legal, starting-point over Your Data, and sensors (Check Sensors) and bike-sensor over Health & Motion, as a tap
 /// would. Debug builds only.
 enum SettingsDemo {
     static var page: String? {
@@ -30,7 +30,7 @@ enum SettingsDemo {
         guard let page = page.flatMap(SettingsPage.init(rawValue:)) else { return [] }
         switch page {
         case .privacyPolicy, .termsAndConditions: return [.legal, page]
-        case .sensorCheck: return [.healthAndMotion, page]
+        case .sensorCheck, .bikeSensor: return [.healthAndMotion, page]
         case .startingPoint: return [.yourData, page]
         default: return [page]
         }

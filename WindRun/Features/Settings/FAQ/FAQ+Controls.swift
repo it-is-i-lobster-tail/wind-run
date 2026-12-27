@@ -99,7 +99,7 @@ extension FAQ {
                 question: "What do the notices on the run screen mean?",
                 answer: [
                     "Tap a warning to see what to do. If you see Turn On, tap it to change the setting. Your run keeps going.",
-                    "A notice can mean GPS is weak or Location or Precise Location is off. It can also mean the treadmill run has no step count or the app can't get your heart rate. Another workout app may have taken over heart rate tracking.",
+                    "A notice can mean GPS is weak or Location or Precise Location is off. It can also mean the treadmill run has no step count or the app can't get your heart rate. Another workout app may have taken over heart rate tracking. On a ride, it can mean your bike sensor is sending cadence but not speed.",
                     "A goal notice means you've reached your target. Tap Pause, then Finish when you're ready to stop.",
                     shot("active-notice", "Look below your numbers and tap the notice for help."),
                 ]
@@ -138,6 +138,16 @@ extension FAQ {
                     "Yes. Tap Cycling or Hike on the Workout tab or your watch. Each has its own display. On rides, spoken updates give your speed instead of your time per mile or kilometer.",
                     "For a custom workout, use Workout Type to choose a run, ride, hike or treadmill run.",
                     shot("builder-type", "Choose Workout Type when you build a workout."),
+                ]
+            ),
+            Entry(
+                question: "Can I use a bike speed or cadence sensor?",
+                answer: [
+                    "Yes, if it's a standard Bluetooth sensor. Open Wind Run's Settings › Health & Motion › Bike Sensor and tap Add Sensor. Spin the wheel or the pedals to wake the sensor, then tap it in the list.",
+                    "Pick your tire size too, or enter the circumference. Wind Run uses it to turn wheel turns into distance.",
+                    "Rides you start on your iPhone then use the sensor for speed and distance. If it drops out, GPS takes over until it's back. Keep your iPhone with you. Your watch shows the readings but can't connect to the sensor itself.",
+                    "Some sensors send either speed or cadence. If Wind Run says yours is sending cadence only, change it to speed mode in its maker's app. To see cadence on a ride, add Pedal Cadence to your cycling display.",
+                    shot("settings-bike-sensor", "Tap Add Sensor to connect one."),
                 ]
             ),
             Entry(
@@ -220,7 +230,7 @@ extension FAQ {
                     "To check what a spot needs, go to the Workout tab, tap •••, then Displays. Open the display and tap the spot.",
                     "On iPhone, open Wind Run › Settings › Health & Motion. On Apple Watch, open Wind Run › Settings.",
                     "Turn on Heart rate for pulse readings. Heart rate zone may need one completed run with heart rate data.",
-                    "For cadence (steps per minute) or stride length, turn on Steps and cadence.",
+                    "For cadence (steps per minute) or stride length, turn on Steps and cadence. For pedal cadence, add a bike sensor that sends it.",
                     "For calories, enter your weight on iPhone in Wind Run › Settings › Personalization › Body.",
                 ]
             ),
@@ -369,7 +379,7 @@ extension FAQ {
             Entry(
                 question: "What's the Sensors section on a run?",
                 answer: [
-                    "Missing heart rate or step counts? Scroll down to Sensors to see why. A setting may have been off, the app may have needed permission or a sensor may have sent no data.",
+                    "Missing heart rate or step counts? Scroll down to Sensors to see why. A setting may have been off, the app may have needed permission or a sensor may have sent no data. Rides also show how much of the distance your bike sensor measured.",
                     "Tap Check Sensors Now to check for problems before your next run.",
                     shot("run-detail-sensors", "Look under Sensors for missing readings."),
                 ]

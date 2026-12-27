@@ -68,6 +68,8 @@ struct RunSnapshot {
     var runningPower: Double?
     var cyclingCadence: Double?
     var cyclingPower: Double?
+    /// A bike sensor says the wheel has stopped, so the speed is 0 rather than unknown.
+    var isWheelStopped = false
 
     /// The step under way.
     struct StepReading: Equatable {
@@ -147,6 +149,9 @@ extension DisplayMetric {
         case .currentPace, .averagePace:
             let pace = self == .currentPace ? (snapshot.isPaused ? nil : snapshot.currentPace) : snapshot.averagePace
             if snapshot.sport == .cycling {
+                if self == .currentPace, snapshot.isWheelStopped, !snapshot.isPaused {
+                    return DisplayReading(metric: self, value: "0", unit: unit == .miles ? "mph" : "km/h", label: "CURRENT SPEED", spoken: "CURRENT SPEED, stopped")
+                }
                 return speed(pace, label: self == .currentPace ? "CURRENT SPEED" : "AVG SPEED")
             }
             let value = RunFormat.pace(pace, unit: unit, withUnit: false)

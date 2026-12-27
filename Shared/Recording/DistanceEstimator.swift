@@ -31,6 +31,8 @@ nonisolated struct DistanceEstimator {
     static let stepsMethod = "pedometer-steps-v1"
     /// A treadmill run whose distance the runner typed in from the treadmill.
     static let treadmillEnteredMethod = "treadmill-entered"
+    /// A ride measured by a bike sensor's wheel, with this estimator wherever the sensor was silent.
+    static let wheelMethod = "wheel-sensor-v1"
     /// The earlier way: each fix's reported speed times the seconds since the last. It read short, so runs
     /// measured this way are measured again (`DistanceRemeasure`).
     static let speedMethod = "speed-v1"

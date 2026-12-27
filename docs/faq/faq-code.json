@@ -10,7 +10,7 @@
     "Why was Wind Run made?": {
       "code": {
         "README.md": "f68948037f144e59",
-        "PRIVACY.md": "1d231ed1ae8d365d"
+        "PRIVACY.md": "667d6517759db6be"
       }
     },
     "Who is Wind Run for?": {
@@ -21,7 +21,7 @@
     },
     "Is my running private?": {
       "code": {
-        "PRIVACY.md": "1d231ed1ae8d365d"
+        "PRIVACY.md": "667d6517759db6be"
       }
     },
     "How do I start a run?": {
@@ -47,7 +47,7 @@
     "Can I change what the run screen shows?": {
       "code": {
         "Shared/Display/DisplayLibrary.swift#DisplayLibrary": "e34262d256e36a52",
-        "Shared/Display/DisplayReadings.swift#DisplayMetric": "4b901454d68ce759",
+        "Shared/Display/DisplayReadings.swift#DisplayMetric": "e6673c648fee70b7",
         "WindRun/Features/Display/DisplaysView.swift#DisplaysView": "fc4ac63be381ffd6"
       }
     },
@@ -67,7 +67,7 @@
     },
     "What does auto-pause do?": {
       "code": {
-        "Shared/Motion/AutoPause.swift#AutoPause": "9e32567cd64a9b7b"
+        "Shared/Motion/AutoPause.swift#AutoPause": "bfcf2f5c85355616"
       }
     },
     "What if the app closes during a run?": {
@@ -201,12 +201,12 @@
     },
     "How is distance measured?": {
       "code": {
-        "Shared/Recording/DistanceEstimator.swift#DistanceEstimator": "7ec2bbfe51eb086c"
+        "Shared/Recording/DistanceEstimator.swift#DistanceEstimator": "e13a885051b37b5d"
       }
     },
     "Why is my distance different from another watch?": {
       "code": {
-        "WindRun/Features/Run/RunDetailView.swift#RecordingDetails": "f87f86a3acf89394",
+        "WindRun/Features/Run/RunDetailView.swift#RecordingDetails": "3dd8c8065a8f7f67",
         "Shared/Health/SensorCheck.swift#SensorCheck": "e198905d23ce63a4"
       }
     },
@@ -252,7 +252,7 @@
       "code": {
         "WindRun/Features/Settings/YourDataSettingsView.swift#YourDataSettingsView": "f0819f19c8778ef2",
         "WindRun/Persistence/ICloudCopy.swift": "baf9c935cbe06582",
-        "WindRun/Persistence/CloudSettings.swift": "368dfb43887da78a"
+        "WindRun/Persistence/CloudSettings.swift": "d5d4a6b28ea3021d"
       }
     },
     "Can I export my runs?": {
@@ -331,7 +331,7 @@
     },
     "What do the notices on the run screen mean?": {
       "code": {
-        "WindRun/Features/Run/ActiveRunView.swift#RunNotice": "b320659f322fba85",
+        "WindRun/Features/Run/ActiveRunView.swift#RunNotice": "d5bca828d4494c4e",
         "WindRun/Features/Run/ActiveRunView.swift#NoticeRow": "b4845f1c38aaf444"
       }
     },
@@ -378,7 +378,7 @@
     "How do I add a target pace?": {
       "code": {
         "WindRun/Features/Workouts/WorkoutPacePage.swift#WorkoutPacePage": "c9843161e7392995",
-        "Shared/Display/DisplayReadings.swift#DisplayMetric": "4b901454d68ce759"
+        "Shared/Display/DisplayReadings.swift#DisplayMetric": "e6673c648fee70b7"
       }
     },
     "How do I set up waypoint intervals?": {
@@ -415,7 +415,7 @@
     "Why does a spot show a dash?": {
       "code": {
         "WindRun/Features/Display/EditDisplayView.swift#DisplayMetric": "1b33efd9ba4e583c",
-        "Shared/Display/DisplayReadings.swift#DisplayMetric": "4b901454d68ce759"
+        "Shared/Display/DisplayReadings.swift#DisplayMetric": "e6673c648fee70b7"
       }
     },
     "Where are my plan's settings?": {
@@ -524,13 +524,13 @@
     },
     "What's in Recording details?": {
       "code": {
-        "WindRun/Features/Run/RunDetailView.swift#RecordingDetails": "f87f86a3acf89394"
+        "WindRun/Features/Run/RunDetailView.swift#RecordingDetails": "3dd8c8065a8f7f67"
       }
     },
     "What's the Sensors section on a run?": {
       "code": {
         "WindRun/Features/Run/RunDetailView.swift#RunSensorsSection": "e2cf47bfa4c18ed9",
-        "Shared/Models/Runs/RunSensorReport.swift": "2f784a99511c20b1"
+        "Shared/Models/Runs/RunSensorReport.swift": "c591262c81b6a0df"
       }
     },
     "Where's the weather for a run?": {
@@ -555,7 +555,7 @@
     "How do I find a setting?": {
       "code": {
         "WindRun/Features/Settings/SettingsView.swift#SettingsView": "30f9c9b2a4d70cd4",
-        "WindRun/Features/Settings/Setting.swift#Setting": "ac40d0e358a0912d",
+        "WindRun/Features/Settings/Setting.swift#Setting": "07f9407e8aa774ee",
         "WindRun/Features/Settings/FAQ/FAQSearch.swift#FAQSearch": "a81c34795f0f2c73"
       }
     },
@@ -654,7 +654,7 @@
     },
     "Can I control a run from my other device?": {
       "code": {
-        "Shared/Watch/LiveRunView.swift#LiveRunView": "e2bbb0c7ddc52e3d",
+        "Shared/Watch/LiveRunView.swift#LiveRunView": "31cfce2721ca1a36",
         "Shared/Watch/LiveRun.swift#LiveRunCommand": "39c4d6b773f387e1"
       }
     },
@@ -672,7 +672,15 @@
     "Where are my running personal records?": {
       "code": {
         "WindRun/Features/Progress/RunningRecordsView.swift": "d2a6ed42072de557",
-        "WindRun/Features/Progress/WorkoutSearchIndex.swift#WorkoutSearchRouteFacts": "fbf81d52d7f5b402"
+        "WindRun/Features/Progress/WorkoutSearchIndex.swift#WorkoutSearchRouteFacts": "3e4ae2c365e91063"
+      }
+    },
+    "Can I use a bike speed or cadence sensor?": {
+      "code": {
+        "Shared/Cycling/BikeWheel.swift": "be7123dc41863ba2",
+        "Shared/Cycling/CyclingSensorTracker.swift": "006d7a9af2c680e5",
+        "WindRun/Bluetooth/BikeSensor.swift": "e798d6669f470d41",
+        "WindRun/Features/Settings/BikeSensorSettingsView.swift": "7804869e1ac2e150"
       }
     }
   }

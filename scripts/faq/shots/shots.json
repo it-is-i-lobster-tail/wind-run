@@ -252,6 +252,13 @@
   "caption": "Auto-pause, in Health & Motion."
  },
  {
+  "name": "settings-bike-sensor",
+  "device": "iphone",
+  "screen": "-settingsDemo bike-sensor -bikeSensorDemo none",
+  "circle": "Add Sensor button",
+  "caption": "Tap Add Sensor to connect one."
+ },
+ {
   "name": "settings-callouts",
   "device": "iphone",
   "screen": "-settingsDemo personalization",
