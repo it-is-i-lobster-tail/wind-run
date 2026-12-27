@@ -5,9 +5,9 @@
 # The macOS job is skipped (GitHub reports a skipped job as passing) only when
 # testing again can't tell us anything new:
 #   - A pull request that changes only documentation (see is_doc).
-#   - A pull request (main -> staging, staging -> prod) whose merged tree is
-#     exactly a tree CI already passed on a push to main. If that main run is
-#     still going, this waits for it.
+#   - A pull request from main into staging whose merged tree is exactly a tree
+#     CI already passed on a push to main. If that main run is still going, this
+#     waits for it.
 # Pushes to main and manual runs always run the full job.
 #
 # Needs: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_EVENT_NAME, GITHUB_SHA,
@@ -42,15 +42,14 @@ if [[ "$code_change" == false && -n "$files" ]]; then
   decide false "Skipped the macOS build: this pull request changes only documentation."
 fi
 
-# Promotion pull requests: the merge result usually has main's exact tree.
-if [[ "$BASE_REF" == "staging" || "$BASE_REF" == "prod" ]]; then
+# Staging pull requests: the merge result usually has main's exact tree.
+if [[ "$BASE_REF" == "staging" ]]; then
   merge_tree=$(git rev-parse "$GITHUB_SHA^{tree}")
   head_tree=$(git rev-parse "$PR_HEAD_SHA^{tree}")
   if [[ "$merge_tree" != "$head_tree" ]]; then
     decide true "Full build: merging into $BASE_REF gives a tree that differs from the source branch."
   fi
-  # Reuse only a main push run for this exact head commit. A staging -> prod
-  # head is a staging merge commit that never ran on main, so it builds in full.
+  # Reuse only a main push run for this exact head commit.
   deadline=$((SECONDS + 70 * 60))
   while :; do
     runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$PR_HEAD_SHA&per_page=20" \

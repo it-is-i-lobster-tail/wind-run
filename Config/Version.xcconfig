@@ -3,10 +3,10 @@
 //
 // MARKETING_VERSION is the version people see (CFBundleShortVersionString).
 // It is where the current line starts. Xcode Cloud adds one to the patch for
-// every merge into main since this line last changed, so builds go 1.1.0,
-// 1.1.1, 1.1.2... (scripts/release/build-version.sh). Change it only in a pull
+// every merge into main since this line last changed, so builds go 1.1.101,
+// 1.1.102, 1.1.103... (scripts/release/build-version.sh). Change it only in a pull
 // request on main, to start a new minor or major line; see docs/RELEASING.md.
-MARKETING_VERSION = 1.1.0
+MARKETING_VERSION = 1.1.101
 
 // The build number (CFBundleVersion). Leave it at 1: Xcode Cloud stamps the
 // real number on every build it uploads, and local builds don't need one.
