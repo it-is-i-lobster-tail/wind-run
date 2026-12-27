@@ -197,7 +197,7 @@ final class RunRecorder {
     ) -> UUID? {
         if coached { return DisplayRunKind.coach.pick(in: defaults) }
         if let intervalPlan { return intervalPlan.displayScreenID }
-        if sport == .cycling { return DisplayRunKind.cycling.pick(in: defaults) }
+        if sport.isRide { return sport.openDisplayKind.pick(in: defaults) }
         switch goal {
         case .distance: return DisplayRunKind.distance.pick(in: defaults)
         case .time: return DisplayRunKind.timed.pick(in: defaults)
@@ -266,22 +266,23 @@ final class RunRecorder {
             steps = StepTracker(timeline: timeline)
         }
         paceCallouts = PaceCalloutTracker(settings: .current(for: run.sport))
-        // A treadmill run stays in one place: no GPS, and its distance comes from footsteps.
+        // A treadmill run or an indoor ride stays in one place: no GPS. A treadmill run's distance comes from
+        // footsteps, and an indoor ride's from its bike sensor.
         let usesGPS = run.sport.usesGPS
         if usesGPS { startLocationUpdates() }
-        let usesFootMotion = !usesGPS || (run.sport != .cycling && (countsSteps || autoPauses))
+        let usesFootMotion = run.sport == .treadmill || (!run.sport.isRide && (countsSteps || autoPauses))
         let asksForMotion = usesFootMotion && MotionMonitor.needsAsking
         if usesFootMotion, !asksForMotion {
             startMotion(at: run.startDate, savesFootsteps: countsSteps || !usesGPS)
         }
-        // Without GPS, only footsteps can start a paused run again.
-        if autoPauses, usesGPS || motion != nil || asksForMotion {
+        // Without GPS, only footsteps or a turning wheel can start a paused run again.
+        if autoPauses, usesGPS || run.sport.isRide || motion != nil || asksForMotion {
             autoPause = AutoPause(usesMotion: motion != nil, start: run.startDate)
         }
         if asksForMotion {
             askForMotion(at: run.startDate, savesFootsteps: countsSteps || !usesGPS)
         }
-        Trace.log(.run, "Distance source", ["source": usesGPS ? "gps" : (motion != nil || asksForMotion ? "steps" : "apple")])
+        Trace.log(.run, "Distance source", ["source": usesGPS ? "gps" : run.sport.isRide ? "bike sensor" : (motion != nil || asksForMotion ? "steps" : "apple")])
         if usesGPS { startAltimeterAndClimb() }
         readRunnerProfile()
         startClock()
@@ -303,7 +304,7 @@ final class RunRecorder {
         if workoutSession == nil {
             startWorkoutSession(at: run.startDate, readsHeartRate: false)
         }
-        hasNoStepDistance = !usesGPS && motion == nil && !asksForMotion && workoutSession == nil
+        hasNoStepDistance = run.sport == .treadmill && motion == nil && !asksForMotion && workoutSession == nil
         startBikeSensor(for: run)
         saveSensorReport(for: run, measuresHeartRate: measuresHeartRate, countsSteps: countsSteps)
         startBatteryLog(for: run)
@@ -455,7 +456,11 @@ final class RunRecorder {
         snapshot.altitude = altitude
         snapshot.grade = slope.grade
         snapshot.verticalSpeed = slope.metersPerHour
-        snapshot.calories = bodyMass.map { liveCalories.perKilogram * $0 }
+        // An indoor ride's go by time, so they count with no sensor too.
+        let caloriesPerKilogram = run.sport == .indoorCycling
+            ? CalorieEstimator.indoorCyclingKilocaloriesPerKg(seconds: run.activeDuration(at: date))
+            : liveCalories.perKilogram
+        snapshot.calories = bodyMass.map { caloriesPerKilogram * $0 }
         snapshot.sunEvent = nextSunEvent(after: date)
         if let firstLocation, let latestLocation {
             snapshot.metersToStart = latestLocation.distance(from: firstLocation)
@@ -610,10 +615,10 @@ final class RunRecorder {
         if usesGPS { startLocationUpdates() }
         let countsSteps = UserDefaults.standard.bool(forKey: MotionMonitor.stepsKey)
         let autoPauses = UserDefaults.standard.bool(forKey: AutoPause.storageKey)
-        if !usesGPS || (run.sport != .cycling && (countsSteps || autoPauses)) {
+        if run.sport == .treadmill || (!run.sport.isRide && (countsSteps || autoPauses)) {
             startMotion(at: .now, savesFootsteps: countsSteps || !usesGPS)
         }
-        if autoPauses, usesGPS || motion != nil {
+        if autoPauses, usesGPS || run.sport.isRide || motion != nil {
             autoPause = AutoPause(usesMotion: motion != nil, start: .now)
         }
         if usesGPS { startAltimeterAndClimb(continuing: run.barometricAltitude) }
@@ -732,7 +737,7 @@ final class RunRecorder {
 
     /// How GPS is doing at `date`, for the run screen.
     func gpsSignal(at date: Date = .now) -> GPSSignal {
-        // A treadmill run uses no GPS, so there's no signal to find.
+        // A treadmill run or an indoor ride uses no GPS, so there's no signal to find.
         if run?.sport.usesGPS == false { return .good }
         return Self.gpsSignal(lastCountedFix: lastCountedFix, locationUnavailable: locationUnavailable, at: date)
     }
@@ -761,11 +766,18 @@ final class RunRecorder {
     /// Writes the footsteps and barometer readings so far to the run every minute or few. They're otherwise
     /// only kept at a pause or the finish, and a run the app is closed in would lose them.
     private func saveSensorsIfDue(at date: Date) {
-        guard let run, !run.isFinished, savesFootsteps || altimeter != nil || !stepCounts.isEmpty else { return }
+        guard let run, !run.isFinished, savesFootsteps || altimeter != nil || !stepCounts.isEmpty || run.sport == .indoorCycling else { return }
         if let sensorsSavedAt, date.timeIntervalSince(sensorsSavedAt) < Self.sensorSaveInterval(after: date.timeIntervalSince(run.startDate)) { return }
         sensorsSavedAt = date
         run.saveStepCounts(keptStepCounts)
         if let altimeter { run.saveBarometricAltitude(altimeter.samples) }
+        if run.sport == .indoorCycling {
+            let bikeSensor = bikeSensorReport
+            run.updateSensorReport { report in
+                report.recordedUntil = date
+                report.bikeSensor = bikeSensor
+            }
+        }
         modelContext.saveQuietly()
     }
 
@@ -1226,7 +1238,7 @@ final class RunRecorder {
     private func startBikeSensor(for run: Run) {
         #if os(iOS)
         let sensor = BikeSensor.shared
-        guard run.sport == .cycling, sensor.isSaved else { return }
+        guard run.sport.isRide, sensor.isSaved else { return }
         bikeSensorReport = BikeSensorReport()
         sensor.onReading = { [weak self] reading, tracker in
             self?.receive(reading, from: tracker)
@@ -1245,7 +1257,7 @@ final class RunRecorder {
 
     /// A packet from the bike sensor, with `tracker` as it stood after it.
     func receive(_ reading: CyclingSensorTracker.Reading, from tracker: CyclingSensorTracker) {
-        guard let run, !run.isFinished, run.sport == .cycling else { return }
+        guard let run, !run.isFinished, run.sport.isRide else { return }
         if bikeSensor == nil { Trace.log(.motion, "Bike sensor's first packet", ["wheel": reading.hasWheel]) }
         bikeSensor = tracker
         var report = bikeSensorReport ?? BikeSensorReport()

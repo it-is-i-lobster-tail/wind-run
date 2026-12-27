@@ -10,6 +10,7 @@ extension ProgressGroup {
         case .cycling: "cycling"
         case .hiking: "hiking"
         case .treadmill: "treadmill"
+        case .indoorCycling: "indoorcycling"
         case .goal(.distance(let meters)): "distance-\(meters)"
         case .goal(.time(let seconds)): "time-\(seconds)"
         case .plan(let plan): Self.planKey(plan)

@@ -33,7 +33,7 @@ struct TreadmillWorkoutTests {
         #expect(WorkoutSport.running.isRun)
         #expect(!WorkoutSport.cycling.isRun)
         #expect(!WorkoutSport.hiking.isRun)
-        for sport in WorkoutSport.allCases where sport != .treadmill { #expect(sport.usesGPS) }
+        for sport in WorkoutSport.allCases where sport != .treadmill && sport != .indoorCycling { #expect(sport.usesGPS) }
         #expect(WorkoutSport.treadmill.openDisplayKind == .treadmill)
         #expect(DisplayLibrary.current.builtInScreen(for: .treadmill) == .treadmill)
     }

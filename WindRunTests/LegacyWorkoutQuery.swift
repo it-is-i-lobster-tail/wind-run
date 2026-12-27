@@ -82,7 +82,7 @@ struct WorkoutQuery {
             let dates = run.startDate.formatted(.dateTime.year().month(.wide).day().weekday(.wide))
             let abbreviated = run.startDate.formatted(.dateTime.month(.abbreviated).weekday(.abbreviated))
             let sport = switch run.sport {
-            case .cycling: "cycling cycle bike bicycle ride rides biking"
+            case .cycling, .indoorCycling: "cycling cycle bike bicycle ride rides biking"
             case .running: "running run runs jog jogging"
             case .hiking: "hike hikes hiked hiking"
             case .treadmill: "running run runs jog jogging treadmill treadmills"

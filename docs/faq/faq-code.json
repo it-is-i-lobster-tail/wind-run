@@ -3,14 +3,14 @@
   "entries": {
     "What is Wind Run?": {
       "code": {
-        "Shared/Models/Workouts/WorkoutGoalOptions.swift#WorkoutChoice": "7659ba27a12defb9",
+        "Shared/Models/Workouts/WorkoutGoalOptions.swift#WorkoutChoice": "d3cf44d5d2cf1928",
         "WindRun/App/WindRunRootView.swift#AppTab": "62fa663707199462"
       }
     },
     "Why was Wind Run made?": {
       "code": {
         "README.md": "f68948037f144e59",
-        "PRIVACY.md": "667d6517759db6be"
+        "PRIVACY.md": "b41d054bd5c40b4c"
       }
     },
     "Who is Wind Run for?": {
@@ -21,19 +21,19 @@
     },
     "Is my running private?": {
       "code": {
-        "PRIVACY.md": "667d6517759db6be"
+        "PRIVACY.md": "b41d054bd5c40b4c"
       }
     },
     "How do I start a run?": {
       "code": {
         "WindRun/Features/Run/RunHomeView.swift#StartButtons": "35d54e156e081d2c",
         "WindRun/Features/Run/ActiveRunView.swift#ActiveRunView.controls": "c6388158836760aa",
-        "WindRun/Features/Workouts/WorkoutsHomeView.swift#WorkoutsHomeView": "9ef534c1130c1571"
+        "WindRun/Features/Workouts/WorkoutsHomeView.swift#WorkoutsHomeView": "d78068e86c5f4a0c"
       }
     },
     "Can I build my own workout?": {
       "code": {
-        "WindRun/Features/Workouts/WorkoutBuilderView.swift#WorkoutBuilderView": "05f523260b1dd426",
+        "WindRun/Features/Workouts/WorkoutBuilderView.swift#WorkoutBuilderView": "4e8d7842f7e27788",
         "Shared/Models/Workouts/WorkoutDraft.swift#WorkoutMain": "b604b161696a4472",
         "Shared/Models/Intervals/IntervalStep.swift": "982b52c5fbcc4666"
       }
@@ -46,15 +46,15 @@
     },
     "Can I change what the run screen shows?": {
       "code": {
-        "Shared/Display/DisplayLibrary.swift#DisplayLibrary": "e34262d256e36a52",
-        "Shared/Display/DisplayReadings.swift#DisplayMetric": "e6673c648fee70b7",
-        "WindRun/Features/Display/DisplaysView.swift#DisplaysView": "fc4ac63be381ffd6"
+        "Shared/Display/DisplayLibrary.swift#DisplayLibrary": "3395167d578459c8",
+        "Shared/Display/DisplayReadings.swift#DisplayMetric": "b06b93bc23d6b7fb",
+        "WindRun/Features/Display/DisplaysView.swift#DisplaysView": "9c039b8ef9bea5f3"
       }
     },
     "How do voice call-outs work?": {
       "code": {
-        "Shared/Callouts/PaceCalloutSettings.swift": "3f9de81136704e5e",
-        "Shared/Callouts/PaceCalloutSection.swift#PaceCalloutSettingsView": "8106ef7ba846d4de",
+        "Shared/Callouts/PaceCalloutSettings.swift": "d54a4b029d22fd83",
+        "Shared/Callouts/PaceCalloutSection.swift#PaceCalloutSettingsView": "1a2ede3ee65edd56",
         "Shared/Callouts/CalloutSpeaker.swift#CalloutSpeaker": "6aa7d6bd18de1e9c"
       }
     },
@@ -175,7 +175,7 @@
     },
     "What can I search for?": {
       "code": {
-        "WindRun/Features/Progress/WorkoutSearchEngine.swift#SearchParser": "1f4c1bcbee965ff8",
+        "WindRun/Features/Progress/WorkoutSearchEngine.swift#SearchParser": "45f80c2e213bac13",
         "WindRun/Features/Progress/WorkoutSearchVocabulary.swift#WorkoutSearchVocabulary": "5a5bdb6d5bd506e7",
         "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchView": "a55ec6970f6bdb7c"
       }
@@ -195,24 +195,24 @@
     },
     "Can I compare runs?": {
       "code": {
-        "WindRun/Features/Progress/ProgressHomeView.swift#ProgressHomeView": "318afd9b4b6ece8f",
+        "WindRun/Features/Progress/ProgressHomeView.swift#ProgressHomeView": "4b2b8c6587456675",
         "WindRun/Features/Progress/HistorySearchView.swift#HistorySearchView": "a55ec6970f6bdb7c"
       }
     },
     "How is distance measured?": {
       "code": {
-        "Shared/Recording/DistanceEstimator.swift#DistanceEstimator": "e13a885051b37b5d"
+        "Shared/Recording/DistanceEstimator.swift#DistanceEstimator": "e2345398b7829dea"
       }
     },
     "Why is my distance different from another watch?": {
       "code": {
-        "WindRun/Features/Run/RunDetailView.swift#RecordingDetails": "3dd8c8065a8f7f67",
+        "WindRun/Features/Run/RunDetailView.swift#RecordingDetails": "87a154679be1df14",
         "Shared/Health/SensorCheck.swift#SensorCheck": "e198905d23ce63a4"
       }
     },
     "How are calories worked out?": {
       "code": {
-        "Shared/Calories/CalorieEstimator.swift#CalorieEstimator": "b07adde2ae8b872d",
+        "Shared/Calories/CalorieEstimator.swift#CalorieEstimator": "a311010d79099a53",
         "Shared/Calories/CalorieEstimator.swift#EnergyCost": "2a55a3a29257e042",
         "Shared/Calories/BodyWeight.swift#BodyWeight": "a8c69a0630a826ff"
       }
@@ -220,7 +220,7 @@
     "What can measure my heart rate?": {
       "code": {
         "Shared/Health/HeartRateSource.swift": "0e160f4952040cf5",
-        "Shared/Health/HeartRateMonitor.swift#HeartRateMonitor": "c547f40ea36929fa"
+        "Shared/Health/HeartRateMonitor.swift#HeartRateMonitor": "a7cc879a6c3dcb6b"
       }
     },
     "No heart rate, GPS or steps on a run?": {
@@ -231,9 +231,9 @@
     },
     "Does it work on Apple Watch?": {
       "code": {
-        "WindRunWatch/Features/WatchRootView.swift#WatchRootView": "b111442231f6687c",
+        "WindRunWatch/Features/WatchRootView.swift#WatchRootView": "f4ac7623d224adfd",
         "Shared/Watch/WatchSavedWorkout.swift#WatchSavedWorkout": "1e16a65a63a430da",
-        "Shared/Persistence/SettingsSync.swift#SettingsSync": "14909ab48c9fdc8a"
+        "Shared/Persistence/SettingsSync.swift#SettingsSync": "c32483ce3ebd109f"
       }
     },
     "Can my runs go to Apple Health?": {
@@ -252,7 +252,7 @@
       "code": {
         "WindRun/Features/Settings/YourDataSettingsView.swift#YourDataSettingsView": "f0819f19c8778ef2",
         "WindRun/Persistence/ICloudCopy.swift": "baf9c935cbe06582",
-        "WindRun/Persistence/CloudSettings.swift": "d5d4a6b28ea3021d"
+        "WindRun/Persistence/CloudSettings.swift": "c4a27bac20f32764"
       }
     },
     "Can I export my runs?": {
@@ -300,7 +300,7 @@
     },
     "What are Trends?": {
       "code": {
-        "WindRun/Features/Progress/ProgressHomeView.swift#ProgressHomeView": "318afd9b4b6ece8f",
+        "WindRun/Features/Progress/ProgressHomeView.swift#ProgressHomeView": "4b2b8c6587456675",
         "WindRun/Features/Run/RunHomeView.swift#TrendsRoute": "8024086d850bacc4"
       }
     },
@@ -339,33 +339,33 @@
       "code": {
         "WindRun/Features/Run/ActiveRunView.swift#ActiveRunView.controls": "c6388158836760aa",
         "WindRun/Features/Run/ActiveRunView.swift#ActiveRunView.toolbar": "cce35d7c06ead29c",
-        "WindRunWatch/Features/WatchActiveRunView.swift#WatchActiveRunView": "9dec8f4c2c7f549d"
+        "WindRunWatch/Features/WatchActiveRunView.swift#WatchActiveRunView": "41cfce893a7ee406"
       }
     },
     "What are Distance Run, Timed Run and Free Run?": {
       "code": {
-        "Shared/Models/Workouts/WorkoutGoalOptions.swift": "2e96c2742da55bd1",
+        "Shared/Models/Workouts/WorkoutGoalOptions.swift": "beb6f023eb24ff45",
         "WindRun/Features/Workouts/WorkoutGoalViews.swift#DistanceGoalView": "83195f21ee46b204",
         "WindRun/Features/Workouts/WorkoutGoalViews.swift#TimeGoalView": "db9826672ef78620",
-        "WindRun/Features/Workouts/WorkoutReadyView.swift#WorkoutReadyView": "30aa6f37594bf25c"
+        "WindRun/Features/Workouts/WorkoutReadyView.swift#WorkoutReadyView": "bd6968ec8881b29a"
       }
     },
     "How do treadmill runs work?": {
       "code": {
-        "WindRun/Features/Run/TreadmillDistanceSheet.swift": "6b6c547a9f3f55cb",
-        "Shared/Models/Workouts/WorkoutSport.swift": "272403e2dd14d8cd"
+        "WindRun/Features/Run/TreadmillDistanceSheet.swift": "711a336414948bec",
+        "Shared/Models/Workouts/WorkoutSport.swift": "1d5a178c08bca784"
       }
     },
     "Can I record a ride or a hike?": {
       "code": {
-        "Shared/Models/Workouts/WorkoutGoalOptions.swift#WorkoutChoice": "7659ba27a12defb9",
-        "Shared/Display/DisplayLibrary.swift#DisplayRunKind": "4723edd9132dd857",
-        "WindRun/Features/Workouts/WorkoutBuilderView.swift#WorkoutBuilderView": "05f523260b1dd426"
+        "Shared/Models/Workouts/WorkoutGoalOptions.swift#WorkoutChoice": "d3cf44d5d2cf1928",
+        "Shared/Display/DisplayLibrary.swift#DisplayRunKind": "3a652435678cae8c",
+        "WindRun/Features/Workouts/WorkoutBuilderView.swift#WorkoutBuilderView": "4e8d7842f7e27788"
       }
     },
     "How do I edit or delete a workout I built?": {
       "code": {
-        "WindRun/Features/Workouts/WorkoutsHomeView.swift#WorkoutsHomeView": "9ef534c1130c1571",
+        "WindRun/Features/Workouts/WorkoutsHomeView.swift#WorkoutsHomeView": "d78068e86c5f4a0c",
         "WindRun/Features/Workouts/SavedWorkoutView.swift#SavedWorkoutView": "95cc749ba1e98e68"
       }
     },
@@ -378,7 +378,7 @@
     "How do I add a target pace?": {
       "code": {
         "WindRun/Features/Workouts/WorkoutPacePage.swift#WorkoutPacePage": "c9843161e7392995",
-        "Shared/Display/DisplayReadings.swift#DisplayMetric": "e6673c648fee70b7"
+        "Shared/Display/DisplayReadings.swift#DisplayMetric": "b06b93bc23d6b7fb"
       }
     },
     "How do I set up waypoint intervals?": {
@@ -397,25 +397,25 @@
     },
     "How do I change what a spot on the run screen shows?": {
       "code": {
-        "WindRun/Features/Display/EditDisplayView.swift#EditDisplayView": "f9d2080d740c1caf",
-        "WindRun/Features/Display/EditDisplayView.swift#DisplayMetricPicker": "960747b67cbd2dfe"
+        "WindRun/Features/Display/EditDisplayView.swift#EditDisplayView": "b80dd2ccf8409250",
+        "WindRun/Features/Display/EditDisplayView.swift#DisplayMetricPicker": "2a1d5a80c903e84f"
       }
     },
     "Can I see how a display looks on my watch or Lock Screen?": {
       "code": {
-        "WindRun/Features/Display/EditDisplayView.swift#EditDisplayView": "f9d2080d740c1caf"
+        "WindRun/Features/Display/EditDisplayView.swift#EditDisplayView": "b80dd2ccf8409250"
       }
     },
     "How do I make a display my default, copy it or delete it?": {
       "code": {
-        "WindRun/Features/Display/DisplaysView.swift#DisplaysView": "fc4ac63be381ffd6",
+        "WindRun/Features/Display/DisplaysView.swift#DisplaysView": "9c039b8ef9bea5f3",
         "WindRun/Features/Display/DisplaysView.swift#DisplayActions": "4827b27861c77f5c"
       }
     },
     "Why does a spot show a dash?": {
       "code": {
-        "WindRun/Features/Display/EditDisplayView.swift#DisplayMetric": "1b33efd9ba4e583c",
-        "Shared/Display/DisplayReadings.swift#DisplayMetric": "e6673c648fee70b7"
+        "WindRun/Features/Display/EditDisplayView.swift#DisplayMetric": "e8fdc3bb1b257ba1",
+        "Shared/Display/DisplayReadings.swift#DisplayMetric": "b06b93bc23d6b7fb"
       }
     },
     "Where are my plan's settings?": {
@@ -524,13 +524,13 @@
     },
     "What's in Recording details?": {
       "code": {
-        "WindRun/Features/Run/RunDetailView.swift#RecordingDetails": "3dd8c8065a8f7f67"
+        "WindRun/Features/Run/RunDetailView.swift#RecordingDetails": "87a154679be1df14"
       }
     },
     "What's the Sensors section on a run?": {
       "code": {
         "WindRun/Features/Run/RunDetailView.swift#RunSensorsSection": "e2cf47bfa4c18ed9",
-        "Shared/Models/Runs/RunSensorReport.swift": "c591262c81b6a0df"
+        "Shared/Models/Runs/RunSensorReport.swift": "e64ac9ad881615ed"
       }
     },
     "Where's the weather for a run?": {
@@ -579,7 +579,7 @@
     },
     "Can I hear call-outs or feel haptics before a run?": {
       "code": {
-        "Shared/Callouts/PaceCalloutSection.swift#PaceCalloutSettingsView": "8106ef7ba846d4de",
+        "Shared/Callouts/PaceCalloutSection.swift#PaceCalloutSettingsView": "1a2ede3ee65edd56",
         "Shared/Recording/HapticsSection.swift#HapticsSection": "6f5807cc187b4e41",
         "Shared/Recording/StepHaptics.swift#HapticPattern": "20881a4f5d238c8a"
       }
@@ -627,7 +627,7 @@
     },
     "What's on the watch app?": {
       "code": {
-        "WindRunWatch/Features/WatchRootView.swift#WatchRootView": "b111442231f6687c"
+        "WindRunWatch/Features/WatchRootView.swift#WatchRootView": "f4ac7623d224adfd"
       }
     },
     "How do I pick a distance or time on my watch?": {
@@ -637,24 +637,24 @@
     },
     "How do I pause or finish on my watch?": {
       "code": {
-        "WindRunWatch/Features/WatchActiveRunView.swift#WatchActiveRunView": "9dec8f4c2c7f549d"
+        "WindRunWatch/Features/WatchActiveRunView.swift#WatchActiveRunView": "41cfce893a7ee406"
       }
     },
     "What does Waiting to sync mean on my watch?": {
       "code": {
-        "WindRunWatch/Features/WatchRunSummaryView.swift#WatchRunSummaryView": "c35ee66adacb7cbb",
+        "WindRunWatch/Features/WatchRunSummaryView.swift#WatchRunSummaryView": "65acdc6a4314f7ea",
         "Shared/Watch/WatchRunHistory.swift": "09f2ee31ab7ddbf4"
       }
     },
     "Can I change settings on my watch?": {
       "code": {
         "WindRunWatch/Features/WatchSettingsView.swift#WatchSettingsView": "9efcf64125cb214f",
-        "Shared/Persistence/SettingsSync.swift#SettingsSync": "14909ab48c9fdc8a"
+        "Shared/Persistence/SettingsSync.swift#SettingsSync": "c32483ce3ebd109f"
       }
     },
     "Can I control a run from my other device?": {
       "code": {
-        "Shared/Watch/LiveRunView.swift#LiveRunView": "31cfce2721ca1a36",
+        "Shared/Watch/LiveRunView.swift#LiveRunView": "fa9302f9f9195f0a",
         "Shared/Watch/LiveRun.swift#LiveRunCommand": "39c4d6b773f387e1"
       }
     },
@@ -673,6 +673,13 @@
       "code": {
         "WindRun/Features/Progress/RunningRecordsView.swift": "d2a6ed42072de557",
         "WindRun/Features/Progress/WorkoutSearchIndex.swift#WorkoutSearchRouteFacts": "3e4ae2c365e91063"
+      }
+    },
+    "Can I record a stationary bike or an indoor ride?": {
+      "code": {
+        "Shared/Models/Workouts/WorkoutSport.swift": "1d5a178c08bca784",
+        "Shared/Models/Runs/TreadmillDistanceCheck.swift": "274bedac3096efe5",
+        "WindRun/Features/Run/TreadmillDistanceSheet.swift": "711a336414948bec"
       }
     },
     "Can I use a bike speed or cadence sensor?": {

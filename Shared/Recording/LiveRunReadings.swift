@@ -246,7 +246,7 @@ struct LiveCalories {
     }
 
     mutating func add(meters: Double, seconds: TimeInterval, grade: Double?, sport: WorkoutSport = .running) {
-        if sport == .cycling {
+        if sport.isRide {
             perKilogram += CalorieEstimator.cyclingKilocaloriesPerKg(meters: meters, seconds: seconds)
             return
         }

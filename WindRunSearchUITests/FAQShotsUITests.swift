@@ -475,5 +475,10 @@ final class FAQShotsUITests: XCTestCase {
             settle()
             return [treadmill.frame]
         },
+        Shot(name: "workouts-indoor-cycling", arguments: ["-workoutsDemo", "list"]) { app in
+            let indoor = try element(app.buttons, beginning: "Indoor Cycling")
+            settle()
+            return [indoor.frame]
+        },
     ]
 }

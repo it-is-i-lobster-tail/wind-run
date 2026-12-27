@@ -52,7 +52,7 @@ struct WatchRunSummaryView: View {
                     LabeledContent("Distance", value: RunFormat.distance(run.distanceMeters, unit: displayUnit))
                     LabeledContent("Active time", value: RunFormat.duration(run.activeDuration()))
                     if let pace = run.pace(), pace > 0 {
-                        LabeledContent(run.sport == .cycling ? "Avg. speed" : "Avg. pace", value: run.sport == .cycling ? RunFormat.speed(pace, unit: displayUnit) : RunFormat.pace(pace, unit: displayUnit))
+                        LabeledContent(run.sport.isRide ? "Avg. speed" : "Avg. pace", value: run.sport.isRide ? RunFormat.speed(pace, unit: displayUnit) : RunFormat.pace(pace, unit: displayUnit))
                     }
                     if let heartRate = run.heartRateStats?.mean {
                         LabeledContent("Avg. HR", value: RunFormat.heartRate(heartRate))

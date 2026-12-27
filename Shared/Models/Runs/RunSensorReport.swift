@@ -40,6 +40,8 @@ nonisolated struct RunSensorReport: Codable, Hashable, Sendable {
     var battery: RunBatteryReport? = nil
     /// How the rider's Bluetooth bike sensor did. Nil on a ride without one, and for every other run.
     var bikeSensor: BikeSensorReport? = nil
+    /// When an indoor ride last saved, so one the app is closed in still has an end. Nil for every other run.
+    var recordedUntil: Date? = nil
 }
 
 /// What a bike sensor gave a ride. Never its name.
@@ -67,6 +69,8 @@ nonisolated struct RunSensorFacts: Equatable, Sendable {
     var steps: Double?
     var hasBarometer = false
     var countsSteps = true
+    /// False for a treadmill run or an indoor ride, which have no GPS or climb to report on.
+    var usesGPS = true
     var recordedOnWatch = false
     /// Seconds from the start to the finish, pauses included, or nil for a run not finished.
     var runSeconds: TimeInterval?
@@ -77,10 +81,13 @@ nonisolated struct RunSensorFacts: Equatable, Sendable {
 nonisolated enum RunSensorRules {
     /// One row per sensor. `now` hides fixes that are already done, such as heart rate turned on since.
     static func rows(_ facts: RunSensorFacts, now: SensorSetup) -> [SensorRow] {
-        var rows = [heartRate(facts, now: now), gps(facts), appleDistance(facts, now: now)]
+        var rows = [heartRate(facts, now: now)]
+        if facts.usesGPS { rows.append(gps(facts)) }
+        // Indoors on a bike, Apple has a distance only when a sensor is paired with the watch.
+        if facts.usesGPS || facts.countsSteps || (facts.appleDistance ?? 0) > 0 { rows.append(appleDistance(facts, now: now)) }
         if facts.countsSteps { rows.append(steps(facts, now: now)) }
         if let bikeSensor = bikeSensor(facts) { rows.append(bikeSensor) }
-        rows.append(climb(facts, now: now))
+        if facts.usesGPS { rows.append(climb(facts, now: now)) }
         if let battery = battery(facts) { rows.append(battery) }
         return rows
     }
@@ -130,9 +137,15 @@ nonisolated enum RunSensorRules {
     static func bikeSensor(_ facts: RunSensorFacts) -> SensorRow? {
         guard let sensor = facts.report?.bikeSensor else { return nil }
         guard sensor.wasHeard else {
-            return SensorRow(id: .bikeSensor, state: .problem, title: "Bike sensor didn't connect", detail: "GPS measured this ride. Spin the wheel before you start to wake the sensor.")
+            return SensorRow(id: .bikeSensor, state: .problem, title: "Bike sensor didn't connect", detail: "\(facts.usesGPS ? "GPS measured this ride." : "It measured no distance.") Spin the wheel before you start to wake the sensor.")
         }
         let cadence = sensor.averageCadence.map { " Average cadence \(Int($0.rounded())) rpm." } ?? ""
+        if !facts.usesGPS, sensor.wheelMeters > 0 {
+            return SensorRow(id: .bikeSensor, state: .ok, title: "Bike sensor", detail: "Sent speed and distance.\(cadence)")
+        }
+        if !facts.usesGPS, sensor.isCadenceOnly {
+            return SensorRow(id: .bikeSensor, state: .ok, title: "Bike sensor", detail: "Sent cadence, not speed, so it measured no distance.\(cadence)")
+        }
         if sensor.wheelMeters > 0 {
             let share = facts.runMeters > 0 ? min(1, sensor.wheelMeters / facts.runMeters) : 1
             // Never "100%" with some left for GPS.

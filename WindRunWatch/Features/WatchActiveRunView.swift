@@ -105,7 +105,7 @@ struct WatchActiveRunView: View {
                     Button("Finish", systemImage: "flag.checkered") {
                         recorder.finish()
                         WKInterfaceDevice.current().play(.success)
-                        if run.sport == .treadmill, TreadmillDistanceCheck.asks(), let asksTreadmillDistance {
+                        if TreadmillDistanceCheck.asks(after: run), let asksTreadmillDistance {
                             // Sent once the runner has answered, with the distance they gave. Kept back
                             // until then, so nothing sends it sooner with the distance from steps.
                             SettingsSync.shared.holdRun(run.runID)

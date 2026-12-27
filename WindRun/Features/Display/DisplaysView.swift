@@ -23,6 +23,7 @@ struct DisplaysView: View {
             Section("Built-in") {
                 DisplayRow(screen: .cycling, unit: unit, sport: .cycling,
                            detail: "Ride default · Speed, distance, time, average speed, heart rate and elevation")
+                DisplayRow(screen: .indoorCycling, unit: unit, sport: .indoorCycling, detail: "Indoor ride default")
                 DisplayRow(screen: .hike, unit: unit, sport: .hiking, detail: "Hike default")
                 DisplayRow(screen: .treadmill, unit: unit, sport: .treadmill, detail: "Treadmill default")
             }
@@ -390,6 +391,7 @@ struct DisplayChoiceRow: View {
     private var sport: WorkoutSport {
         switch kind {
         case .cycling: .cycling
+        case .indoorCycling: .indoorCycling
         case .hike: .hiking
         case .treadmill: .treadmill
         default: .running

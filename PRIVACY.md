@@ -42,7 +42,7 @@ iCloud Sync is off until you turn it on. With it on, Wind Run keeps a copy of yo
 
 ## Apple Watch
 
-Wind Run uses Apple's Watch Connectivity to exchange data between your iPhone and paired watch, even with iCloud Sync off. The devices share units, displays, voice call-outs, vibration settings, weight for calories and how many recent treadmill distances matched the treadmill's display. Your iPhone supplies the age check result for both devices. It ignores any copy the watch sends back with its settings. Your iPhone also sends today's coach workouts, saved workouts with their steps and map points, and waiting PowerJack runs to your watch.
+Wind Run uses Apple's Watch Connectivity to exchange data between your iPhone and paired watch, even with iCloud Sync off. The devices share units, displays, voice call-outs, vibration settings, weight for calories and how many recent treadmill and indoor ride distances matched the machine's display. Your iPhone supplies the age check result for both devices. It ignores any copy the watch sends back with its settings. Your iPhone also sends today's coach workouts, saved workouts with their steps and map points, and waiting PowerJack runs to your watch.
 
 The device where you start a run records it. It can send the other device live updates with the activity, run ID, status, elapsed time, distance, pace, heart rate and pedal cadence when available and the time the update was sent. These updates leave out the route. Live updates and the other device's Pause and Resume buttons need a connection between the devices. If they lose contact, the device you started on keeps recording. A Finish command can wait until the devices reconnect.
 

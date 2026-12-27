@@ -23,11 +23,11 @@ private enum WaypointCheck {
     static func route(to pin: CLLocation, from origin: CLLocation?, previous: Bool, sport: WorkoutSport) async -> String? {
         guard let origin else { return "Your current location is unavailable for a route check." }
         let from = previous ? "the previous waypoint" : "your current location"
-        let mode = sport == .cycling ? "cycling" : "walking"
+        let mode = sport.isRide ? "cycling" : "walking"
         let request = MKDirections.Request()
         request.source = MKMapItem(location: origin, address: nil)
         request.destination = MKMapItem(location: pin, address: nil)
-        request.transportType = sport == .cycling ? .cycling : .walking
+        request.transportType = sport.isRide ? .cycling : .walking
         do {
             guard let line = try await MKDirections(request: request).calculate().routes.first?.polyline,
                   line.pointCount > 0 else { return "Maps couldn’t find a \(mode) route from \(from)." }

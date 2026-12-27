@@ -76,7 +76,7 @@ struct LiveRunView: View {
                 Grid(horizontalSpacing: 16, verticalSpacing: 8) {
                     GridRow {
                         reading("Distance", RunFormat.distance(status.meters(at: date, receivedAt: receivedAt), unit: unit))
-                        if status.sport == .cycling {
+                        if status.sport.isRide {
                             reading("Speed", speedText)
                         } else {
                             reading("Pace", RunFormat.pace(status.currentPace ?? status.averagePace, unit: unit))

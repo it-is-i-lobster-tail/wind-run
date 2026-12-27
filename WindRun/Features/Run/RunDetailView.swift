@@ -473,9 +473,9 @@ private struct RunDetailPage: View {
             [
                 Stat(title: "Distance", value: RunFormat.distance(run.distanceMeters, unit: unit)),
                 Stat(
-                    title: run.sport == .cycling ? "Avg speed" : "Avg pace",
-                    value: run.sport == .cycling ? RunFormat.speed(run.pace(), unit: unit) : RunFormat.pace(run.pace(), unit: unit),
-                    spoken: (run.sport == .cycling ? SpokenFormat.speed(run.pace(), unit: unit) : SpokenFormat.pace(run.pace(), unit: unit)) ?? "none"
+                    title: run.sport.isRide ? "Avg speed" : "Avg pace",
+                    value: run.sport.isRide ? RunFormat.speed(run.pace(), unit: unit) : RunFormat.pace(run.pace(), unit: unit),
+                    spoken: (run.sport.isRide ? SpokenFormat.speed(run.pace(), unit: unit) : SpokenFormat.pace(run.pace(), unit: unit)) ?? "none"
                 ),
             ],
             [
@@ -593,7 +593,7 @@ private struct RunDetailPage: View {
         return Stat(
             title: "Calories",
             value: RunFormat.calories(calories),
-            detail: run.sport == .cycling ? "Estimated from riding speed" : estimate.flatMap { RunFormat.hillCalories(calories * $0.hillShare) }
+            detail: run.sport.isRide ? (run.sport.usesGPS ? "Estimated from riding speed" : "Estimated from riding time") : estimate.flatMap { RunFormat.hillCalories(calories * $0.hillShare) }
         )
     }
 
@@ -933,7 +933,7 @@ private struct RecordingDetails: View {
                         }
                     }
                     if let apple {
-                        Text("\(devices?.recorder.kind.name ?? "Apple's workout") measured \(RunFormat.distance(apple, unit: unit)). \(run.usesWheelDistance ? "The distance above comes from your bike sensor, with GPS wherever it was silent." : "The distance above is Wind Run's own GPS measure.")")
+                        Text("\(devices?.recorder.kind.name ?? "Apple's workout") measured \(RunFormat.distance(apple, unit: unit)).\(run.sport == .indoorCycling ? "" : run.usesWheelDistance ? " The distance above comes from your bike sensor, with GPS wherever it was silent." : " The distance above is Wind Run's own GPS measure.")")
                     }
                 }
                 .font(.footnote)

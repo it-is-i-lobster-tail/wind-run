@@ -39,7 +39,7 @@ struct ProgressHomeView: View {
                         }
                     }
                 }
-                ForEach([ProgressGroup.free, .treadmill, .cycling, .hiking], id: \.self) { group in
+                ForEach([ProgressGroup.free, .treadmill, .cycling, .indoorCycling, .hiking], id: \.self) { group in
                     if let sessions = groups[group], sessions.count == 1 {
                         Section(group.title(unit)) {
                             NavigationLink {

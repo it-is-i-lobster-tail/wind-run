@@ -108,7 +108,7 @@ extension FAQ {
                 question: "How do I start a run?",
                 answer: [
                     "On the Run tab, tap Start Run. You don't need a goal. If the coach has a run for you today, tap the row below Start Run to open it.",
-                    "For a timed run, a distance goal, a treadmill run, a ride, a hike or a saved workout, open the Workout tab.",
+                    "For a timed run, a distance goal, a treadmill run, a ride, an indoor ride, a hike or a saved workout, open the Workout tab.",
                     "When you're done, tap Pause, then Finish to save or Discard to delete. Confirm your choice. If the run is very short, Finish gives you another chance to discard it.",
                 ]
             ),
@@ -163,7 +163,7 @@ extension FAQ {
                     "It stops the clock when you stand still and starts it when you move again. Turn it on in Wind Run's Settings › Health & Motion.",
                     "Walking counts as moving. During a planned walk or recovery step, the clock keeps running even if you stop. If you tap Pause yourself, tap Resume to restart.",
                     "With Motion & Fitness access, Wind Run checks for movement even if Steps and cadence is off. If GPS speed is available, it must also show you've stopped. Footsteps restart the clock.",
-                    "Rides use speed alone, from your bike sensor if it's connected or from GPS. Outdoor runs and hikes use GPS alone when motion readings are missing. On a treadmill, auto-pause needs motion readings.",
+                    "Rides use speed alone, from your bike sensor if it's connected or from GPS. Outdoor runs and hikes use GPS alone when motion readings are missing. On a treadmill, auto-pause needs motion readings. On an indoor ride, it needs a bike speed sensor.",
                     shot("settings-auto-pause", "Auto-pause, in Health & Motion."),
                 ]
             ),
@@ -359,7 +359,7 @@ extension FAQ {
                     "Outdoors, Wind Run measures the length of your GPS route. GPS can place you a few meters to either side of the path. Those small zigzags can make a run look longer.",
                     "Wind Run smooths out the zigzags, skips jumps too far to be real and ignores drift while you stand still.",
                     "On a treadmill, Wind Run uses your steps. Allow Motion & Fitness so it can count them.",
-                    "On a ride with a bike speed sensor, Wind Run counts wheel turns instead. GPS fills in if the sensor drops out.",
+                    "On a ride with a bike speed sensor, Wind Run counts wheel turns instead. Outdoors, GPS fills in if the sensor drops out. For an indoor ride without one, type the distance the bike shows.",
                 ]
             ),
             Entry(
@@ -372,7 +372,7 @@ extension FAQ {
             Entry(
                 question: "How are calories worked out?",
                 answer: [
-                    "Wind Run estimates calories from your weight, pace and the hills you cover. It checks each 100 m stretch for slope and counts slow stretches as walking. Rides use speed and time spent moving.",
+                    "Wind Run estimates calories from your weight, pace and the hills you cover. It checks each 100 m stretch for slope and counts slow stretches as walking. Outdoor rides use speed and time spent moving. Indoor rides use time alone.",
                     "If you allow Motion & Fitness, your phone's air pressure sensor measures changes in height. Wind Run uses them to show your total climb and draw a chart of the hills.",
                     "Use your weight from Apple Health or enter it in Wind Run's Settings › Personalization.",
                 ],

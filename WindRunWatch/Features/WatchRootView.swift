@@ -124,6 +124,11 @@ struct WatchRootView: View {
                         WatchWorkoutLabel(title: WorkoutChoice.cycling.name, symbol: WorkoutChoice.cycling.systemImage, actionSymbol: "play.fill")
                     }
 
+                    Button { startRun(sport: .indoorCycling) } label: {
+                        WatchWorkoutLabel(title: WorkoutChoice.indoorCycling.name, symbol: WorkoutChoice.indoorCycling.systemImage, actionSymbol: "play.fill")
+                    }
+                    .accessibilityHint("Starts an indoor ride immediately. Set the bike's distance when you finish.")
+
                     Button {
                         if let savedHike { startRun(savedHike) }
                         else { startRun(sport: .hiking) }

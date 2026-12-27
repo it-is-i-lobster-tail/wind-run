@@ -22,7 +22,7 @@ struct ActiveRunView: View {
     @State private var isConfirming = false
     /// Set on Finish: the run's summary takes over this screen until Done.
     @State private var isShowingSummary = false
-    /// Read once as the run finishes: a treadmill run asks for the treadmill's distance until three runs in a
+    /// Read once as the run finishes: a treadmill run or an indoor ride asks for the machine's distance until three runs in a
     /// row are close (`TreadmillDistanceCheck`).
     @State private var asksTreadmillDistance = false
     /// The heart rate notice tapped, which opens Check Sensors over the run without stopping it.
@@ -243,7 +243,8 @@ struct ActiveRunView: View {
             heartRateSilent: recorder.heartRateSilent(at: date),
             goalReached: recorder.goalReached,
             wheelIsMeasuring: recorder.wheelIsMeasuring(at: date),
-            bikeSensorIsCadenceOnly: recorder.bikeSensorIsCadenceOnly
+            // Indoors that's all most bikes can give, and there's no GPS to fall back on.
+            bikeSensorIsCadenceOnly: run.sport.usesGPS && recorder.bikeSensorIsCadenceOnly
         )
     }
 
@@ -406,7 +407,7 @@ struct ActiveRunView: View {
     }
 
     private func showSummary() {
-        asksTreadmillDistance = recorder.run?.sport == .treadmill && TreadmillDistanceCheck.asks()
+        asksTreadmillDistance = recorder.run.map { TreadmillDistanceCheck.asks(after: $0) } ?? false
         withAnimation(.snappy) { isShowingSummary = true }
     }
 
@@ -414,6 +415,8 @@ struct ActiveRunView: View {
     /// would otherwise land in history, Health and the coach's week.
     static func looksStartedByMistake(_ run: Run, at date: Date = .now) -> Bool {
         let active = run.activeDuration(at: date)
+        // An indoor ride with no sensor has no distance to go by.
+        guard run.sport != .indoorCycling else { return active < 30 }
         return active < 30 || (run.distanceMeters < 50 && active < 5 * 60)
     }
 

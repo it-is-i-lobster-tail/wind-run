@@ -467,5 +467,12 @@
   "screen": "Workout tab",
   "circle": "Treadmill row",
   "caption": "Treadmill, on the Workout tab."
+ },
+ {
+  "name": "workouts-indoor-cycling",
+  "device": "iphone",
+  "screen": "Workout tab",
+  "circle": "Indoor Cycling row",
+  "caption": "Indoor Cycling, on the Workout tab."
  }
 ]

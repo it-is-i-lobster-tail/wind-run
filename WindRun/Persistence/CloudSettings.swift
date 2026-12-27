@@ -67,6 +67,7 @@ final class CloudSettings {
         DisplayLibrary.screensKey,
         DisplayLibrary.defaultKey,
         TreadmillDistanceCheck.storageKey,
+        TreadmillDistanceCheck.indoorRideKey,
         BikeWheel.storageKey,
     ] + DisplayRunKind.storageKeys + PaceCalloutSettings.syncedKeys + ExportPrivacy.syncedKeys + RunWeatherFetcher.syncedKeys
     /// Settings sit under their own prefix in iCloud, so nothing else there is taken for one.
