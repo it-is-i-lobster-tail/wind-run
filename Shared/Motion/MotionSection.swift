@@ -64,7 +64,7 @@ struct MotionSection: View {
 
     private var footer: LocalizedStringKey {
         if !MotionMonitor.isAvailable {
-            return "This device can't count steps. Auto-pause uses GPS alone."
+            return "This device can't count steps. Auto-pause goes by your speed alone."
         }
         if isDenied {
             #if os(watchOS)
