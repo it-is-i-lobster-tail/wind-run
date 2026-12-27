@@ -332,7 +332,7 @@
     "What do the notices on the run screen mean?": {
       "code": {
         "WindRun/Features/Run/ActiveRunView.swift#RunNotice": "d5bca828d4494c4e",
-        "WindRun/Features/Run/ActiveRunView.swift#NoticeRow": "b4845f1c38aaf444"
+        "WindRun/Features/Run/ActiveRunView.swift#NoticeRow": "364f1e0ae0e60096"
       }
     },
     "Can I throw a run away instead of saving it?": {

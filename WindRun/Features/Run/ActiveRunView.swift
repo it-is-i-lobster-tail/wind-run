@@ -564,7 +564,7 @@ private struct NoticeRow: View {
 
     private var tint: Color {
         switch notice {
-        case .locationOff, .preciseLocationOff, .noStepCounter, .weakGPS, .heartRateStopped, .heartRateHealthOff, .heartRateCouldNotStart, .noHeartRate: .orange
+        case .locationOff, .preciseLocationOff, .noStepCounter, .bikeSensorCadenceOnly, .weakGPS, .heartRateStopped, .heartRateHealthOff, .heartRateCouldNotStart, .noHeartRate: .orange
         case .findingGPS: .secondary
         case .goalReached: .accentColor
         }
