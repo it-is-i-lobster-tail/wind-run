@@ -428,6 +428,11 @@ final class FAQShotsUITests: XCTestCase {
             [row(try element(app.textFields, beginning: "Weight"))]
         },
         settingSwitch("settings-auto-pause", page: "health", "Auto-pause"),
+        Shot(name: "settings-bike-sensor", arguments: ["-settingsDemo", "bike-sensor", "-bikeSensorDemo", "none"]) { app in
+            let add = try button(app, "Add Sensor")
+            settle()
+            return [add.frame]
+        },
         settingButton("settings-check-sensors", page: "health", "Check Sensors"),
         settingSwitch("settings-health", page: "health", "Save workouts to Health"),
         settingSwitch("settings-heart-rate", page: "health", "Heart rate"),
@@ -461,6 +466,8 @@ final class FAQShotsUITests: XCTestCase {
         Shot(name: "workouts-swipe", arguments: ["-workoutsDemo", "list"]) { app in
             let saved = try element(app.buttons, beginning: "Hill repeats")
             settle()
+            // Clear of the tab bar, which would take the swipe.
+            try scroll(to: saved, in: app, what: "Hill repeats", limit: 700)
             saved.swipeLeft()
             settle()
             return [union([try button(app, "Edit", timeout: 5), try button(app, "Delete", timeout: 5)])]
@@ -469,6 +476,11 @@ final class FAQShotsUITests: XCTestCase {
             let treadmill = try element(app.buttons, beginning: "Treadmill")
             settle()
             return [treadmill.frame]
+        },
+        Shot(name: "workouts-indoor-cycling", arguments: ["-workoutsDemo", "list"]) { app in
+            let indoor = try element(app.buttons, beginning: "Indoor Cycling")
+            settle()
+            return [indoor.frame]
         },
     ]
 }

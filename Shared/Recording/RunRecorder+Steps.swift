@@ -24,7 +24,7 @@ extension RunRecorder {
             }
         }
         guard let first = pins.first else { return nil }
-        return .init(name: first.name, activity: sport == .cycling ? .ride : .run, points: pins,
+        return .init(name: first.name, activity: sport.isRide ? .ride : .run, points: pins,
                      returnsToStart: returns, returnEffort: returnEffort)
     }
 

@@ -376,7 +376,7 @@ struct WorkoutDraft: Equatable {
         plan.workoutTypeValue = sport.rawValue
         var route = waypointRoute
         route?.name = name
-        route?.activity = sport == .cycling ? .ride : .run
+        route?.activity = sport.isRide ? .ride : .run
         plan.skippedPhasesData = skipped == SkippedPhases() ? nil : try? JSONEncoder().encode(skipped)
         plan.waypointRoute = route
         let selected = WorkoutIcon.supported(manualIcon)
@@ -384,7 +384,7 @@ struct WorkoutDraft: Equatable {
         plan.iconIsManualValue = selected != nil
         plan.name = name
         plan.isCustomValue = true
-        plan.targetPace = sport != .cycling ? targetPace : nil
+        plan.targetPace = !sport.isRide ? targetPace : nil
         plan.distanceUnit = unit
         plan.displayScreenID = displayScreenID
         for block in storedBlocks {

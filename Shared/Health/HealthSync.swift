@@ -435,11 +435,11 @@ extension WorkoutSport {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = switch self {
         case .running: .running
-        case .cycling: .cycling
+        case .cycling, .indoorCycling: .cycling
         case .hiking: .hiking
         case .treadmill: .running
         }
-        // A treadmill run is an indoor run to Health: it measures distance from the runner's motion, not GPS.
+        // Without GPS it's an indoor workout to Health, which measures distance from motion or sensors instead.
         configuration.locationType = usesGPS ? .outdoor : .indoor
         return configuration
     }
@@ -447,7 +447,7 @@ extension WorkoutSport {
     /// The sport a workout session's configuration stands for.
     init(_ configuration: HKWorkoutConfiguration) {
         self = switch configuration.activityType {
-        case .cycling: .cycling
+        case .cycling: configuration.locationType == .indoor ? .indoorCycling : .cycling
         case .hiking: .hiking
         case .running where configuration.locationType == .indoor: .treadmill
         default: .running
@@ -455,6 +455,6 @@ extension WorkoutSport {
     }
 
     var healthDistanceType: HKQuantityType {
-        HKQuantityType(self == .cycling ? .distanceCycling : .distanceWalkingRunning)
+        HKQuantityType(isRide ? .distanceCycling : .distanceWalkingRunning)
     }
 }

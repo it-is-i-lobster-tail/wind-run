@@ -27,7 +27,7 @@ struct RunRow: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(RunFormat.duration(active))
                     .font(.body.monospacedDigit())
-                Text(run.sport == .cycling ? RunFormat.speed(pace, unit: unit) : RunFormat.pace(pace, unit: unit))
+                Text(run.sport.isRide ? RunFormat.speed(pace, unit: unit) : RunFormat.pace(pace, unit: unit))
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
@@ -72,7 +72,7 @@ struct RunRow: View {
         var text = "\(when(date)). \(distance) in \(SpokenFormat.duration(seconds))"
         if let name { text = "\(name). " + text }
         if sport != .running { text = "\(sport.name). " + text }
-        if let pace = sport == .cycling ? SpokenFormat.speed(pace, unit: unit) : SpokenFormat.pace(pace, unit: unit) {
+        if let pace = sport.isRide ? SpokenFormat.speed(pace, unit: unit) : SpokenFormat.pace(pace, unit: unit) {
             text += ", \(pace)"
         }
         return text + "."

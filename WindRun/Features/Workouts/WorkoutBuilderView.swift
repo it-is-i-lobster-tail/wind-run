@@ -183,7 +183,7 @@ struct WorkoutBuilderView: View {
 
                 Section {
                     mainRow
-                    if draft.sport != .cycling { paceRow }
+                    if !draft.sport.isRide { paceRow }
                 } header: {
                     Text("Main workout")
                 }

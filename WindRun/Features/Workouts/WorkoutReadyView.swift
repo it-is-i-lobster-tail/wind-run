@@ -77,6 +77,7 @@ struct WorkoutReadyView: View {
         case .running: "Just run. Finish when you're done."
         // Said before the start, since the runner can't change the belt's numbers to match later.
         case .treadmill: "No GPS. Distance comes from your steps, so keep your phone on you or wear your watch."
+        case .indoorCycling: "No GPS. Speed and distance come from your bike sensor. Without one, type the bike's distance when you finish."
         default: "\(sport.noun.capitalized) until you’re ready to finish."
         }
     }

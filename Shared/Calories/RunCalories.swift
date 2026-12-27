@@ -29,6 +29,11 @@ extension Run {
     /// The stretches between fixes taken while running, each with its smoothed climb. Ground covered while
     /// paused is left out. Without a usable height, every stretch counts as flat.
     var energyLegs: [EnergyLeg] {
+        if sport == .indoorCycling {
+            // Counted by time, so a ride with no distance has calories too.
+            let seconds = activeDuration()
+            return seconds > 0 ? [EnergyLeg(meters: distanceMeters, seconds: seconds, climb: 0)] : []
+        }
         guard sport.usesGPS else { return Self.treadmillEnergyLegs(steps: stepCounts, meters: distanceMeters, seconds: activeDuration()) }
         let fixes = activeRoute
         // The same fixes serve the heights, so the route is only walked once.

@@ -77,7 +77,12 @@ enum CalorieEstimator {
 
     /// Nil when the run covered no ground.
     static func estimate(_ legs: [EnergyLeg], sport: WorkoutSport = .running) -> CalorieEstimate? {
-        if sport == .cycling {
+        if sport == .indoorCycling {
+            let active = indoorCyclingKilocaloriesPerKg(seconds: legs.reduce(0) { $0 + $1.seconds })
+            guard active > 0 else { return nil }
+            return CalorieEstimate(perKilogram: active, flatPerKilogram: active, walkedMeters: 0)
+        }
+        if sport.isRide {
             let active = legs.reduce(0.0) { $0 + cyclingKilocaloriesPerKg(meters: $1.meters, seconds: $1.seconds) }
             guard active > 0 else { return nil }
             return CalorieEstimate(perKilogram: active, flatPerKilogram: active, walkedMeters: 0)
@@ -119,6 +124,14 @@ enum CalorieEstimator {
         default: 16.8
         }
         return (met - 1) * seconds / 3_600
+    }
+
+    /// A stationary bike's speed says little about the work, since its resistance isn't known, so an indoor
+    /// ride goes by time: 6.8 METs, "bicycling, stationary, general" (01200) in the same 2024 list, less one
+    /// at rest.
+    static func indoorCyclingKilocaloriesPerKg(seconds: TimeInterval) -> Double {
+        guard seconds.isFinite, seconds > 0 else { return 0 }
+        return (6.8 - 1) * seconds / 3_600
     }
 
     /// `grade` capped at `maximumGrade` up or down.

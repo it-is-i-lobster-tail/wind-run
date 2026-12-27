@@ -41,10 +41,11 @@ final class InMemoryKeyValueStore: CloudKeyValueStore {
 /// Turning iCloud Sync off deletes the settings there along with the runs. The watch gets its
 /// units and call-outs from the iPhone (`SettingsSync`), so it doesn't use iCloud itself.
 final class CloudSettings {
-    /// Every setting kept in iCloud. Three things stay on each device on purpose: which first-open
+    /// Every setting kept in iCloud. Four things stay on each device on purpose: which first-open
     /// questions were answered, since permissions like Health's are per device, the iCloud Sync
     /// switch itself, which a new iPhone needs turned on to get anything back, and the Trace logging
-    /// switch, which must only come on where the runner accepted its warning (`Trace.storageKey`).
+    /// switch, which must only come on where the runner accepted its warning (`Trace.storageKey`), and the bike
+    /// sensor, which each iPhone knows by its own identifier (`BikeSensor.idKey`).
     static let keys = [
         DistanceUnit.storageKey,
         Appearance.storageKey,
@@ -66,6 +67,8 @@ final class CloudSettings {
         DisplayLibrary.screensKey,
         DisplayLibrary.defaultKey,
         TreadmillDistanceCheck.storageKey,
+        TreadmillDistanceCheck.indoorRideKey,
+        BikeWheel.storageKey,
     ] + DisplayRunKind.storageKeys + PaceCalloutSettings.syncedKeys + ExportPrivacy.syncedKeys + RunWeatherFetcher.syncedKeys
     /// Settings sit under their own prefix in iCloud, so nothing else there is taken for one.
     static let cloudPrefix = "settings."

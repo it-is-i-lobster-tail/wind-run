@@ -114,6 +114,7 @@ struct FAQCoverageTests {
     /// Everyday words people would type find the screen-by-screen answers.
     @Test(arguments: [
         ("treadmill", "How do treadmill runs work?"),
+        ("stationary bike", "Can I record a stationary bike or an indoor ride?"),
         ("mute", "What's in the run screen's ••• menu?"),
         ("dark mode", "How do I change to dark mode?"),
         ("color blind", "What does Color Blind do?"),

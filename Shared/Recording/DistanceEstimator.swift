@@ -31,6 +31,10 @@ nonisolated struct DistanceEstimator {
     static let stepsMethod = "pedometer-steps-v1"
     /// A treadmill run whose distance the runner typed in from the treadmill.
     static let treadmillEnteredMethod = "treadmill-entered"
+    /// An indoor ride whose distance the rider typed in from the bike.
+    static let indoorRideEnteredMethod = "indoor-ride-entered"
+    /// A ride measured by a bike sensor's wheel, with this estimator wherever the sensor was silent.
+    static let wheelMethod = "wheel-sensor-v1"
     /// The earlier way: each fix's reported speed times the seconds since the last. It read short, so runs
     /// measured this way are measured again (`DistanceRemeasure`).
     static let speedMethod = "speed-v1"
@@ -165,7 +169,7 @@ nonisolated struct DistanceEstimator {
     /// Starts after `previous`, such as the last fix of a run being picked up again.
     init(previous: Fix? = nil, sport: WorkoutSport = .running) {
         // Allow fast descents while still rejecting implausible GPS jumps.
-        self.speedLimit = sport == .cycling ? 35 : Self.maximumSpeed
+        self.speedLimit = sport.isRide ? 35 : Self.maximumSpeed
         if let previous {
             start(at: previous)
         }

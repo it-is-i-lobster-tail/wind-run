@@ -89,11 +89,21 @@ extension Run {
     var activeRoute: [ActiveFix] {
         // Every fix and pause is read out of the store once: a long run has thousands of fixes, and each
         // stored read costs far more than the sums here.
-        Self.activeRoute(routeReadings, clock: pauseClock, usesEstimator: usesDistanceEstimator, sport: sport)
+        Self.activeRoute(routeReadings, clock: pauseClock, usesEstimator: usesDistanceEstimator, sport: sport, wheelMeters: wheelMeters)
     }
 
-    /// The same, from fixes already read in order and the run's pauses.
-    nonisolated static func activeRoute(_ readings: [RouteReading], clock: PauseClock, usesEstimator: Bool, sport: WorkoutSport) -> [ActiveFix] {
+    /// The distance the route's fixes are fitted to, when a bike sensor measured the ride rather than GPS.
+    var wheelMeters: Double? { usesWheelDistance ? distanceMetersValue : nil }
+
+    /// The same, from fixes already read in order and the run's pauses. `wheelMeters` is a bike sensor's
+    /// distance: the GPS distances are scaled to end on it, so charts and sections add up to the ride's.
+    nonisolated static func activeRoute(
+        _ readings: [RouteReading],
+        clock: PauseClock,
+        usesEstimator: Bool,
+        sport: WorkoutSport,
+        wheelMeters: Double? = nil
+    ) -> [ActiveFix] {
         var fixes: [ActiveFix] = []
         fixes.reserveCapacity(readings.count)
         var previous: RouteReading?
@@ -122,7 +132,9 @@ extension Run {
             fixes.append(ActiveFix(time: clock.activeTime(at: sample.timestamp), meters: meters, stretch: stretch, sample: sample))
             previous = sample
         }
-        return fixes
+        guard let wheelMeters, meters > 0 else { return fixes }
+        let scale = wheelMeters / meters
+        return fixes.map { ActiveFix(time: $0.time, meters: $0.meters * scale, stretch: $0.stretch, sample: $0.sample) }
     }
 
     /// Height at each fix taken while running. With the barometer, every fix gets the barometer's

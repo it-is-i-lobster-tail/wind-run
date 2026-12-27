@@ -49,7 +49,7 @@ extension FAQ {
                 answer: [
                     "The small buttons under Start Run show if GPS, heart rate and step tracking are ready. GPS tracks your route. Tap any button to check again.",
                     "The check runs while the Run tab is open. It stops after two minutes to save battery.",
-                    "If something needs attention, read the message below the buttons and tap Check Sensors. Treadmill runs skip the GPS check.",
+                    "If something needs attention, read the message below the buttons and tap Check Sensors. Treadmill runs and indoor rides skip the GPS check.",
                     shot("run-chips", "Tap GPS, heart rate or steps to check again."),
                 ]
             ),
@@ -99,7 +99,7 @@ extension FAQ {
                 question: "What do the notices on the run screen mean?",
                 answer: [
                     "Tap a warning to see what to do. If you see Turn On, tap it to change the setting. Your run keeps going.",
-                    "A notice can mean GPS is weak or Location or Precise Location is off. It can also mean the treadmill run has no step count or the app can't get your heart rate. Another workout app may have taken over heart rate tracking.",
+                    "A notice can mean GPS is weak or Location or Precise Location is off. It can also mean the treadmill run has no step count or the app can't get your heart rate. Another workout app may have taken over heart rate tracking. On a ride, it can mean your bike sensor is sending cadence but not speed.",
                     "A goal notice means you've reached your target. Tap Pause, then Finish when you're ready to stop.",
                     shot("active-notice", "Look below your numbers and tap the notice for help."),
                 ]
@@ -118,7 +118,7 @@ extension FAQ {
                 answer: [
                     "Distance Run lets you choose miles or kilometers, or pick a 5K, 10K, half marathon or marathon. Timed Run lets you choose how long to run. Free Run has no goal.",
                     "Tap a workout, then tap Start on the When you're ready screen. Distance Run and Timed Run remember your last choice.",
-                    "You'll also find Treadmill, Cycling and Hike at the top of the Workout tab.",
+                    "You'll also find Treadmill, Cycling, Indoor Cycling and Hike at the top of the Workout tab.",
                     shot("workouts-builtins", "Pick a workout at the top of the Workout tab."),
                 ]
             ),
@@ -136,8 +136,28 @@ extension FAQ {
                 question: "Can I record a ride or a hike?",
                 answer: [
                     "Yes. Tap Cycling or Hike on the Workout tab or your watch. Each has its own display. On rides, spoken updates give your speed instead of your time per mile or kilometer.",
-                    "For a custom workout, use Workout Type to choose a run, ride, hike or treadmill run.",
+                    "For a custom workout, use Workout Type to choose a run, ride, hike, treadmill run or indoor ride.",
                     shot("builder-type", "Choose Workout Type when you build a workout."),
+                ]
+            ),
+            Entry(
+                question: "Can I use a bike speed or cadence sensor?",
+                answer: [
+                    "Yes, if it's a standard Bluetooth sensor. Open Wind Run's Settings › Health & Motion › Bike Sensor and tap Add Sensor. Spin the wheel or the pedals to wake the sensor, then tap it in the list.",
+                    "Pick your tire size too. It's printed on the side of the tire, and it fills in the circumference, which is how far the bike rolls in one full turn of the wheel. To be more exact, measure that yourself and type it in.",
+                    "Rides you start on your iPhone then use the sensor for speed and distance. If it drops out, GPS takes over until it's back. Keep your iPhone with you. Your watch shows the readings but can't connect to the sensor itself.",
+                    "Some sensors send either speed or cadence. If Wind Run says yours is sending cadence only, change it to speed mode in its maker's app. To see cadence on a ride, add Pedal Cadence to your cycling display.",
+                    shot("settings-bike-sensor", "Tap Add Sensor to connect one."),
+                ]
+            ),
+            Entry(
+                question: "Can I record a stationary bike or an indoor ride?",
+                answer: [
+                    "Yes. Tap Indoor Cycling on the Workout tab or your watch. It skips GPS, and Apple Health gets an indoor ride.",
+                    "On a trainer, put a bike speed sensor on the wheel that turns, and Wind Run measures your speed and distance. On a gym bike, a cadence sensor on the pedal arm shows how fast you pedal. The sensor connects to your iPhone, so start the ride there.",
+                    "When you finish, check the distance or type what the bike shows. With no speed sensor you can tap Skip and save just the time. If your sensor matches the bike to within 5% three rides in a row, the app stops asking.",
+                    "Calories go by how long you ride, because the app can't tell how hard the bike is set. To fix the distance later, open the ride, tap ••• and choose Edit Distance.",
+                    shot("workouts-indoor-cycling", "Tap Indoor Cycling for a stationary bike."),
                 ]
             ),
             Entry(
@@ -220,7 +240,7 @@ extension FAQ {
                     "To check what a spot needs, go to the Workout tab, tap •••, then Displays. Open the display and tap the spot.",
                     "On iPhone, open Wind Run › Settings › Health & Motion. On Apple Watch, open Wind Run › Settings.",
                     "Turn on Heart rate for pulse readings. Heart rate zone may need one completed run with heart rate data.",
-                    "For cadence (steps per minute) or stride length, turn on Steps and cadence.",
+                    "For cadence (steps per minute) or stride length, turn on Steps and cadence. For pedal cadence, add a bike sensor that sends it.",
                     "For calories, enter your weight on iPhone in Wind Run › Settings › Personalization › Body.",
                 ]
             ),
@@ -344,7 +364,7 @@ extension FAQ {
                 answer: [
                     "Compare shows your chosen workouts side by side. On wider screens, look for Compare next to Share.",
                     "Find Similar Runs searches your history for nearby routes in the same sport. It ranks them by shared stretches, how close they are and how well their lengths match.",
-                    "Open in Maps shows your starting point in Apple Maps. For a treadmill run, use Edit Distance to correct the distance.",
+                    "Open in Maps shows your starting point in Apple Maps. For a treadmill run or an indoor ride, use Edit Distance to correct the distance.",
                     "Delete Run asks you to confirm before it removes the run. You can't undo this.",
                     shot("run-detail-more", "Tap ••• at the top right for more options."),
                 ]
@@ -369,7 +389,7 @@ extension FAQ {
             Entry(
                 question: "What's the Sensors section on a run?",
                 answer: [
-                    "Missing heart rate or step counts? Scroll down to Sensors to see why. A setting may have been off, the app may have needed permission or a sensor may have sent no data.",
+                    "Missing heart rate or step counts? Scroll down to Sensors to see why. A setting may have been off, the app may have needed permission or a sensor may have sent no data. Rides also show how much of the distance your bike sensor measured.",
                     "Tap Check Sensors Now to check for problems before your next run.",
                     shot("run-detail-sensors", "Look under Sensors for missing readings."),
                 ]
@@ -532,7 +552,7 @@ extension FAQ {
             Entry(
                 question: "What's on the watch app?",
                 answer: [
-                    "If you have a coach plan, look for Today's Workout. You can also start a free run, treadmill run, ride, hike, Distance Run or Timed Run.",
+                    "If you have a coach plan, look for Today's Workout. You can also start a free run, treadmill run, ride, indoor ride, hike, Distance Run or Timed Run.",
                     "Scroll down for saved workouts, recent runs and Settings.",
                     "Tap a workout to start right away. Distance Run and Timed Run ask you to set a goal first.",
                     shot("watch-home", "Scroll down to find your saved workouts."),

@@ -138,6 +138,8 @@ final class Run {
     @Transient private var lastHeartRateSample: HeartRateSample? = nil
     /// Measures distance as fixes arrive. Rebuilt from the newest fix if the app was closed mid-run.
     @Transient private var distanceEstimator: DistanceEstimator? = nil
+    /// Keeps GPS from counting ground a bike sensor's wheel has counted.
+    @Transient private var wheelAndGPS = WheelAndGPSDistance()
     /// Fixes and heart rate readings that arrived out of order and were dropped, for the trace at the finish.
     @Transient private var droppedOutOfOrder: Int = 0
 
@@ -324,7 +326,8 @@ extension Run {
         // such as one indoors or with Precise Location off, still has an end to be finished at.
         let lastSteps = stepCounts.map(\.end).max()
         let lastHeight = barometricAltitude.map(\.timestamp).max()
-        return [lastFix, lastReading, lastSteps, lastHeight].compactMap { $0 }.max()
+        // An indoor ride may record none of those, so it notes how far it had got.
+        return [lastFix, lastReading, lastSteps, lastHeight, sensorReport?.recordedUntil].compactMap { $0 }.max()
     }
 
     /// Whether the run was deleted. Once a delete is saved, SwiftData reports `isDeleted` false and the run has
@@ -498,7 +501,7 @@ extension Run {
             distanceMethodValue = DistanceEstimator.appleThenTrackMethod
         }
         if status == .active, last != nil {
-            distanceMetersValue += step.meters
+            distanceMetersValue += wheelAndGPS.gps(step.meters, at: sample.timestamp)
             gpsTrackMetersValue = (gpsTrackMetersValue ?? 0) + step.gap
         }
         attach(sample)
@@ -599,17 +602,39 @@ extension Run {
         distanceMethodValue = DistanceEstimator.stepsMethod
     }
 
-    /// A treadmill run's distance from steps: what it measured, whatever the runner typed in since.
+    /// Ground a bike sensor's wheel covered since its last packet. GPS adds nothing while packets keep coming.
+    /// Returns what counted, which is nothing while paused.
+    @discardableResult
+    func recordWheelDistance(_ meters: Double, at date: Date) -> Double {
+        guard !isFinished, meters.isFinite, meters >= 0 else { return 0 }
+        let added = wheelAndGPS.wheel(meters, at: date)
+        guard status == .active, added > 0 else { return 0 }
+        distanceMetersValue += added
+        distanceMethodValue = DistanceEstimator.wheelMethod
+        return added
+    }
+
+    /// Whether a bike sensor's wheel measured some or all of the distance.
+    var usesWheelDistance: Bool { distanceMethodValue == DistanceEstimator.wheelMethod }
+
+    /// What a treadmill run's steps or an indoor ride's sensor measured, whatever the runner typed in since.
     var treadmillEstimate: Double { stepDistanceMetersValue ?? distanceMetersValue }
 
-    /// Sets a finished treadmill run's distance to what the treadmill said. The distance from steps is kept
-    /// beside it, so the change can be compared and undone.
+    /// Sets a finished treadmill run's or indoor ride's distance to what the machine said. The measured distance
+    /// is kept beside it, so the change can be compared and undone.
     func setTreadmillDistance(_ meters: Double) {
         guard status == .complete, !sport.usesGPS, meters.isFinite, meters >= 0 else { return }
         let estimate = treadmillEstimate
         if stepDistanceMetersValue == nil { stepDistanceMetersValue = distanceMetersValue }
         distanceMetersValue = meters
-        if meters != estimate {
+        if sport == .indoorCycling {
+            if meters != estimate {
+                distanceMethodValue = DistanceEstimator.indoorRideEnteredMethod
+            } else if distanceMethodValue == DistanceEstimator.indoorRideEnteredMethod {
+                let hasWheel = (sensorReport?.bikeSensor?.wheelMeters ?? 0) > 0
+                distanceMethodValue = hasWheel ? DistanceEstimator.wheelMethod : DistanceEstimator.appleMethod
+            }
+        } else if meters != estimate {
             distanceMethodValue = DistanceEstimator.treadmillEnteredMethod
         } else if distanceMethodValue == DistanceEstimator.treadmillEnteredMethod {
             distanceMethodValue = DistanceEstimator.stepsMethod
@@ -670,9 +695,11 @@ extension Run {
             appleDistance: appleDistanceMeters,
             steps: stepTotal,
             hasBarometer: !barometricAltitude.isEmpty,
-            countsSteps: sport != .cycling,
+            countsSteps: !sport.isRide,
+            usesGPS: sport.usesGPS,
             recordedOnWatch: devices?.recorder.kind == .appleWatch,
-            runSeconds: endDate.map { $0.timeIntervalSince(startDate) }
+            runSeconds: endDate.map { $0.timeIntervalSince(startDate) },
+            runMeters: distanceMeters
         )
     }
 

@@ -307,6 +307,16 @@ nonisolated struct DisplayScreen: Codable, Hashable, Identifiable, Sendable {
         tiles: [.currentPace, .heartRate, .cadence, .calories]
     )
 
+    /// A ride on a stationary bike or a trainer: time first, since a bike with no sensor has no speed or
+    /// distance to show, with no climb or GPS numbers.
+    static let indoorCycling = DisplayScreen(
+        id: UUID(uuidString: "B7E3A1C4-52D8-4F6B-8A0E-3C9D61F27B45")!,
+        name: "Indoor Cycling",
+        primary: .elapsed,
+        secondary: .distance,
+        tiles: [.currentPace, .cyclingCadence, .heartRate, .calories]
+    )
+
     /// Standard's grid, kept apart from `standard` so `filled(_:)`, which `standard`'s own init calls, can
     /// read it.
     private static let standardTiles: [DisplayMetric] = [.currentPace, .heartRate, .elevation, .cadence]

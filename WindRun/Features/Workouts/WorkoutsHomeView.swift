@@ -281,6 +281,7 @@ struct WorkoutsHomeView: View {
             switch choice.sport {
             case .running: "Just run"
             case .treadmill: "Distance from your steps"
+            case .indoorCycling: "Stationary bike or trainer, no GPS"
             default: "Open \(choice.sport.noun)"
             }
         }
