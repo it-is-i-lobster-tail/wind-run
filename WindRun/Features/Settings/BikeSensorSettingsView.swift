@@ -196,7 +196,7 @@ private struct BikeWheelSection: View {
         } header: {
             Text("Wheel size")
         } footer: {
-            Text("The size is printed on the side of the tire. For the best accuracy, roll the bike one full turn of the wheel, measure how far it went and enter that.")
+            Text("Pick the size printed on the side of your tire, and the circumference fills in for you.\n\nCircumference is how far the bike rolls in one full turn of the wheel. To be more exact, measure that yourself and type it in.")
         }
     }
 }

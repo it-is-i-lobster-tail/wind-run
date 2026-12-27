@@ -680,7 +680,7 @@
         "Shared/Cycling/BikeWheel.swift": "be7123dc41863ba2",
         "Shared/Cycling/CyclingSensorTracker.swift": "006d7a9af2c680e5",
         "WindRun/Bluetooth/BikeSensor.swift": "e798d6669f470d41",
-        "WindRun/Features/Settings/BikeSensorSettingsView.swift": "7804869e1ac2e150"
+        "WindRun/Features/Settings/BikeSensorSettingsView.swift": "ed2a0d365e4529d4"
       }
     }
   }

@@ -144,7 +144,7 @@ extension FAQ {
                 question: "Can I use a bike speed or cadence sensor?",
                 answer: [
                     "Yes, if it's a standard Bluetooth sensor. Open Wind Run's Settings › Health & Motion › Bike Sensor and tap Add Sensor. Spin the wheel or the pedals to wake the sensor, then tap it in the list.",
-                    "Pick your tire size too, or enter the circumference. Wind Run uses it to turn wheel turns into distance.",
+                    "Pick your tire size too. It's printed on the side of the tire, and it fills in the circumference, which is how far the bike rolls in one full turn of the wheel. To be more exact, measure that yourself and type it in.",
                     "Rides you start on your iPhone then use the sensor for speed and distance. If it drops out, GPS takes over until it's back. Keep your iPhone with you. Your watch shows the readings but can't connect to the sensor itself.",
                     "Some sensors send either speed or cadence. If Wind Run says yours is sending cadence only, change it to speed mode in its maker's app. To see cadence on a ride, add Pedal Cadence to your cycling display.",
                     shot("settings-bike-sensor", "Tap Add Sensor to connect one."),
