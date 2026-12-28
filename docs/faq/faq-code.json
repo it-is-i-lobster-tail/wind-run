@@ -60,9 +60,9 @@
     },
     "Can my watch or iPhone buzz?": {
       "code": {
-        "Shared/Recording/StepHaptics.swift#StepHaptic": "f6a67e9086013840",
+        "Shared/Recording/StepHaptics.swift#StepHaptic": "976689ee6a89e9a7",
         "Shared/Recording/StepHaptics.swift#HapticDevices": "b22fd6d0805a3df9",
-        "Shared/Recording/HapticsSection.swift": "f40d44bf02d83244"
+        "Shared/Recording/HapticsSection.swift": "cdb9f880f56a253f"
       }
     },
     "What does auto-pause do?": {
@@ -339,7 +339,7 @@
       "code": {
         "WindRun/Features/Run/ActiveRunView.swift#ActiveRunView.controls": "c6388158836760aa",
         "WindRun/Features/Run/ActiveRunView.swift#ActiveRunView.toolbar": "cce35d7c06ead29c",
-        "WindRunWatch/Features/WatchActiveRunView.swift#WatchActiveRunView": "41cfce893a7ee406"
+        "WindRunWatch/Features/WatchActiveRunView.swift#WatchActiveRunView": "80e9694c703cc4c1"
       }
     },
     "What are Distance Run, Timed Run and Free Run?": {
@@ -555,7 +555,7 @@
     "How do I find a setting?": {
       "code": {
         "WindRun/Features/Settings/SettingsView.swift#SettingsView": "30f9c9b2a4d70cd4",
-        "WindRun/Features/Settings/Setting.swift#Setting": "07f9407e8aa774ee",
+        "WindRun/Features/Settings/Setting.swift#Setting": "221df18d55fd502b",
         "WindRun/Features/Settings/FAQ/FAQSearch.swift#FAQSearch": "a81c34795f0f2c73"
       }
     },
@@ -580,8 +580,8 @@
     "Can I hear call-outs or feel haptics before a run?": {
       "code": {
         "Shared/Callouts/PaceCalloutSection.swift#PaceCalloutSettingsView": "1a2ede3ee65edd56",
-        "Shared/Recording/HapticsSection.swift#HapticsSection": "6f5807cc187b4e41",
-        "Shared/Recording/StepHaptics.swift#HapticPattern": "20881a4f5d238c8a"
+        "Shared/Recording/HapticsSection.swift#HapticsSection": "8f53be4f13407b17",
+        "Shared/Recording/StepHaptics.swift#HapticPattern": "c6cf7a1eca858aea"
       }
     },
     "What does Steps and cadence do?": {
@@ -637,7 +637,7 @@
     },
     "How do I pause or finish on my watch?": {
       "code": {
-        "WindRunWatch/Features/WatchActiveRunView.swift#WatchActiveRunView": "41cfce893a7ee406"
+        "WindRunWatch/Features/WatchActiveRunView.swift#WatchActiveRunView": "80e9694c703cc4c1"
       }
     },
     "What does Waiting to sync mean on my watch?": {
