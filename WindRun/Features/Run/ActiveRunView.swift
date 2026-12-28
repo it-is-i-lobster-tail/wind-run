@@ -83,7 +83,6 @@ struct ActiveRunView: View {
                     .scrollBounceBehavior(.basedOnSize)
                 }
                 .animation(.snappy, value: notices)
-                .sensoryFeedback(.warning, trigger: notices.contains(where: \.meansNoDistance)) { _, now in now }
                 .onChange(of: notices, initial: true) { _, now in
                     Trace.changed("Active run", "Notices", to: now.isEmpty ? "none" : now.map(\.rawValue).joined(separator: ","))
                 }

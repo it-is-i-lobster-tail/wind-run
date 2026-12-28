@@ -107,6 +107,11 @@ final class RunRecorder {
     private var lastTracedSignal: GPSSignal?
     /// The countdown second last tapped, so each of a step's last seconds taps once.
     private var lastCountdown: Int?
+    /// What this run has already buzzed for losing, so each one buzzes once.
+    private var problemsFelt: Set<RunProblem> = []
+    private var problemCheck: Task<Void, Never>?
+    /// How long a problem has to last before it buzzes. It also keeps the buzz clear of the one at the start.
+    private static let problemSettles: Duration = .seconds(2)
     /// Step counts from the workout session, kept with the run when it ends or pauses.
     private var stepCounts: [StepCountSample] = []
     /// The step counts a run carried on after the app was closed already had, kept ahead of the new ones.
@@ -289,6 +294,8 @@ final class RunRecorder {
         if let tracker = steps, let first = tracker.current {
             speaker.speak(Self.spokenStep(first, runsUntilFinish: tracker.runsUntilFinish, sport: run.sport))
             feel(StepHaptic.starting(first))
+        } else {
+            feel(.started)
         }
         heartRateStopped = false
         heartRateBlocked = nil
@@ -321,6 +328,7 @@ final class RunRecorder {
         #if os(iOS)
         startLiveActivity(for: run)
         #endif
+        checkProblems()
         // The other device shows the run live, and on the iPhone the watch app opens for it.
         LiveRunLink.shared.started(self)
     }
@@ -534,6 +542,7 @@ final class RunRecorder {
         WatchPowerJackRuns.runSaved(run)
         #endif
         Trace.log(.run, "Finished", runTotals)
+        feel(.saved)
         healthSave = HealthSync.shared.saveIfEnabled(run, in: modelContext)
     }
 
@@ -652,6 +661,9 @@ final class RunRecorder {
         lastCountedFix = nil
         lastLocationState = nil
         lastTracedSignal = nil
+        problemsFelt = []
+        problemCheck?.cancel()
+        problemCheck = nil
         bikeSensor = nil
         bikeSensorReport = nil
         pedaling = (0, 0)
@@ -715,6 +727,7 @@ final class RunRecorder {
             "insufficientlyInUse": state.insufficientlyInUse,
         ])
         noteSignal(at: .now)
+        checkProblems()
     }
 
     /// The location stream ended while the run was still going, which leaves distance stuck. It's started
@@ -807,6 +820,7 @@ final class RunRecorder {
                 self.advanceStepsAndSpeak(at: now)
                 self.checkGoal(at: now)
                 self.noteSignal(at: now)
+                self.checkProblems(at: now)
                 self.saveSensorsIfDue(at: now)
                 self.showDisplay(at: now)
             }
@@ -952,6 +966,7 @@ final class RunRecorder {
                 self.run?.updateSensorReport { $0.heartRateEndedEarly = true }
             }
             self.workoutSession = nil
+            self.checkProblems()
         }
         return monitor
     }
@@ -1001,6 +1016,7 @@ final class RunRecorder {
                 if run?.sport.usesGPS == false {
                     autoPause = nil
                     hasNoStepDistance = workoutSession == nil
+                    checkProblems()
                     Trace.log(.run, "Distance source", ["source": workoutSession == nil ? "none" : "apple"])
                 }
                 return
@@ -1301,6 +1317,8 @@ final class RunRecorder {
             lastLeg = (time, meters)
         }
         saveSensorsIfDue(at: .now)
+        // The watch's clock doesn't always run, so a silent heart rate is looked for here too.
+        checkProblems()
         // Checked at the time it's handled, not when the fix was taken, which can be a moment before the
         // clock's last tick.
         advanceStepsAndSpeak(at: .now)
@@ -1353,6 +1371,8 @@ final class RunRecorder {
         tapCountdown(elapsed: elapsed, meters: run.distanceMeters)
         let callout = paceCallouts?.update(elapsed: elapsed, meters: run.distanceMeters)
         let cue = spokenCue?(elapsed, run.distanceMeters, freshHeartRate(at: date))
+        // Only when it's the cue that's said: a new step has its own buzz. It's felt with the voice muted too.
+        if stepText == nil, cue != nil { feel(.easeOff) }
         if let text = stepText ?? cue ?? callout?.spokenText {
             speaker.speak(text)
         }
@@ -1419,6 +1439,34 @@ final class RunRecorder {
         feel(.finished)
         if speaksGoal {
             speaker.speak("Goal reached. Finish when you're ready.")
+        }
+    }
+
+    /// What the run is going without at `date`.
+    private func problems(at date: Date) -> Set<RunProblem> {
+        guard let run, !run.isFinished else { return [] }
+        return RunProblem.all(
+            usesGPS: run.sport.usesGPS,
+            locationOff: locationDenied || locationApproximate,
+            hasNoStepDistance: hasNoStepDistance,
+            heartRateStopped: heartRateStopped,
+            hadHeartRate: latestHeartRate != nil,
+            heartRateSilent: heartRateSilent(at: date)
+        )
+    }
+
+    /// Buzzes once when the run loses its distance or heart rate, if it's still lost a moment later.
+    private func checkProblems(at date: Date = .now) {
+        guard problemCheck == nil, !problems(at: date).isSubset(of: problemsFelt) else { return }
+        problemCheck = Task { [weak self] in
+            try? await Task.sleep(for: Self.problemSettles)
+            guard let self, !Task.isCancelled else { return }
+            problemCheck = nil
+            let new = problems(at: .now).subtracting(problemsFelt)
+            guard !new.isEmpty else { return }
+            problemsFelt.formUnion(new)
+            Trace.log(.run, "Run problem", ["problems": new.map(\.rawValue).sorted().joined(separator: ",")])
+            feel(.problem)
         }
     }
 

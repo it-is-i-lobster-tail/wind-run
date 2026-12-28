@@ -41,11 +41,11 @@ struct HapticsSection: View {
     private var footer: String {
         #if os(watchOS)
         return devices.includesThisDevice
-            ? "Buzzes for steps, goals, pauses, and resumes."
+            ? "Buzzes for starts, finishes, steps, goals and pauses, and when distance or heart rate stops."
             : "Watch haptics are off."
         #else
-        guard devices != .off else { return "No buzzes when a step changes, a goal is reached, or auto-pause stops or starts the clock." }
-        let events = "Buzzes when a step changes, a goal is reached, or auto-pause stops or starts the clock."
+        guard devices != .off else { return "No buzzes during your workouts." }
+        let events = "Buzzes when a workout starts, pauses or is saved, a step changes, a goal is reached, it's time to ease off, or distance or heart rate stops."
         // With both on, each device still only buzzes for the runs it records.
         let which = devices == .both ? " The iPhone buzzes on iPhone runs, the watch on watch runs." : ""
         return "\(events) \(pattern.summary(unit: unit))\(which)"

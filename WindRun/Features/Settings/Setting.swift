@@ -27,7 +27,7 @@ enum Setting: String, CaseIterable {
         case .voiceCallouts:
             ("Voice Call-outs", "Hear your time or distance and pace as you run, ride or hike.", "speaker.wave.2", .personalization)
         case .buzzOn:
-            ("Haptics", "Buzzes on iPhone, Apple Watch or both when a step changes, a goal is reached, or auto-pause stops or starts the clock.", "iphone.radiowaves.left.and.right", .personalization)
+            ("Haptics", "Buzzes on iPhone, Apple Watch or both when a workout starts, pauses or is saved, a step changes, a goal is reached, it's time to ease off, or distance or heart rate stops.", "iphone.radiowaves.left.and.right", .personalization)
         case .buzzPattern:
             ("Haptic Pattern", "How the buzz feels, with a sample to try.", "waveform", .personalization)
 

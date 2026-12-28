@@ -5,7 +5,6 @@
 
 import SwiftData
 import SwiftUI
-import WatchKit
 
 struct WatchActiveRunView: View {
     @Environment(\.dismiss) private var dismiss
@@ -58,8 +57,8 @@ struct WatchActiveRunView: View {
             .confirmationDialog("Discard this \(run.sport.noun)?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
                 Button("Discard \(run.sport.noun.capitalized)", role: .destructive) {
                     Trace.tap("Watch run", "Discard confirmed")
-                    WKInterfaceDevice.current().play(.failure)
                     recorder.discard()
+                    StepHaptics.play(.discarded)
                     dismiss()
                 }
                 Button("Cancel", role: .cancel) {
@@ -104,7 +103,6 @@ struct WatchActiveRunView: View {
                         .foregroundStyle(.onAccent)
                     Button("Finish", systemImage: "flag.checkered") {
                         recorder.finish()
-                        WKInterfaceDevice.current().play(.success)
                         if TreadmillDistanceCheck.asks(after: run), let asksTreadmillDistance {
                             // Sent once the runner has answered, with the distance they gave. Kept back
                             // until then, so nothing sends it sooner with the distance from steps.

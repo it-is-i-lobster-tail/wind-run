@@ -153,7 +153,9 @@ extension FAQ {
                 question: "Can my watch or iPhone buzz?",
                 answer: [
                     "Yes. Open Wind Run's Settings › Personalization › Haptics to choose which devices can buzz and how strong the buzz feels. Only the device recording your run buzzes.",
-                    "You can feel a buzz when you reach a goal, change steps or auto-pause stops or restarts the clock. A buzz can also remind you to tap Next step or Run again.",
+                    "You can feel a buzz when your workout starts, pauses, resumes or is saved, when you change steps and when you reach a goal. A buzz can also remind you to tap Next step or Run again.",
+                    "A longer buzz means distance can't be measured or your heart rate stopped coming in. Look at the run screen when you can. You feel it once for each problem in a workout.",
+                    "On iPhone runs with the coach's Ease-off cues on, a buzz comes with the reminder to slow down, even with the voice muted.",
                     shot("settings-haptics", "Haptics, in Personalization."),
                 ]
             ),
