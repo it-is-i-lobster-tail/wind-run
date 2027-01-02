@@ -33,7 +33,7 @@ struct TreadmillWorkoutTests {
         #expect(WorkoutSport.running.isRun)
         #expect(!WorkoutSport.cycling.isRun)
         #expect(!WorkoutSport.hiking.isRun)
-        for sport in WorkoutSport.allCases where sport != .treadmill { #expect(sport.usesGPS) }
+        for sport in WorkoutSport.allCases where sport != .treadmill && sport != .indoorCycling { #expect(sport.usesGPS) }
         #expect(WorkoutSport.treadmill.openDisplayKind == .treadmill)
         #expect(DisplayLibrary.current.builtInScreen(for: .treadmill) == .treadmill)
     }
@@ -258,6 +258,9 @@ struct TreadmillWorkoutTests {
 
     @Test func theBoxReadsAndWritesTwoDecimalsInTheRunnersUnit() {
         #expect(TreadmillDistanceCheck.text(5_000, unit: .kilometers) == "5.00")
+        // The same hundredths as the distance shown beside it.
+        #expect(TreadmillDistanceCheck.text(256, unit: .kilometers) == "0.25")
+        #expect(TreadmillDistanceCheck.text(4 * 402.336, unit: .miles) == "1.00")
         #expect(TreadmillDistanceCheck.meters(from: "3.1", unit: .miles).map { ($0 - 3.1 * DistanceUnit.miles.meters).magnitude < 0.001 } == true)
         #expect(TreadmillDistanceCheck.meters(from: "abc", unit: .kilometers) == nil)
         #expect(TreadmillDistanceCheck.meters(from: "-2", unit: .kilometers) == nil)

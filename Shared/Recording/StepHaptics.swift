@@ -11,10 +11,12 @@ import AudioToolbox
 import UIKit
 #endif
 
-/// A buzz when a structured run moves on, in a timed step's last seconds, or when auto-pause or the runner
-/// stops or starts the clock. Coach sessions and saved interval workouts both get them, on whichever device
-/// records the run.
+/// A buzz for a moment in a run worth feeling without looking: it started, it was saved, its next step is due,
+/// its clock stopped or started, or something needs the runner. It plays on whichever device records the run.
+/// Kept to these few, since the watch and a locked iPhone tell them apart only by the number of taps.
 enum StepHaptic: Equatable, CaseIterable {
+    /// A run without steps started. One with steps gets its first step's buzz instead.
+    case started
     /// A work step starts: time to go.
     case work
     /// An easier step starts: warm up, recovery, walk or cool down.
@@ -29,6 +31,14 @@ enum StepHaptic: Equatable, CaseIterable {
     case paused
     /// The clock started again, by auto-pause or the runner.
     case resumed
+    /// The run was finished and saved.
+    case saved
+    /// The run was thrown away, on the watch.
+    case discarded
+    /// The run stopped getting its distance or heart rate.
+    case problem
+    /// The coach's cue to slow down, because heart rate stayed high.
+    case easeOff
 
     /// What a step's start feels like.
     static func starting(_ step: PlannedIntervalStep) -> StepHaptic {
@@ -113,28 +123,31 @@ enum HapticPattern: String, CaseIterable, Identifiable {
         case .gentle:
             switch haptic {
             case .countdown: 0
-            case .finished: 2
-            case .work, .easy, .reminder, .paused, .resumed: 1
+            case .finished, .saved: 2
+            case .problem: 3
+            case .started, .work, .easy, .reminder, .paused, .resumed, .discarded, .easeOff: 1
             }
         case .standard:
             switch haptic {
             case .work: 2
-            case .easy: 1
-            case .finished: 3
-            case .reminder: 2
+            case .started, .easy: 1
+            case .finished, .saved: 3
+            case .reminder, .easeOff: 2
             case .countdown: 1
-            case .paused: 1
+            case .paused, .discarded: 1
             case .resumed: 2
+            case .problem: 4
             }
         case .strong:
             switch haptic {
             case .work: 3
-            case .easy: 2
-            case .finished: 4
-            case .reminder: 3
+            case .started, .easy: 2
+            case .finished, .saved: 4
+            case .reminder, .easeOff: 3
             case .countdown: 1
-            case .paused: 2
+            case .paused, .discarded: 2
             case .resumed: 3
+            case .problem: 5
             }
         }
     }
@@ -148,29 +161,33 @@ enum HapticPattern: String, CaseIterable, Identifiable {
         switch self {
         case .gentle:
             switch haptic {
-            case .work, .easy, .reminder, .paused, .resumed: [.click]
-            case .finished: [.click, .click]
+            case .started, .work, .easy, .reminder, .paused, .resumed, .discarded, .easeOff: [.click]
+            case .finished, .saved: [.click, .click]
+            case .problem: [.click, .click, .click]
             case .countdown: []
             }
         case .standard:
             switch haptic {
-            case .work: [.start]
+            case .started, .work: [.start]
             case .easy: [.stop]
-            case .finished: [.success]
-            case .reminder: [.notification]
+            case .finished, .saved: [.success]
+            case .reminder, .easeOff: [.notification]
             case .countdown: [.click]
-            case .paused: [.down]
+            case .paused, .discarded: [.down]
             case .resumed: [.up]
+            case .problem: [.notification, .notification]
             }
         case .strong:
             switch haptic {
+            case .started: [.start, .start]
             case .work: [.start, .start, .start]
             case .easy: [.stop, .stop]
-            case .finished: [.success, .success]
-            case .reminder: [.notification, .notification]
+            case .finished, .saved: [.success, .success]
+            case .reminder, .easeOff: [.notification, .notification]
             case .countdown: [.start]
-            case .paused: [.down, .down]
+            case .paused, .discarded: [.down, .down]
             case .resumed: [.up, .up]
+            case .problem: [.notification, .notification, .notification]
             }
         }
     }

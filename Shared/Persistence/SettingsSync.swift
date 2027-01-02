@@ -34,12 +34,13 @@ final class SettingsSync: NSObject {
         AgeCheck.storageKey,
         // So the watch and the iPhone ask for the treadmill's distance, or stop asking, together.
         TreadmillDistanceCheck.storageKey,
+        TreadmillDistanceCheck.indoorRideKey,
     ] + DisplayRunKind.storageKeys + PaceCalloutSettings.syncedKeys
     private static let changedAtKey = "settingsChangedAt"
     /// When each synced setting last changed, on this device or the other. Kept on the device only.
     private static let keyChangedAtKey = "settingsKeyChangedAt"
     /// The synced settings stored as numbers, which travel as text like the rest.
-    static let numberKeys: Set<String> = Set(PaceCalloutSettings.numericKeys + [BodyWeight.storageKey, TreadmillDistanceCheck.storageKey])
+    static let numberKeys: Set<String> = Set(PaceCalloutSettings.numericKeys + [BodyWeight.storageKey] + TreadmillDistanceCheck.storageKeys)
     // Read from WatchConnectivity's own queue, so they can't be main-actor isolated.
     private nonisolated static let settingsField = "settings"
     private nonisolated static let changedAtField = "changedAt"

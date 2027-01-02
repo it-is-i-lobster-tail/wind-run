@@ -2,8 +2,8 @@
 //  HealthAndMotionSettingsView.swift
 //  Wind Run
 //
-//  What Wind Run measures and where runs go: Apple Health, heart rate, steps and auto-pause, and a
-//  checkup for when one of them isn't coming in.
+//  What Wind Run measures and where runs go: Apple Health, heart rate, steps, auto-pause and a
+//  bike sensor, and a checkup for when one of them isn't coming in.
 //
 
 import SwiftUI
@@ -14,6 +14,11 @@ struct HealthAndMotionSettingsView: View {
             HealthSyncSection()
             HeartRateSection()
             MotionSection()
+            Section {
+                SettingsPageLink(page: .bikeSensor)
+            } footer: {
+                Text("Use a Bluetooth speed or cadence sensor on your rides.")
+            }
             Section {
                 SettingsPageLink(page: .sensorCheck)
             } footer: {

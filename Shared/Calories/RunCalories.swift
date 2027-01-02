@@ -29,10 +29,24 @@ extension Run {
     /// The stretches between fixes taken while running, each with its smoothed climb. Ground covered while
     /// paused is left out. Without a usable height, every stretch counts as flat.
     var energyLegs: [EnergyLeg] {
+        if sport == .indoorCycling {
+            // Counted by time, so a ride with no distance has calories too.
+            let seconds = activeDuration()
+            return seconds > 0 ? [EnergyLeg(meters: distanceMeters, seconds: seconds, climb: 0)] : []
+        }
         guard sport.usesGPS else { return Self.treadmillEnergyLegs(steps: stepCounts, meters: distanceMeters, seconds: activeDuration()) }
         let fixes = activeRoute
         // The same fixes serve the heights, so the route is only walked once.
-        return Self.energyLegs(fixes: fixes, track: altitudeTrack(for: fixes))
+        return energyLegs(fixes: fixes, track: altitudeTrack(for: fixes))
+    }
+
+    /// The same, from fixes and heights already worked out, as the run summary has them. A ride only its bike
+    /// sensor measured has no route, so it is one flat leg at its average speed.
+    func energyLegs(fixes: [ActiveFix], track: AltitudeTrack?) -> [EnergyLeg] {
+        let legs = Self.energyLegs(fixes: fixes, track: track)
+        guard sport == .cycling, usesWheelDistance, !legs.contains(where: { $0.meters > 0 }) else { return legs }
+        let seconds = activeDuration()
+        return distanceMeters > 0 && seconds > 0 ? [EnergyLeg(meters: distanceMeters, seconds: seconds, climb: 0)] : []
     }
 
     /// A treadmill run has no route, so its legs are the stretches its steps were counted over, each with the
@@ -49,7 +63,7 @@ extension Run {
         return stretches.map { EnergyLeg(meters: $0.meters * scale, seconds: $0.seconds, climb: 0) }
     }
 
-    /// The same, from fixes and heights already worked out, as the run summary has them.
+    /// The stretches between `fixes`, each with its climb from `track`.
     static func energyLegs(fixes: [ActiveFix], track: AltitudeTrack?) -> [EnergyLeg] {
         guard fixes.count > 1 else { return [] }
         let heights = smoothedHeights(track, fixes: fixes)

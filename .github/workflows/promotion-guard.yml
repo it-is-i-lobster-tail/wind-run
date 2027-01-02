@@ -1,10 +1,10 @@
 name: Promotion guard
 
-# staging only takes main, and prod only takes staging. The rulesets require
-# this check, so a pull request from any other branch can't be merged.
+# staging only takes main. The ruleset requires this check, so a pull request
+# from any other branch can't be merged.
 on:
   pull_request:
-    branches: [staging, prod]
+    branches: [staging]
     types: [opened, synchronize, reopened, edited]
 
 permissions: {}
@@ -16,18 +16,12 @@ jobs:
     steps:
       - name: Check where the pull request comes from
         env:
-          BASE: ${{ github.base_ref }}
           HEAD: ${{ github.head_ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           REPO: ${{ github.repository }}
         run: |
-          case "$BASE" in
-            staging) allowed=main ;;
-            prod) allowed=staging ;;
-            *) echo "::error::No promotion rule for $BASE."; exit 1 ;;
-          esac
-          if [ "$HEAD_REPO" != "$REPO" ] || [ "$HEAD" != "$allowed" ]; then
-            echo "::error::$BASE only takes pull requests from $allowed. This one comes from $HEAD_REPO:$HEAD."
+          if [ "$HEAD_REPO" != "$REPO" ] || [ "$HEAD" != "main" ]; then
+            echo "::error::staging only takes pull requests from main. This one comes from $HEAD_REPO:$HEAD."
             exit 1
           fi
-          echo "$HEAD → $BASE is allowed."
+          echo "main → staging is allowed."

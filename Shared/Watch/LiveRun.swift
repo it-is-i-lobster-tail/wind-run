@@ -39,6 +39,10 @@ nonisolated struct LiveRunStatus: Codable, Equatable, Sendable {
     /// Paired devices keep their clocks to Apple's time, so they agree closely. Nil from an older app. It
     /// only travels between the two devices and is never stored or traced.
     var sentAt: Date?
+    /// Pedal turns a minute on a ride with a cadence sensor. Nil otherwise, and from an older app.
+    var cyclingCadence: Double?
+    /// True when a bike sensor says the wheel has stopped. Nil from an older app.
+    var isWheelStopped: Bool?
 
     /// The running time at `date`, counting on from when this arrived while the run is going.
     func elapsed(at date: Date, receivedAt: Date) -> TimeInterval {
@@ -263,7 +267,9 @@ final class LiveRunLink {
             meters: run.distanceMeters,
             currentPace: snapshot?.currentPace,
             averagePace: snapshot?.averagePace,
-            beatsPerMinute: snapshot?.beatsPerMinute
+            beatsPerMinute: snapshot?.beatsPerMinute,
+            cyclingCadence: snapshot?.cyclingCadence,
+            isWheelStopped: snapshot?.isWheelStopped
         )
     }
 

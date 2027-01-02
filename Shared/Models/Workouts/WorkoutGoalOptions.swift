@@ -23,20 +23,24 @@ struct WorkoutChoice: Hashable {
 
     static let cycling = WorkoutChoice(name: "Cycling", type: .free, sport: .cycling)
 
+    /// A ride on a stationary bike or a trainer: no GPS, distance from a bike sensor or typed at the end.
+    static let indoorCycling = WorkoutChoice(name: "Indoor Cycling", type: .free, sport: .indoorCycling)
+
     static let hike = WorkoutChoice(name: "Hike", type: .free, sport: .hiking)
 
-    /// The built-in workout without a goal for `sport`: Free Run, Treadmill, Cycling or Hike.
+    /// The built-in workout without a goal for `sport`: Free Run, Treadmill, Cycling, Indoor Cycling or Hike.
     static func open(_ sport: WorkoutSport) -> WorkoutChoice {
         switch sport {
         case .running: .freeRun
         case .treadmill: .treadmill
         case .cycling: .cycling
+        case .indoorCycling: .indoorCycling
         case .hiking: .hike
         }
     }
 
     /// The built-in workouts, in the order the page lists them under the coach's.
-    static let builtIn: [WorkoutChoice] = [.distanceRun, .timedRun, .freeRun, .treadmill, .cycling, .hike]
+    static let builtIn: [WorkoutChoice] = [.distanceRun, .timedRun, .freeRun, .treadmill, .cycling, .indoorCycling, .hike]
 
     /// The distance or time picked for this workout last time, in meters or seconds.
     func lastGoal(defaults: UserDefaults = .standard) -> Double? {

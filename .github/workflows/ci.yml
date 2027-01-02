@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, staging, prod]
+    branches: [main, staging]
   push:
     branches: [main]
   workflow_dispatch:
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   version-check:
-    # The staging and prod rulesets require this check by name.
+    # The staging ruleset requires this check by name.
     name: Version check
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -29,6 +29,9 @@ jobs:
 
       - name: Check the version setup
         run: scripts/release/check-version.sh
+
+      - name: Test the version count
+        run: scripts/release/test-build-version.sh
 
       - name: Check entitlements against the App ID capabilities
         run: scripts/ci/check-entitlements.sh
@@ -47,7 +50,7 @@ jobs:
 
   plan:
     # Decides on a cheap Linux runner whether the macOS job has anything new to
-    # test. A skipped "Build and test" still counts as passing for the rulesets.
+    # test. A skipped "Build and test" still counts as passing for the ruleset.
     name: Plan
     runs-on: ubuntu-latest
     timeout-minutes: 75
@@ -94,7 +97,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO -quiet build
 
   build-and-test:
-    # The staging and prod rulesets require this check by name.
+    # The staging ruleset requires this check by name.
     name: Build and test
     needs: [version-check, plan]
     # Runs unless Plan said "false", so a broken Plan job still builds and tests.

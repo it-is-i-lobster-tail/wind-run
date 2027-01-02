@@ -7,6 +7,9 @@ nonisolated enum WorkoutSport: String, CaseIterable, Identifiable, Codable {
     case hiking
     /// A run on a treadmill: running indoors, with no GPS. Distance comes from footsteps.
     case treadmill
+    /// A ride on a stationary bike or a trainer, with no GPS. Distance comes from a bike sensor's wheel, or
+    /// from what the rider types at the end. Lowercase, as search reads it.
+    case indoorCycling = "indoorcycling"
 
     var id: Self { self }
 
@@ -20,6 +23,7 @@ nonisolated enum WorkoutSport: String, CaseIterable, Identifiable, Codable {
         case .cycling: "Cycling"
         case .hiking: "Hiking"
         case .treadmill: "Treadmill"
+        case .indoorCycling: "Indoor Cycling"
         }
     }
 
@@ -29,6 +33,7 @@ nonisolated enum WorkoutSport: String, CaseIterable, Identifiable, Codable {
         case .cycling: "ride"
         case .hiking: "hike"
         case .treadmill: "run"
+        case .indoorCycling: "ride"
         }
     }
 
@@ -38,6 +43,7 @@ nonisolated enum WorkoutSport: String, CaseIterable, Identifiable, Codable {
         case .cycling: .cycling
         case .hiking: .hike
         case .treadmill: .treadmill
+        case .indoorCycling: .indoorCycling
         }
     }
 
@@ -51,6 +57,7 @@ nonisolated enum WorkoutSport: String, CaseIterable, Identifiable, Codable {
         case .cycling: "figure.outdoor.cycle"
         case .hiking: "figure.hiking"
         case .treadmill: Self.treadmillSymbol
+        case .indoorCycling: "figure.indoor.cycle"
         }
     }
 
@@ -64,10 +71,13 @@ nonisolated enum WorkoutSport: String, CaseIterable, Identifiable, Codable {
         "figure.walk.treadmill", "figure.walk.treadmill.circle", "figure.walk.treadmill.circle.fill",
     ]
 
-    /// Whether the run follows GPS. A treadmill run stays in one place, so it measures its distance from
-    /// footsteps and has no route, map or climb.
-    var usesGPS: Bool { self != .treadmill }
+    /// Whether the run follows GPS. A treadmill run or an indoor ride stays in one place, so its distance comes
+    /// from footsteps or a bike sensor, and it has no route, map or climb.
+    var usesGPS: Bool { self != .treadmill && self != .indoorCycling }
 
     /// Whether this is running, outdoors or on a treadmill: what the coach counts, and what reads as a run.
     var isRun: Bool { self == .running || self == .treadmill }
+
+    /// Whether this is cycling, outdoors or in: speed instead of pace, pedal cadence and no footsteps.
+    var isRide: Bool { self == .cycling || self == .indoorCycling }
 }

@@ -59,7 +59,7 @@ struct EditDisplayView: View {
 
     var body: some View {
         let readings = screen.readings(.sample(unit: unit, sport: sport))
-        let preset: DisplayScreen = sport == .cycling ? .cycling : .standard
+        let preset: DisplayScreen = sport.isRide ? .cycling : .standard
         Form {
             Section {
                 TextField(DisplayLibrary.newName, text: $name)
@@ -164,7 +164,7 @@ struct EditDisplayView: View {
                         Text("Your own choices for each spot on this display are replaced, here and on your Apple Watch.")
                     }
                 } footer: {
-                    Text(sport == .cycling
+                    Text(sport.isRide
                         ? "Cycling shows current speed, distance, ride time, average speed, heart rate and elevation."
                         : "Standard shows elapsed time and distance, then current pace, heart rate, elevation and cadence.")
                 }
@@ -376,7 +376,7 @@ struct DisplayMetricPicker: View {
                             if category == .cycling {
                                 Text("Cycling*")
                             } else {
-                                Text(category == .distanceAndPace && sport == .cycling ? "Distance and speed" : category.name)
+                                Text(category == .distanceAndPace && sport.isRide ? "Distance and speed" : category.name)
                             }
                         } footer: {
                             if category == .cycling {
@@ -405,7 +405,7 @@ struct DisplayMetricPicker: View {
     }
 
     private func matches(_ metric: DisplayMetric) -> Bool {
-        if sport == .cycling {
+        if sport.isRide {
             switch metric {
             case .cadence, .strideLength, .runningPower, .gradeAdjustedPace: return false
             default: break
@@ -463,7 +463,7 @@ struct DisplayMetricPicker: View {
 
 extension DisplayMetric {
     func name(for sport: WorkoutSport) -> String {
-        guard sport == .cycling else { return name }
+        guard sport.isRide else { return name }
         switch self {
         case .currentPace: return "Current speed"
         case .averagePace: return "Average speed"
@@ -474,7 +474,7 @@ extension DisplayMetric {
     }
 
     func summary(for sport: WorkoutSport) -> String {
-        guard sport == .cycling else { return summary }
+        guard sport.isRide else { return summary }
         switch self {
         case .currentPace: return "Your speed over the last 30 seconds."
         case .averagePace: return "Your average speed for the ride, excluding pauses."

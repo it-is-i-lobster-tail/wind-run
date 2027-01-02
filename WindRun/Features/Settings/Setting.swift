@@ -10,7 +10,7 @@ import Foundation
 
 enum Setting: String, CaseIterable {
     case units, bodyWeight, appleIntelligenceSearch, voiceCallouts, buzzOn, buzzPattern
-    case saveToHealth, heartRate, steps, autoPause, sensorCheck
+    case saveToHealth, heartRate, steps, autoPause, bikeSensor, sensorCheck
     case appearance, colorBlind
     case iCloudSync, exportRuns, importStrava, importedWorkouts, startingPoint, weather, clearCache
     case privacyPolicy, termsAndConditions, offlineMapData
@@ -27,7 +27,7 @@ enum Setting: String, CaseIterable {
         case .voiceCallouts:
             ("Voice Call-outs", "Hear your time or distance and pace as you run, ride or hike.", "speaker.wave.2", .personalization)
         case .buzzOn:
-            ("Haptics", "Buzzes on iPhone, Apple Watch or both when a step changes, a goal is reached, or auto-pause stops or starts the clock.", "iphone.radiowaves.left.and.right", .personalization)
+            ("Haptics", "Buzzes on iPhone, Apple Watch or both when a workout starts, pauses or is saved, a step changes, a goal is reached, it's time to ease off, or distance or heart rate stops.", "iphone.radiowaves.left.and.right", .personalization)
         case .buzzPattern:
             ("Haptic Pattern", "How the buzz feels, with a sample to try.", "waveform", .personalization)
 
@@ -39,6 +39,8 @@ enum Setting: String, CaseIterable {
             ("Steps and Cadence", "Counts your steps and shows your cadence.", "shoeprints.fill", .healthAndMotion)
         case .autoPause:
             ("Auto-Pause", "Stops the clock when you stand still and starts it when you run again.", "pause.circle", .healthAndMotion)
+        case .bikeSensor:
+            ("Bike Sensor", "Connects a Bluetooth speed or cadence sensor, for your speed and distance on rides, and sets your wheel size.", "bicycle", .healthAndMotion)
         case .sensorCheck:
             ("Check Sensors", "No heart rate, GPS or steps on a run? See what's set up, and test them for a minute.", "stethoscope", .healthAndMotion)
 
@@ -96,6 +98,7 @@ enum Setting: String, CaseIterable {
         case .heartRate: "hr bpm pulse airpods strap chest"
         case .steps: "spm pedometer motion fitness"
         case .autoPause: "autopause automatic stop"
+        case .bikeSensor: "bluetooth cycling ride rpm wheel tire tyre circumference xoss csc"
         case .sensorCheck: "test gps troubleshoot problem missing"
         case .appearance: "dark light mode theme"
         case .colorBlind: "colour colorblind colourblind charts accessibility"
@@ -117,6 +120,7 @@ enum Setting: String, CaseIterable {
     /// The page a search result opens: the setting's own page when it has one, otherwise the page it's on.
     var destination: SettingsPage {
         switch self {
+        case .bikeSensor: .bikeSensor
         case .sensorCheck: .sensorCheck
         case .startingPoint: .startingPoint
         case .privacyPolicy: .privacyPolicy
@@ -131,7 +135,7 @@ extension SettingsPage {
     var parent: SettingsPage? {
         switch self {
         case .personalization, .healthAndMotion, .appearance, .yourData, .faq, .legal, .developerTool: nil
-        case .sensorCheck: .healthAndMotion
+        case .bikeSensor, .sensorCheck: .healthAndMotion
         case .startingPoint: .yourData
         case .privacyPolicy, .termsAndConditions: .legal
         }

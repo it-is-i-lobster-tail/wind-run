@@ -68,6 +68,8 @@ struct RunSnapshot {
     var runningPower: Double?
     var cyclingCadence: Double?
     var cyclingPower: Double?
+    /// A bike sensor says the wheel has stopped, so the speed is 0 rather than unknown.
+    var isWheelStopped = false
 
     /// The step under way.
     struct StepReading: Equatable {
@@ -123,7 +125,7 @@ extension DisplayMetric {
                                   spoken: "\(label), \(SpokenFormat.speed(pace, unit: unit) ?? "none yet")")
         }
         func pace(_ seconds: TimeInterval?, label: String) -> DisplayReading {
-            if snapshot.sport == .cycling { return speed(seconds, label: label) }
+            if snapshot.sport.isRide { return speed(seconds, label: label) }
             let value = RunFormat.pace(seconds, unit: unit, withUnit: false)
             return DisplayReading(metric: self, value: value, unit: "/\(unit.symbol)", label: label, spoken: "\(name), \(Self.spokenPace(seconds, unit: unit))")
         }
@@ -146,7 +148,10 @@ extension DisplayMetric {
             return DisplayReading(metric: self, value: value, unit: unit.symbol, label: label, spoken: "Distance, \(value) \(unit.symbol)")
         case .currentPace, .averagePace:
             let pace = self == .currentPace ? (snapshot.isPaused ? nil : snapshot.currentPace) : snapshot.averagePace
-            if snapshot.sport == .cycling {
+            if snapshot.sport.isRide {
+                if self == .currentPace, snapshot.isWheelStopped, !snapshot.isPaused {
+                    return DisplayReading(metric: self, value: "0", unit: unit == .miles ? "mph" : "km/h", label: "CURRENT SPEED", spoken: "CURRENT SPEED, stopped")
+                }
                 return speed(pace, label: self == .currentPace ? "CURRENT SPEED" : "AVG SPEED")
             }
             let value = RunFormat.pace(pace, unit: unit, withUnit: false)
@@ -314,7 +319,7 @@ extension DisplayMetric {
             let isPower = self == .cyclingPower
             let label = isPower ? "BIKE POWER" : "PEDAL CADENCE"
             let sensorUnit = isPower ? "W" : "rpm"
-            guard snapshot.sport == .cycling, !snapshot.isPaused,
+            guard snapshot.sport.isRide, !snapshot.isPaused,
                   let sample = isPower ? snapshot.cyclingPower : snapshot.cyclingCadence else {
                 return none(label, unit: sensorUnit, why: "no cycling sensor reading")
             }
@@ -467,8 +472,8 @@ extension RunSnapshot {
         snapshot.sunEvent = SunTimes.Event(isSunset: true, date: date.addingTimeInterval(4_330))
         snapshot.metersToStart = 3_120
         snapshot.runningPower = 248
-        if sport == .cycling {
-            snapshot.sport = .cycling
+        if sport.isRide {
+            snapshot.sport = sport
             snapshot.meters = 22_260
             snapshot.currentPace = 120
             snapshot.averagePace = 133.33

@@ -8,7 +8,7 @@ import SwiftUI
 import WatchKit
 
 /// The end of a treadmill run on the watch: the distance from steps, which the Digital Crown changes to what
-/// the treadmill's console says. Confirm keeps it, then the run goes on to the iPhone with it.
+/// the treadmill's console says. An indoor ride asks the same about the bike. Confirm keeps it, then the run goes on to the iPhone with it.
 struct WatchTreadmillDistanceView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
@@ -20,12 +20,14 @@ struct WatchTreadmillDistanceView: View {
     @State private var amount = 0.0
     @State private var startingAmount = 0.0
 
+    /// How far one step of the crown goes. A ride nothing measured starts from 0, so it climbs by tenths.
+    private var step: Double { run.sport.isRide && run.distanceMeters <= 0 ? 0.1 : 0.01 }
     private var unitName: String { unit == .kilometers ? "km" : "mi" }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                Text("Does this match the treadmill?")
+                Text(question)
                     .font(.footnote)
                     .multilineTextAlignment(.center)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -35,13 +37,13 @@ struct WatchTreadmillDistanceView: View {
                         .foregroundStyle(.secondary)
                 }
                 .focusable()
-                .digitalCrownRotation($amount, from: 0, through: 200, by: 0.01, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
-                .accessibilityLabel("Treadmill distance")
+                .digitalCrownRotation($amount, from: 0, through: 200, by: step, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+                .accessibilityLabel(run.sport.isRide ? "Ride distance" : "Treadmill distance")
                 .accessibilityValue("\(amount.formatted(.number.precision(.fractionLength(2)))) \(unit == .kilometers ? "kilometers" : "miles")")
                 .accessibilityAdjustableAction { direction in
                     switch direction {
-                    case .increment: amount += 0.01
-                    case .decrement: amount = max(0, amount - 0.01)
+                    case .increment: amount += step
+                    case .decrement: amount = max(0, amount - step)
                     @unknown default: break
                     }
                 }
@@ -56,12 +58,17 @@ struct WatchTreadmillDistanceView: View {
                     .foregroundStyle(.onAccent)
             }
         }
-        .navigationTitle("Treadmill")
+        .navigationTitle(run.sport.isRide ? "Indoor Ride" : "Treadmill")
         .traceScreen("Watch treadmill distance")
         .onAppear {
             startingAmount = (run.distanceMeters / unit.meters * 100).rounded() / 100
             amount = startingAmount
         }
+    }
+
+    private var question: String {
+        guard run.sport.isRide else { return "Does this match the treadmill?" }
+        return startingAmount > 0 ? "Does this match the bike?" : "How far does the bike say you rode?"
     }
 
     private var changed: Bool { abs(amount - startingAmount) >= 0.005 }

@@ -6,7 +6,7 @@
 #   scripts/release/bump-version.sh major    # 0.2.0 -> 1.0.0 (first public release, redesign, one-way data change)
 #   scripts/release/bump-version.sh 1.0.0    # an exact version, which must be higher
 #
-# Prints the new version. The release workflow runs it after a prod submission.
+# Prints the new version. Run it on a branch and open a pull request into main.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"

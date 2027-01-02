@@ -100,7 +100,7 @@ After the version check and tests pass on `main`, CI uses the `CLOUDKIT_API_TOKE
 
 CI compares Development with Production and reports the result in the run summary. Schema files stay on the runner.
 
-CI's **Plan** job (`scripts/ci/plan.sh`, on Linux) skips the macOS **Build and test** job when a pull request changes only docs (`docs/`, `research/`, `README.md`, `.github/rulesets/`), and on a `main` → `staging` pull request whose merged files match a commit that already passed CI on `main` (it waits for that run). A skipped job counts as passing for the rulesets. Pushes to `main` always run everything. The build turns on Xcode's compilation cache (`COMPILATION_CACHE_ENABLE_CACHING`), which is keyed by file contents. Each push to `main` saves it to the GitHub Actions cache, and pull requests restore main's latest copy. Main starts a fresh one when it passes 4 GB.
+CI's **Plan** job (`scripts/ci/plan.sh`, on Linux) skips the macOS **Build and test** job when a pull request changes only docs (`docs/`, `research/`, `README.md`, `.github/rulesets/`), and on a `main` → `staging` pull request whose merged files match a commit that already passed CI on `main` (it waits for that run). A skipped job counts as passing for the ruleset. Pushes to `main` always run everything. The build turns on Xcode's compilation cache (`COMPILATION_CACHE_ENABLE_CACHING`), which is keyed by file contents. Each push to `main` saves it to the GitHub Actions cache, and pull requests restore main's latest copy. Main starts a fresh one when it passes 4 GB.
 
 Before merging `main` into `staging`, review any pending schema changes and select **Deploy Schema Changes** in [CloudKit Console](https://icloud.developer.apple.com/). TestFlight and App Store builds use the Production schema.
 
@@ -144,15 +144,14 @@ The [workout search evaluation guide](scripts/search-evaluation/README.md) expla
 
 ## Releasing
 
-Three long-lived branches, each feeding the next through a pull request. Every commit on `main` is built once, by Xcode Cloud, and that same build moves on to beta and the App Store, so a version and build number such as 0.2.0 (57) stay the same all the way.
+Two long-lived branches, `main` feeding `staging` through a pull request. Xcode Cloud watches both and makes every build: `main` for alpha, `staging` for beta. App Store releases are submitted by hand in App Store Connect. Alpha and beta builds of the same code share a version; the build number differs.
 
 | Branch | Takes pull requests from | On merge | Testers see |
 | --- | --- | --- | --- |
 | `main` | feature branches | Xcode Cloud builds, uploads and sends the build to the internal TestFlight group | alpha |
-| `staging` | `main` only | the Beta workflow gives that build to the external TestFlight group and tags `vX.Y.Z-beta.N` | beta |
-| `prod` | `staging` only | the App Store workflow submits that build for review, tags `vX.Y.Z` and opens the pull request that starts the next version | App Store |
+| `staging` | `main` only | Xcode Cloud builds, uploads and sends the build to the external TestFlight group | beta |
 
-The version lives in `Config/Version.xcconfig`; Xcode Cloud stamps the build number. [docs/RELEASING.md](docs/RELEASING.md) has the rules, the setup (secrets, variables, rulesets, TestFlight groups) and what to do when something fails.
+The version lives in `Config/Version.xcconfig`; Xcode Cloud stamps the build number. [docs/RELEASING.md](docs/RELEASING.md) has the rules, the setup (Xcode Cloud, TestFlight groups, the ruleset).
 
 After a model change, deploy the CloudKit schema to Production before promoting (see iCloud sync above). TestFlight and App Store builds use the Production environment.
 

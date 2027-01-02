@@ -102,6 +102,12 @@ enum RunFormat {
         "\(speedNumber(pace, unit: unit) ?? "–") \(unit == .miles ? "mph" : "km/h")"
     }
 
+    /// A sensor's speed, which can be 0: "26.5 km/h".
+    static func speed(metersPerSecond: Double, unit: DistanceUnit) -> String {
+        let perHour = metersPerSecond * 3_600 / unit.meters
+        return "\(perHour.formatted(.number.precision(.fractionLength(0...1)))) \(unit == .miles ? "mph" : "km/h")"
+    }
+
     /// "5.02 km". Distance is shown without the unit when `withUnit` is false, for big readouts.
     ///
     /// A distance run is cut down to the hundredth, as time and pace are, so 4,996 m reads "4.99 km" and a

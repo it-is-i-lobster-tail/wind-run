@@ -67,6 +67,8 @@ private struct RunDetailPage: View {
     @State private var findingSimilar = false
     /// The treadmill distance sheet, at the end of a treadmill run or to change its distance later.
     @State private var treadmillAsk: TreadmillDistanceAsk?
+    /// Just finished without GPS: the machine's own distance is still to be asked for, over the summary.
+    @State private var isTreadmillAskDue: Bool
     /// Where the page's visible part ends, above the bottom bar and its fade, and where Recording details
     /// ends, both in screen points, so opening the details can bring all of it into view.
     @State private var visibleBottom: CGFloat = .infinity
@@ -82,8 +84,7 @@ private struct RunDetailPage: View {
         self.run = run
         self.done = done
         self.closeAfterDeletion = closeAfterDeletion
-        // Just finished on a treadmill: the treadmill's own distance is asked for over the summary.
-        _treadmillAsk = State(initialValue: asksTreadmillDistance ? .atFinish : nil)
+        _isTreadmillAskDue = State(initialValue: asksTreadmillDistance)
     }
 
     private static var newestEndedDescriptor: FetchDescriptor<Run> {
@@ -123,7 +124,7 @@ private struct RunDetailPage: View {
             // Every fix read out of the store once and shared by everything below.
             let readings = run.routeReadings
             startLocation = Run.startLocation(in: readings)
-            let fixes = Run.activeRoute(readings, clock: run.pauseClock, usesEstimator: run.usesDistanceEstimator, sport: run.sport)
+            let fixes = Run.activeRoute(readings, clock: run.pauseClock, usesEstimator: run.usesDistanceEstimator, sport: run.sport, wheelMeters: run.wheelMeters)
             let track = run.altitudeTrack(for: fixes)
             let buffers = run.chartPauseBuffers
             let cadenceSeries = run.cadenceSeries(buffers: buffers)
@@ -133,7 +134,7 @@ private struct RunDetailPage: View {
             pace = Run.paceTimeline(fixes, buffers: buffers)
             cadence = cadenceSeries.chart
             elevation = Run.elevation(track)
-            calories = CalorieEstimator.estimate(Run.energyLegs(fixes: fixes, track: track), sport: run.sport)
+            calories = CalorieEstimator.estimate(run.energyLegs(fixes: fixes, track: track), sport: run.sport)
             (heartRate, heartRateStats) = run.heartRateChart(buffers: buffers)
             steps = run.stepTotal
             meanCadence = Run.meanCadence(steps: steps, seconds: run.activeDuration())
@@ -402,6 +403,14 @@ private struct RunDetailPage: View {
         }
         .sheet(item: $shared) { ShareSheet(items: [$0.url]) }
         .sheet(item: $treadmillAsk) { TreadmillDistanceSheet(run: run, ask: $0) }
+        // Asked once the "Finish this run?" alert has gone: a sheet put up while it's still closing never shows.
+        .task {
+            guard isTreadmillAskDue else { return }
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled else { return }
+            isTreadmillAskDue = false
+            treadmillAsk = .atFinish
+        }
         #if DEBUG
         // `-runDetailDemo treadmill` asks as if the sample treadmill run had just finished, once the push is done.
         .task {
@@ -473,9 +482,9 @@ private struct RunDetailPage: View {
             [
                 Stat(title: "Distance", value: RunFormat.distance(run.distanceMeters, unit: unit)),
                 Stat(
-                    title: run.sport == .cycling ? "Avg speed" : "Avg pace",
-                    value: run.sport == .cycling ? RunFormat.speed(run.pace(), unit: unit) : RunFormat.pace(run.pace(), unit: unit),
-                    spoken: (run.sport == .cycling ? SpokenFormat.speed(run.pace(), unit: unit) : SpokenFormat.pace(run.pace(), unit: unit)) ?? "none"
+                    title: run.sport.isRide ? "Avg speed" : "Avg pace",
+                    value: run.sport.isRide ? RunFormat.speed(run.pace(), unit: unit) : RunFormat.pace(run.pace(), unit: unit),
+                    spoken: (run.sport.isRide ? SpokenFormat.speed(run.pace(), unit: unit) : SpokenFormat.pace(run.pace(), unit: unit)) ?? "none"
                 ),
             ],
             [
@@ -593,7 +602,7 @@ private struct RunDetailPage: View {
         return Stat(
             title: "Calories",
             value: RunFormat.calories(calories),
-            detail: run.sport == .cycling ? "Estimated from riding speed" : estimate.flatMap { RunFormat.hillCalories(calories * $0.hillShare) }
+            detail: run.sport.isRide ? (run.sport.usesGPS ? "Estimated from riding speed" : "Estimated from riding time") : estimate.flatMap { RunFormat.hillCalories(calories * $0.hillShare) }
         )
     }
 
@@ -933,7 +942,7 @@ private struct RecordingDetails: View {
                         }
                     }
                     if let apple {
-                        Text("\(devices?.recorder.kind.name ?? "Apple's workout") measured \(RunFormat.distance(apple, unit: unit)). The distance above is Wind Run's own GPS measure.")
+                        Text("\(devices?.recorder.kind.name ?? "Apple's workout") measured \(RunFormat.distance(apple, unit: unit)).\(run.sport == .indoorCycling ? "" : run.usesWheelDistance ? " The distance above comes from your bike sensor, with GPS wherever it was silent." : " The distance above is Wind Run's own GPS measure.")")
                     }
                 }
                 .font(.footnote)

@@ -22,7 +22,7 @@ struct ActiveRunView: View {
     @State private var isConfirming = false
     /// Set on Finish: the run's summary takes over this screen until Done.
     @State private var isShowingSummary = false
-    /// Read once as the run finishes: a treadmill run asks for the treadmill's distance until three runs in a
+    /// Read once as the run finishes: a treadmill run or an indoor ride asks for the machine's distance until three runs in a
     /// row are close (`TreadmillDistanceCheck`).
     @State private var asksTreadmillDistance = false
     /// The heart rate notice tapped, which opens Check Sensors over the run without stopping it.
@@ -83,7 +83,6 @@ struct ActiveRunView: View {
                     .scrollBounceBehavior(.basedOnSize)
                 }
                 .animation(.snappy, value: notices)
-                .sensoryFeedback(.warning, trigger: notices.contains(where: \.meansNoDistance)) { _, now in now }
                 .onChange(of: notices, initial: true) { _, now in
                     Trace.changed("Active run", "Notices", to: now.isEmpty ? "none" : now.map(\.rawValue).joined(separator: ","))
                 }
@@ -241,7 +240,10 @@ struct ActiveRunView: View {
             heartRateStopped: recorder.heartRateStopped,
             heartRateBlocked: recorder.heartRateBlocked,
             heartRateSilent: recorder.heartRateSilent(at: date),
-            goalReached: recorder.goalReached
+            goalReached: recorder.goalReached,
+            wheelIsMeasuring: recorder.wheelIsMeasuring(at: date),
+            // Indoors that's all most bikes can give, and there's no GPS to fall back on.
+            bikeSensorIsCadenceOnly: run.sport.usesGPS && recorder.bikeSensorIsCadenceOnly
         )
     }
 
@@ -253,7 +255,8 @@ struct ActiveRunView: View {
 
     /// The notices, most important first: location off, then Precise Location off, then GPS while running,
     /// with heart rate that stopped, never started or isn't coming in, and a goal reached, after any of them.
-    /// `gps` is only read while running with location on.
+    /// `gps` is only read while running with location on. While a bike sensor's wheel measures the distance,
+    /// nothing is said about GPS.
     static func notices(
         locationDenied: Bool,
         locationApproximate: Bool,
@@ -263,10 +266,14 @@ struct ActiveRunView: View {
         heartRateStopped: Bool,
         heartRateBlocked: HeartRateBlock? = nil,
         heartRateSilent: Bool = false,
-        goalReached: Bool
+        goalReached: Bool,
+        wheelIsMeasuring: Bool = false,
+        bikeSensorIsCadenceOnly: Bool = false
     ) -> [RunNotice] {
         var notices: [RunNotice] = []
-        if locationDenied {
+        if wheelIsMeasuring {
+            // The notices below are all about distance, which doesn't need GPS now.
+        } else if locationDenied {
             notices.append(.locationOff)
         } else if locationApproximate {
             notices.append(.preciseLocationOff)
@@ -276,6 +283,9 @@ struct ActiveRunView: View {
             case .weak: notices.append(.weakGPS)
             case .good: break
             }
+        }
+        if bikeSensorIsCadenceOnly {
+            notices.append(.bikeSensorCadenceOnly)
         }
         if noStepDistance {
             notices.append(.noStepCounter)
@@ -396,7 +406,7 @@ struct ActiveRunView: View {
     }
 
     private func showSummary() {
-        asksTreadmillDistance = recorder.run?.sport == .treadmill && TreadmillDistanceCheck.asks()
+        asksTreadmillDistance = recorder.run.map { TreadmillDistanceCheck.asks(after: $0) } ?? false
         withAnimation(.snappy) { isShowingSummary = true }
     }
 
@@ -404,6 +414,8 @@ struct ActiveRunView: View {
     /// would otherwise land in history, Health and the coach's week.
     static func looksStartedByMistake(_ run: Run, at date: Date = .now) -> Bool {
         let active = run.activeDuration(at: date)
+        // An indoor ride with no sensor has no distance to go by.
+        guard run.sport != .indoorCycling else { return active < 30 }
         return active < 30 || (run.distanceMeters < 50 && active < 5 * 60)
     }
 
@@ -447,6 +459,7 @@ enum RunNotice: String, Identifiable, Equatable {
     case heartRateCouldNotStart
     case noHeartRate
     case noStepCounter
+    case bikeSensorCadenceOnly
     case goalReached
 
     var id: Self { self }
@@ -462,6 +475,7 @@ enum RunNotice: String, Identifiable, Equatable {
         case .heartRateCouldNotStart: "Heart rate couldn't start for this run."
         case .noHeartRate: "No heart rate coming in. Check your AirPods are in, or your watch or strap is on."
         case .noStepCounter: "Motion & Fitness is off, so this treadmill run can't count steps for distance."
+        case .bikeSensorCadenceOnly: "Your bike sensor is sending cadence only, so GPS measures your speed."
         case .goalReached: "Goal reached. Finish when you're ready."
         }
     }
@@ -472,6 +486,7 @@ enum RunNotice: String, Identifiable, Equatable {
         case .findingGPS, .weakGPS: "location"
         case .heartRateStopped, .heartRateHealthOff, .heartRateCouldNotStart, .noHeartRate: "heart.slash"
         case .noStepCounter: "shoeprints.fill"
+        case .bikeSensorCadenceOnly: "sensor.tag.radiowaves.forward"
         case .goalReached: "checkmark.circle.fill"
         }
     }
@@ -551,7 +566,7 @@ private struct NoticeRow: View {
 
     private var tint: Color {
         switch notice {
-        case .locationOff, .preciseLocationOff, .noStepCounter, .weakGPS, .heartRateStopped, .heartRateHealthOff, .heartRateCouldNotStart, .noHeartRate: .orange
+        case .locationOff, .preciseLocationOff, .noStepCounter, .bikeSensorCadenceOnly, .weakGPS, .heartRateStopped, .heartRateHealthOff, .heartRateCouldNotStart, .noHeartRate: .orange
         case .findingGPS: .secondary
         case .goalReached: .accentColor
         }

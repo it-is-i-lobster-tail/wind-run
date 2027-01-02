@@ -50,11 +50,15 @@ struct HealthWorkout {
         self.activeCalories = run.activeCalories.flatMap { $0 > 0 ? $0 : nil }
         self.timeZone = run.recordedTimeZone
         if run.sport.usesGPS {
-            self.distance = Self.segments(
+            let segments = Self.segments(
                 route: route.map { ($0.timestamp, $0.location) },
                 pauses: pauses,
                 totalMeters: run.distanceMeters
             )
+            // A bike sensor measures a ride GPS never found, so its distance is spread over the riding time.
+            self.distance = segments.isEmpty && run.usesWheelDistance
+                ? Self.stepSegments([], start: start, end: end, pauses: pauses, totalMeters: run.distanceMeters)
+                : segments
         } else {
             self.distance = Self.stepSegments(run.stepCounts, start: start, end: end, pauses: pauses, totalMeters: run.distanceMeters)
         }
