@@ -685,7 +685,7 @@
     "Can I use a bike speed or cadence sensor?": {
       "code": {
         "Shared/Cycling/BikeWheel.swift": "be7123dc41863ba2",
-        "Shared/Cycling/CyclingSensorTracker.swift": "006d7a9af2c680e5",
+        "Shared/Cycling/CyclingSensorTracker.swift": "1e73f4646578f290",
         "WindRun/Bluetooth/BikeSensor.swift": "e798d6669f470d41",
         "WindRun/Features/Settings/BikeSensorSettingsView.swift": "ed2a0d365e4529d4"
       }

@@ -134,7 +134,7 @@ private struct RunDetailPage: View {
             pace = Run.paceTimeline(fixes, buffers: buffers)
             cadence = cadenceSeries.chart
             elevation = Run.elevation(track)
-            calories = CalorieEstimator.estimate(Run.energyLegs(fixes: fixes, track: track), sport: run.sport)
+            calories = CalorieEstimator.estimate(run.energyLegs(fixes: fixes, track: track), sport: run.sport)
             (heartRate, heartRateStats) = run.heartRateChart(buffers: buffers)
             steps = run.stepTotal
             meanCadence = Run.meanCadence(steps: steps, seconds: run.activeDuration())

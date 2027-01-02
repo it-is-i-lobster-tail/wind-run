@@ -137,6 +137,30 @@ struct CyclingSensorTrackerTests {
         #expect(!tracker.isCadenceOnly)
     }
 
+    /// A sensor switched from speed to cadence keeps sending, but GPS has to take the ride over.
+    @Test mutating func pedalPacketsDoNotKeepAQuietWheelMeasuring() {
+        _ = wheel(100, time: 0, at: 0)
+        _ = wheel(104, time: 1024, at: 1)
+        for second in 2...6 { crank(UInt16(second), time: UInt16(second) * 1024, at: Double(second)) }
+        #expect(tracker.isCadenceOnly)
+        #expect(!tracker.measuresWheel(at: at(6)))
+        #expect(tracker.speed(at: at(6)) == nil)
+        #expect(tracker.cadence(at: at(6)) == 60)
+        // GPS covered the gap, so the wheel only sets where to count from.
+        #expect(wheel(150, time: 7_168, at: 7) == 0)
+        #expect(tracker.measuresWheel(at: at(7)))
+        #expect(abs(wheel(154, time: 8_192, at: 8) - 8.4) < 0.001)
+    }
+
+    /// Some sensors send the wheel and the pedals in turn.
+    @Test mutating func pedalPacketsBetweenWheelPacketsLoseNothing() {
+        _ = wheel(100, time: 0, at: 0)
+        crank(1, time: 1024, at: 1)
+        #expect(abs(wheel(108, time: 2048, at: 2) - 16.8) < 0.001)
+        crank(2, time: 3072, at: 3)
+        #expect(tracker.measuresWheel(at: at(3)))
+    }
+
     @Test func theSimulatorsSensorRidesAtItsSpeed() throws {
         var tracker = CyclingSensorTracker()
         for second in 0...70 {
@@ -214,6 +238,16 @@ struct BikeSensorRideTests {
         ride.finish(at: at(900, in: ride))
         let workout = try #require(HealthWorkout(ride))
         #expect(abs(workout.distance.reduce(0) { $0 + $1.meters } - 5_000) < 0.001)
+    }
+
+    @Test func aRideWithNoGPSKeepsItsCalories() throws {
+        let ride = makeRide()
+        ride.recordWheelDistance(5_000, at: at(1, in: ride))
+        ride.finish(at: at(900, in: ride))
+        ride.settleCalories(bodyMass: 70)
+        let expected = CalorieEstimator.cyclingKilocaloriesPerKg(meters: 5_000, seconds: 900) * 70
+        #expect(expected > 0)
+        #expect(abs(try #require(ride.activeCalories) - expected) < 0.001)
     }
 
     // MARK: What the screens say

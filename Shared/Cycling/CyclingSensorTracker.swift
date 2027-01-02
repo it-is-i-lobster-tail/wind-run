@@ -34,6 +34,8 @@ nonisolated struct CyclingSensorTracker: Equatable, Sendable {
     }
 
     private var lastPacketAt: Date?
+    /// Kept apart from `lastPacketAt`: pedal packets say nothing about whether the wheel is still measured.
+    private var lastWheelPacketAt: Date?
     private var wheel: CyclingSensorPacket.Wheel?
     private var wheelTurnedAt: Date?
     private var wheelSpeed: Double?
@@ -47,11 +49,14 @@ nonisolated struct CyclingSensorTracker: Equatable, Sendable {
 
     /// Takes in a packet that arrived at `date`, for a wheel `circumference` meters round.
     mutating func record(_ packet: CyclingSensorPacket, at date: Date, circumference: Double) -> Reading {
-        if !isFresh(at: date) { forgetCounts() }
+        if !Self.isFresh(lastPacketAt, at: date) { forgetCounts() }
         lastPacketAt = date
         var meters = 0.0
         if let new = packet.wheel {
             packetsWithoutWheel = 0
+            // GPS covered the ground since the wheel went quiet, even if pedal packets kept coming.
+            if !Self.isFresh(lastWheelPacketAt, at: date) { forgetWheel() }
+            lastWheelPacketAt = date
             meters = turnWheel(to: new, at: date, circumference: circumference)
         } else if packet.crank != nil {
             packetsWithoutWheel += 1
@@ -68,28 +73,32 @@ nonisolated struct CyclingSensorTracker: Equatable, Sendable {
 
     /// Pedal turns a minute at `date`: 0 while coasting, nil with nothing to go on.
     func cadence(at date: Date) -> Double? {
-        guard isFresh(at: date), crank != nil, let crankTurnedAt else { return nil }
+        guard Self.isFresh(lastPacketAt, at: date), crank != nil, let crankTurnedAt else { return nil }
         return date.timeIntervalSince(crankTurnedAt) >= Self.stoppedAfter ? 0 : crankRate
     }
 
     /// Whether the wheel is measuring the ride at `date`, moving or not.
     func measuresWheel(at date: Date) -> Bool {
-        wheel != nil && isFresh(at: date)
+        wheel != nil && Self.isFresh(lastWheelPacketAt, at: date)
     }
 
-    private func isFresh(at date: Date) -> Bool {
-        guard let lastPacketAt else { return false }
-        return abs(date.timeIntervalSince(lastPacketAt)) <= Self.freshFor
+    private static func isFresh(_ packetAt: Date?, at date: Date) -> Bool {
+        guard let packetAt else { return false }
+        return abs(date.timeIntervalSince(packetAt)) <= freshFor
     }
 
     /// Drops the totals to count from. Whether the sensor is in cadence mode still stands.
     private mutating func forgetCounts() {
-        wheel = nil
-        wheelTurnedAt = nil
-        wheelSpeed = nil
+        forgetWheel()
         crank = nil
         crankTurnedAt = nil
         crankRate = nil
+    }
+
+    private mutating func forgetWheel() {
+        wheel = nil
+        wheelTurnedAt = nil
+        wheelSpeed = nil
     }
 
     private mutating func turnWheel(to new: CyclingSensorPacket.Wheel, at date: Date, circumference: Double) -> Double {
